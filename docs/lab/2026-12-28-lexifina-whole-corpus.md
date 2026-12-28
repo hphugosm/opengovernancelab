@@ -60,15 +60,19 @@ Both texts come from Lovdata, so that they agree is no independent proof. A diff
 
 79,467 sections have the same words in both. 932 sections with the same number differ:
 
-| Why they differ | Laws | Regulations |
-| --- | ---: | ---: |
-| Lexifina leaves words out, mostly tables and lists | 51 | 461 |
-| Other wording, and the source notes a change in 2026: ours is newer | 33 | 146 |
-| Same words in another order, or run together, at Lexifina | 17 | 151 |
-| Only signs and formulas are written in another way | 3 | 66 |
-| Other wording, and no change noted | 2 | 2 |
+| Why they differ | Laws | Regulations | All |
+| --- | ---: | ---: | ---: |
+| Lexifina leaves words out, mostly tables and lists | 38 | 381 | 419 |
+| Lexifina has the words in another order, or run together | 17 | 151 | 168 |
+| Ours is newer: Lovdata's note under the section has a change since 20 October 2026 | 45 | 226 | 271 |
+| Only signs and formulas are written in another way | 3 | 66 | 69 |
+| Other wording, and no such note | 3 | 2 | 5 |
 
-The four last ones: in markedsføringsloven § 39 Lexifina has a paragraph Lovdata does not have (below). In straffeloven § 107 they have a slip from the announcement. The two regulations differ in a formula and in the sign ∆.
+In 32 of the 587 in the first two rows, another part of the same regulation has changed since October, so a few of them can be newer text too. Some of the newer ones also have words left out or run together.
+
+Examples: in the regulation on who sjømannsloven covers ([1986 no. 222, § 7](https://lovdata.no/dokument/SF/forskrift/1986-01-31-222/§7)) a list of points stands after the text that follows it. In [krigsskadeerstatningsloven § 16](https://lovdata.no/dokument/NL/lov/1953-07-17-2/§16) the points a and onwards are gone, and "interesser" and "Kongen" are one word. Helseforskningsloven § 2 is newer with us: the change took effect on 1 November 2026.
+
+The five last ones: in markedsføringsloven § 39 and skatteforvaltningsloven § 15-4 Lexifina has a paragraph Lovdata does not have (below). In straffeloven § 107 they have a slip from the announcement. Two regulations differ in a formula and in the sign ∆.
 
 **Our own text against Lovdata's file.** A second reader, which shares no code with the parser, compared 87,364 sections. No word of the law is missing. What our text leaves out is what [the contract](../contract/CONTRACT.md) says it leaves out: Lovdata's footnotes, and the notes under some tables, which are marked as footnotes too. 13,098 sections, nearly all articles in annexes and treaties, were not compared this way, since the reader did not find them by number.
 
