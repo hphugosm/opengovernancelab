@@ -210,6 +210,16 @@ def test_a_pack_that_is_not_there_stops_the_check_and_writes_nothing(tmp_path):
     assert not (tmp_path / "out").exists()
 
 
+def test_the_run_reads_the_acts_only_the_notes_name_and_logs_a_fault_without_an_act(tmp_path, monkeypatch, capsys):
+    (tmp_path / "v.jsonl").write_text(json.dumps({"repository": "r", "commit": "c", "licence": "l", "as_of": "2026-10-29"}) + "\n" + json.dumps(ROWS[0]) + "\n", "utf-8")
+    asked = []
+    monkeypatch.setattr(check, "notes", lambda pack, laws: {ROWS[0]["law"]: {"1-1": [("2001-01-01-1", None, "")]}})
+    monkeypatch.setattr(check, "announcements", lambda packs, acts: asked.append(acts) or {})
+    monkeypatch.setattr(check, "check", lambda *_: {"laws": {ROWS[0]["law"]: {"sections": {"1-1": {}}}}, "changes": {}, "held_back": [{"law": "law:x", "number": "2", "why": "ai_found_a_fault"}]})
+    assert main(["check", "--versions", str(tmp_path / "v.jsonl"), "--laws", "x", "--pack", "x", "--out", str(tmp_path / "out")]) == 0
+    assert asked == [{ROWS[0]["act"], "2001-01-01-1"}] and "law:x § 2: ai_found_a_fault\n" in capsys.readouterr().out
+
+
 def test_the_list_of_what_an_ai_read_is_marked_and_holds_no_law_text():
     said = check.read_lines()
     assert said["review_status"] == "unreviewed" and said["generated_by"]["model"] and said["read_on"]

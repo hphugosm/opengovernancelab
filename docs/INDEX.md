@@ -75,4 +75,5 @@ Path, type, status, date, and related issues and pull requests. The convention i
 | [docs/lab/2026-12-26-regel-ide-form-links.md](lab/2026-12-26-regel-ide-form-links.md) | lab | proposed | 2026-12-26 | issues #866, #424 |
 | [docs/lab/2026-12-27-kommune-services.md](lab/2026-12-27-kommune-services.md) | lab | proposed | 2026-12-27 | issues #866 |
 | [docs/lab/2026-12-27-state-services.md](lab/2026-12-27-state-services.md) | lab | proposed | 2026-12-27 | issues #866, #23 |
+| [docs/lab/2026-12-28-lexifina-whole-corpus.md](lab/2026-12-28-lexifina-whole-corpus.md) | lab | proposed | 2026-12-28 | issues #466, #501, #556, #578 |
 | [docs/notes/2026-12-22-decisions.md](notes/2026-12-22-decisions.md) | notes | draft | 2026-12-22 | issues #121, #152, #258, #271; PR #444 |
