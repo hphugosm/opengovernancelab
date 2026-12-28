@@ -43,11 +43,11 @@ The lab was a column of counts. It could not say which part of a section a link 
 | State | When |
 | --- | --- |
 | Må rettes | The link names a ledd, a point or the section, and that is gone or has another number; or the sentence a regulation is made under no longer stands |
-| Må leses | The link names a ledd that is changed, or the linked text repeats words or a number that are taken out |
+| Må leses | The link names a ledd that is changed, or a place the program cannot tell for sure, or the linked text repeats words or a number that are taken out |
 | Kan være berørt | It is linked to the section, and the program sees nothing more |
 | Står likt | It names a ledd that is as it was |
 
-It rests on three things already in the build: Lovdata's own link address names the ledd ("lov/2023-06-09-30/§4-5/ledd/2"), the sentence that gives the power is found by `ogl_publish.rulepower`, and the texts themselves. When the ledd cannot be counted as the source counts them, no reference to a ledd is judged, and the page says so. In six documents (five laws and one regulation), 1,096 of 1,101 sections with text could be counted.
+It rests on three things already in the build: Lovdata's own link address names the ledd ("lov/2023-06-09-30/§4-5/ledd/2"), or else the words after the number of the section do ("§ 14-9 andre ledd bokstav b"), the sentence that gives the power is found by `ogl_publish.rulepower`, and the texts themselves. When the ledd cannot be counted as the source counts them, no reference to a ledd is judged, and the page and the copied text say so. Where the words give a number or a letter without its ledd ("§ 14-9 nr. 2"), more than one ledd, or perhaps a section of another law, the reader is asked to read them. A text that is not fetched yet can hold such words: the copied text says so, and how many links may be affected. In six documents (five laws and one regulation), 1,096 of 1,101 sections with text could be counted.
 
 **An example on real data.** Change "12 timar" to "15 timar" in opplæringslova § 4-5 second ledd. The lab points to opplæringsforskrifta § 2-2, which names that ledd and says "dei tolv timane" with the number as a word.
 

@@ -56,6 +56,15 @@ def test_a_service_without_figures_says_that_the_figure_is_missing():
     assert found["kommuner"]["answer"] == "Kommunene" and "den som skal prøves" in found["people"]["text"]
 
 
+def test_the_cost_alone_is_the_one_of_the_four_answers():
+    """The utreder's workbench shows it in its list too (issue #1028)."""
+    facts = {"target": {"sections": ["section:a"], "name": "§ 1"}, "further": [], "duties": {"kommune": 0, "fylkeskommune": 0}, "regulations": [], "forms": [], "places": 0}
+    alone = lambda services: json.loads(text(render("(f => el('p', {}, JSON.stringify(consequence.costOf(f))))", {**facts, "services": services})))  # noqa: E731
+    cost, whole = alone([SERVICE]), answers([SERVICE], figures())["cost"]
+    assert {key: cost[key] for key in whole} == whole and (cost["amount"], cost["functions"], cost["own"]) == ("3 mrd. kr", 1, True)
+    assert alone([]) is None and alone([{**SERVICE, "spending": []}]) is None
+
+
 def test_a_sum_of_several_functions_names_each_with_its_amount_the_largest_first():
     own = [*SERVICE["spending"], {"code": "202", "label": "Grunnskole", "level": "kommune", "net": 9000000, "year": "2025"}]
     said = answers([{**SERVICE, "spending": own}], figures(own=own))["cost"]
@@ -73,6 +82,15 @@ def test_a_service_that_hangs_on_by_another_provision_is_kept_apart():
     found = answers([], None, further=further, regulations=["forskrift:x"])["services"]
     assert found["answer"] == "Ingen direkte, men 1 tjeneste kan være berørt" and "gjennom en annen bestemmelse" in found["text"] and "1 forskrift gitt med hjemmel her" in found["text"]
 
+
+
+def test_what_names_the_whole_law_is_said_beside_the_count_of_a_section():
+    named = {"documents": ["law:2001-01-01-1"], "regulations": ["forskrift:x"], "forms": ["a", "b"]}
+    said = answers([], None, forms=["c"], naming_the_whole=named)["services"]["text"]
+    assert said.endswith("Sjekk også 1 skjema med hjemmel her. I tillegg oppgir 1 forskrift og 2 skjemaer hele loven som hjemmel, uten å nevne § 1.")
+    alone = answers([], None, naming_the_whole={**named, "documents": ["forskrift:2001-01-01-2"], "regulations": []})["services"]["text"]
+    assert "Sjekk også" not in alone and alone.endswith("I tillegg oppgir 2 skjemaer hele forskriften som hjemmel, uten å nevne § 1.")
+    assert "I tillegg" not in answers([], None, naming_the_whole={"documents": ["law:2001-01-01-1"], "regulations": [], "forms": []})["services"]["text"]
 
 def test_a_list_has_one_line_to_the_answer_and_a_change_of_several_sections_one_fold():
     (a,) = find(render("consequence.way", "section:a"), "a")

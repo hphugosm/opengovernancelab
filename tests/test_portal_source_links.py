@@ -59,7 +59,7 @@ def test_every_window_and_the_details_in_utforsk_begin_with_the_way_to_the_sourc
     explore = (SRC / "explore.js").read_text("utf-8")
     pyramid = (SRC / "pyramid.js").read_text("utf-8")
     assert explore.index("const atHome = atLovdata(") < explore.index('el("div", { class: "xsrc" }, atHome') < explore.index('el("div", { class: "figs" }')
-    assert 'more("Se detaljer, KI-analyse og kilder"), sourceOf(n))' in pyramid and "made, pyramidView.sources()" in explore
+    assert 'more("Se detaljer, KI-analyse og kilder"), sourceOf(n))' in pyramid and "pyramidView.sources()" in explore
 
 
 def test_the_battery_looks_at_every_route_and_asks_no_other_host():

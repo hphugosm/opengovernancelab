@@ -96,7 +96,7 @@ async function decisionView(id) {
   visit(short(sheet.question, 30));
   show(trailBar(), el("p", {}, el("span", { class: "tag" }, KI_KINDS.proposal), notReviewed()), el("p", { class: "overline" }, "En beslutning å ta"), el("h1", { class: "small" }, sheet.question),
     sheet.region_code ? el("p", {}, link("kommune/" + enc(sheet.region_code), "Tilbake til kommunen"), sheet.service_area_id ? [" · ", link("service-area-kommune/" + enc(sheet.service_area_id) + "/" + enc(sheet.region_code), "Tallene bak, år for år")] : null) : null,
-    sheet.region_code ? el("p", { class: "not-in-note" }, el("a", { class: "open", href: "#" + workbench.address(sheet.region_code, sheet.id) }, "Lag saken"), " ", el("span", { class: "soft" }, "Du får en tekst med de samme valgene, som du kan skrive videre på.")) : null,
+    sheet.region_code ? el("p", { class: "not-in-note" }, el("a", { class: "open", href: "#" + workbenchWays.address(sheet.region_code, sheet.id) }, "Lag saken"), " ", el("span", { class: "soft" }, "Du får en tekst med de samme valgene, som du kan skrive videre på.")) : null,
     sheet.region_code ? el("p", { class: "not-in-note" }, link(meetingAddress(sheet), "Før møtet"), " ", el("span", { class: "soft" }, "For deg som skal stemme: spørsmål å ta med, og hva du kan gjøre.")) : null,
     el("div", { "data-short": decisionNote(sheet), "data-short-end": sheet.mark }, drawn), keptBlock(id, sheet, groundsOf(sheet)), caveats(body));
   foot(body);
@@ -107,7 +107,7 @@ const mattersOf = (decisions, sheets) => [...sheets.map(sheet => ({ sheet, title
 // One matter with a comparison, as it stands in the list: what is going on, whose words it is, and the two ways on.
 const sheetMatterIn = s => [el("div", { class: "ki-say" }, kiTag(s.headline.kind), " ", s.headline.text), el("p", { class: "soft" }, s.mark)];
 // Where it leads stands outside the fold, so that a reader sees there is a comparison without opening anything (issue #667).
-const sheetWays = s => [el("p", { class: "ki-ways not-in-note" }, el("a", { class: "open", href: "#decision/" + enc(s.id) }, "Sammenlign " + number(coursesOf(s).length) + " valg"), " ", link(workbench.address(s.region_code, s.id), "Lag saken"), " · ", link(meetingAddress(s), "Før møtet")), keptLine(s.id)];
+const sheetWays = s => [el("p", { class: "ki-ways not-in-note" }, el("a", { class: "open", href: "#decision/" + enc(s.id) }, "Sammenlign " + number(coursesOf(s).length) + " valg"), " ", link(workbenchWays.address(s.region_code, s.id), "Lag saken"), " · ", link(meetingAddress(s), "Før møtet")), keptLine(s.id)];
 // On a kommune's page: the decisions there are sheets for, each with what is going on and the way to the courses.
 function decisionsFor(body, code, listed) {   // listed: the summary above has them in its list already
   if (body && body.failed) return [notFetched("forslagene til beslutninger", () => route())];

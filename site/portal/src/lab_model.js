@@ -102,10 +102,48 @@ const labModel = (() => {
     const numbers = met.filter(w => w.number).map(w => w.number), words = met.filter(w => !w.number);
     return [...new Set([...numbers, ...(words.length > 1 ? words : [])])].slice(0, 4);
   }
-  // Which part of the section a link names: Lovdata's own address of it, "lov/2023-06-09-30/§4-5/ledd/2/bokstav/a". Null is the whole section.
+  // Which part of the section a link names: Lovdata's own address of it, "lov/2023-06-09-30/§4-5/ledd/2/bokstav/a". An address with a number or a
+  // letter and no ledd gives `words`, for no one can tell which ledd it is. Null is an address that names the section and no more.
   function pointOf(evidence) {
     const found = /\/§[^/]+\/ledd\/(\d+)(?:\/(?:bokstav|nummer)\/([a-zæøå]{1,2}|\d+))?/i.exec(evidence || "");
-    return found ? { ledd: Number(found[1]), point: found[2] ? found[2].toLowerCase() : null } : null;
+    if (found) return { ledd: Number(found[1]), point: found[2] ? found[2].toLowerCase() : null };
+    const loose = /\/§[^/]+\/((?:bokstav|nummer)\/.+)$/i.exec(evidence || "");
+    return loose ? { words: loose[1].toLowerCase().replace(/nummer\//g, "nr. ").replace(/\//g, " ") } : null;
+  }
+  // Most references name the ledd in words only: "etter § 14-9 andre ledd bokstav b". What the text that points here says after the number of the section
+  // (`target`: its number, the names of its law, and whether the text stands in the same law): a ledd, the section alone (null), or `words` where the program cannot
+  // tell: a number or a letter without its ledd, more than one ledd, or a law that may be another one.
+  const NTH = [["første", "fyrste"], ["andre", "annet", "anna", "annen"], ["tredje"], ["fjerde"], ["femte"], ["sjette"], ["sjuende", "syvende", "sjuande"], ["åttende", "åttande"], ["niende", "niande"], ["tiende", "tiande"], ["ellevte"], ["tolvte"]];
+  const nth = word => /^\d/.test(word) ? parseInt(word, 10) : NTH.findIndex(all => all.includes(word.toLowerCase())) + 1;
+  const ORD = "(?:" + NTH.flat().join("|") + "|siste|\\d{1,2}\\.?)", AND = "(?:\\s*,[^\\S\\n]*|\\s+(?:og|eller|samt|til)\\s+)", MARK = "(?:bokstav|litra|nr\\.?|nummer)\\s*";
+  const NAMED = "(?:,?\\s+(?<ledd>" + ORD + "(?:" + AND + ORD + ")*)\\s+ledd(?:et)?(?!\\p{L})(?:\\s+" + MARK + "(?<point>[a-zæøå]{1,2}|\\d+)(?![\\p{L}\\d]))?|(?<loose>,?\\s+" + MARK + "(?:[a-zæøå]{1,2}|\\d+)(?![\\p{L}\\d])))?";
+  const MORE_LEDD = new RegExp("^(?:\\s+" + ORD + "\\s+punktum)?" + AND + "(?:og\\s+)?" + ORD + "\\s+ledd", "iu"), MORE_POINTS = new RegExp("^" + AND + "(?:" + MARK + ")?(?:[a-zæøå]|\\d+)(?![\\p{L}\\d])", "iu");
+  const LAW = /(?<!\p{L})\p{L}*?(?:lov|forskrift)(?:ens?|as?)?(?!\p{L})/giu, stem = name => name.toLowerCase().replace(/(lov|forskrift)(?:ens?|as?)$/, "$1");
+  // The law a section number belongs to, by the last law named before it in the sentence. "loven" and "denne lov" are the text's own.
+  function lawAt(before, target) {
+    const said = before.split(/[.;]\s+(?=\p{Lu})|\n/u).pop(), last = [...said.matchAll(LAW)].pop(), name = last ? stem(last[0]) : null;
+    if (!name || name === "lov" || name === "forskrift") return target.own ? "sure" : "unsure";
+    if (target.names.toLowerCase().includes(name)) return "sure";
+    return /^\)?\s*§*\s*$/.test(said.slice(last.index + last[0].length)) ? "other" : "unsure";
+  }
+  function namedIn(text, target) {
+    const all = String(text || ""), number = String(target.number).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/(\d)\s?([a-zæøå])/gi, "$1\\s?$2"), out = [];
+    for (const m of all.matchAll(new RegExp("(?<![\\p{L}\\d.-])" + number + "(?![\\p{L}\\d-]|\\.\\d|[^\\S\\n][a-hj-zæø](?!\\p{L}))" + NAMED, "giu"))) {
+      const before = all.slice(0, m.index), after = all.slice(m.index + m[0].length), { ledd, point, loose } = m.groups, law = lawAt(before, target);
+      if (!/§[^§.:;\n]*$/.test(before.replace(/nr\./gi, "nr")) || law === "other") continue;
+      if (!ledd && !loose) { out.push(null); continue; }
+      const n = ledd ? nth(ledd) : 0, several = MORE_LEDD.test(after);
+      if (law === "sure" && n && !several && !new RegExp(AND, "u").test(ledd)) out.push({ ledd: n, point: point && !MORE_POINTS.test(after) ? point.toLowerCase() : null });
+      else out.push({ words: (all.slice(before.lastIndexOf("§"), m.index) + m[0] + (several ? MORE_LEDD.exec(after)[0] : "")).replace(/\s+/g, " "), law });
+    }
+    return out;
+  }
+  // The parts a link names, by its address and then by the words of the text, once that is read.
+  function pointsOf(link) {
+    const known = link.points || [];
+    if (!known.includes(null) || !link.text || !link.target) return known;
+    const named = namedIn(link.text, link.target);
+    return named.some(Boolean) ? [...new Map([...known.filter(Boolean), ...named].map(p => [JSON.stringify(p), p])).values()] : known;
   }
   const pointName = p => leddName(p.ledd) + (p.point ? (/^\d/.test(p.point) ? " nr. " : " bokstav ") + p.point : "");
   const lineOf = (text, point) => String(text || "").split("\n").find(l => new RegExp("^\\s*" + point + "[.)]\\s", "i").test(l)) || null;
@@ -123,8 +161,9 @@ const labModel = (() => {
       for (const q of lost) say("break", "Setningen som gir makt til å lage forskriften, står ikke lenger slik: «" + q + "»" + (held ? " En annen setning som gir makt til å gi forskrift, står fortsatt." : ""));
       if (!lost.length) say("maybe", "Setningen som gir makt til å lage forskriften, står som før. Les om innholdet fortsatt passer.");
     } else if (link.kind === "basis") say("read", "Gitt med hjemmel i paragrafen. " + (link.notFetched ? "Vi fikk ikke hentet hvilken setning akkurat nå" : "Vi fant ikke hvilken setning") + ", så les om hjemmelen fortsatt holder.");
-    for (const p of link.points || []) {
-      if (!p) { if (link.kind !== "basis") say("maybe", "Viser til hele paragrafen, som er endret."); continue; }
+    for (const p of pointsOf(link)) {
+      if (!p) { if (link.kind !== "basis") say("maybe", "Viser til paragrafen, som er endret. Lenken sier ikke hvilket ledd."); continue; }
+      if (p.words) { say("read", "Viser til «" + p.words + "». " + (p.law === "unsure" ? "Det kan være i en annen lov, så les selv." : "Programmet kan ikke avgjøre om det fortsatt stemmer, så les selv.")); continue; }
       const l = sure ? change.ledd[p.ledd - 1] : null;
       if (!l) { say("read", "Viser til " + pointName(p) + (sure ? ", som ikke finnes i paragrafen i dag." : ". Vi kan ikke telle leddene sikkert her, så les selv.")); continue; }
       const old = p.point ? lineOf(l.words, p.point) : null, now = p.point ? lineOf(l.text, p.point) : null;
@@ -207,5 +246,5 @@ const labModel = (() => {
     if (!found.length && !ideas.length && !held.length && !list(body.mangler).length) return { error: "Svaret er tomt: vi fant ingen funn og ingen forslag i det." };
     return { model: words(body.modell, 60) || "ikke oppgitt", found, ideas, held, missing: list(body.mangler).map(m => words(m, 400)).filter(Boolean) };
   }
-  return { leddName, split, diff, align, changeOf, signs, lostWords, shared, pointOf, judge, amendment, TASKS, numbered, pack, readAnswer, has, RANK };
+  return { leddName, split, diff, align, changeOf, signs, lostWords, shared, pointOf, namedIn, judge, amendment, TASKS, numbered, pack, readAnswer, has, RANK };
 })();

@@ -75,7 +75,7 @@ def test_the_next_one_turns_towards_the_reader_and_none_is_left_out():
 
 def test_the_words_come_first_and_the_data_after():
     assert "requestIdleCallback(fetch_" in JS and "IntersectionObserver" in JS and "fetch(" not in JS and not re.search(r"https?://", JS)
-    assert PYRAMID.count('api("/pyramid")') == 1 and "pyramidView.load()" in JS   # read once for both pictures
+    assert PYRAMID.count('api("/pyramid")') == 1 and JS.count('api("/pyramid-picture")') == 1 and "pyramidView" not in JS   # its own small answer, and not the whole pyramid's (issue #1072)
     assert ".catch(() => box.remove())" in JS
     assert re.search(r"\.fpyr canvas \{[^}]*height: \d+px", CSS) and re.search(r"\.fpyr \.more \{ min-height: 44px", CSS)   # the place is kept, so nothing below it moves
 

@@ -104,13 +104,13 @@ const floorPage = (() => {
     }
     const against = p => el("p", { class: "soft" }, "Imot: " + p.row.against, p.row.links.length ? [" Bakgrunn: ", sources(p.row.links)] : null, p.row.laws.map(l => [" ", place(l), "."]));
     const place = l => l.section_id ? link("section/" + enc(l.section_id), l.title) : outside(l.url, l.title);
-    function card(p) {
+    function card(p, level = "h4") {
       const costs = [of(p, "units") ? `${nf(of(p, "units") * 1000)} boenheter, ${nf(of(p, "units") * (S[term].unit + of(p, "extra")))} mrd. kr til sammen` : "", of(p, "once") ? nf(of(p, "once"), 1) + " mrd. kr å sette i gang" : "", of(p, "year") ? nf(of(p, "year"), 1) + " mrd. kr i året" : "", of(p, "people") ? nf(of(p, "people") * 1000) + " folk" + (p.homes ? " mens de settes opp" : "") : "", p.fills ? "folk og penger følger behovet" : "virker fullt etter " + nf((of(p, "wait") + (of(p, "ramp") || 1)) * 4) + " år"].filter(Boolean);
       const does = p.does().map(([what, on, key]) => what === "lack" ? `${need(on).title}: ${folk(v(key))} færre ${need(on).lacks || "mangler det"}` : what === "supply" ? need(on).supply && `${need(on).title}: ${nf(v(key))} prosentpoeng mer ${need(on).supply}` : what === "less" ? `${need(on).title}: ${nf(v(key) * 1000)} færre nye folk trengs hver periode` : `${nf(v(key))} prosent billigere drift av «${project(on).row.title}»`);
       if (of(p, "eases")) does.push(`Omsorg: ${nf(of(p, "eases") * of(p, "units"))} færre årsverk når alle står klare`);
       if (of(p, "save")) does.push(`Huset blir ${nf(of(p, "save"))} prosent billigere`);
       if (of(p, "grow")) does.push(`Verdiene vokser ${nf(of(p, "grow"), 2)} prosentpoeng mer i året`);
-      return el("li", { class: plan[p.id] <= term ? "on" : null }, el("h4", {}, p.row.title), p.sort || p.research ? el("p", { class: "soft" }, [p.sort, p.research ? "kan slå feil" : ""].filter(Boolean).join(" · ")) : null, el("p", {}, p.row.text), does.filter(Boolean).map(x => el("p", {}, x)), el("p", { class: "soft" }, capital(costs.join(" · "))), against(p), starter(p));
+      return el("li", { class: plan[p.id] <= term ? "on" : null }, el(level, {}, p.row.title), p.sort || p.research ? el("p", { class: "soft" }, [p.sort, p.research ? "kan slå feil" : ""].filter(Boolean).join(" · ")) : null, el("p", {}, p.row.text), does.filter(Boolean).map(x => el("p", {}, x)), el("p", { class: "soft" }, capital(costs.join(" · "))), against(p), starter(p));
     }
     const lever = (id, more) => { const p = project(id); return el("li", { class: plan[id] <= term ? "on" : null }, el("h4", {}, p.row.title), el("p", {}, p.row.text), el("p", {}, more), against(p), starter(p)); };
     // One assumption that matters right here, to change where it is used. The same field stands among the assumptions.
@@ -135,7 +135,7 @@ const floorPage = (() => {
         laws.length ? details("fl-lover", "Se paragrafene som må endres (" + laws.length + ")", laws.map(r => el("section", { class: "fl-law" }, el("h4", {}, place(r.laws[0])), el("p", {}, kind("Lovens egne ord", "ok")), el("blockquote", {}, r.laws[0].quote), ai("Forslag fra KI", r), el("p", {}, r.text), el("p", {}, "Ny ordlyd kan være:"), el("blockquote", { class: "fl-new" }, r.proposed), el("p", {}, el("strong", {}, "For: "), r.gains), el("p", {}, el("strong", {}, "Imot: "), r.against), r.laws[0].section_id ? el("p", {}, link("lab/" + enc(r.laws[0].section_id), "Prøv en endring i Lovlab")) : null))) : null,
         el("h3", {}, "Småsamfunn der folk bor, lærer og lager ting"), el("ul", { class: "fl-cards fl-one" }, lever("village", "Gjelder boenheter som bestilles samtidig med dette, eller senere.")),
         el("div", { class: "fl-near" }, near("v_share", "", "prosent av nye boenheter kommer i småsamfunn", 10), near("v_homes", "", "boliger i hvert", 5), near("village.eases", "", "færre årsverk i omsorgen per 1000 boenheter", 1), near("village.learns", "", "færre årsverk i skolen per 1000 boenheter", 1)),
-        plan.village === undefined ? null : el("p", {}, end.villages ? [worked(), ` Med planen din står det ${nf(end.villages * 1000)} småsamfunn i ${end.year}, med ${nf(end.inVillages * 1000)} boenheter. Fellesrommene og verkstedene koster da ${nf(end.shared, 1)} milliarder kroner i året.`] : "Ingen boenheter er bestilt etter dette valget ennå."),
+        plan.village === undefined ? null : el("p", {}, end.villages ? [worked(), ` Med planen din står det ${nf(end.villages * 1000)} småsamfunn i ${end.year}, med ${nf(end.inVillages * 1000)} boenheter. De deler verksteder i bygg som finnes. Det koster rundt ${nf(end.shared * 1000, 1)} millioner kroner i året.`] : "Ingen boenheter er bestilt etter dette valget ennå."),
         el("p", { class: "soft" }, "De to siste starter på null, for vi fant ingen som har målt en slik virkning. Åtte av ti ", outside(project("village").row.links[0].url, "studier av bofellesskap"), " fant en sammenheng med bedre helse eller livskvalitet, men forskerne sier at kvaliteten på studiene er lav. To regler gjelder alltid i spillet: Ingen må bo i et småsamfunn for å få hjem, mat og hjelp. Naboer kan hjelpe, men kommunen har fortsatt plikten."),
         details("fl-maal", "Slik kan spillet lære av virkeligheten. Planlagt, ingenting er målt ennå", el("p", {}, "Når de første småsamfunnene står, kan målinger derfra vise om spillet tok feil. Tallet i midten er det KI antar i dag. Det skal stå uendret ved siden av det som blir målt."), ai("Skrevet av KI"),
           el("div", { class: "datatable" }, el("table", { class: "rows plain" }, el("thead", {}, el("tr", {}, ["Hva", "KI antar", "Målt"].map(h => el("th", { scope: "col" }, h)))), el("tbody", {}, TO_MEASURE.map(k => { const one = values[k], at = k.includes(".") ? project(k.split(".")[0]).row.title : null; return el("tr", {}, el("th", { scope: "row" }, one.what, at ? el("div", { class: "soft" }, at) : null), el("td", { "data-head": "KI antar" }, nf(one.value, 2) + " " + one.unit), el("td", { "data-head": "Målt" }, "Ikke ennå")); })))),
@@ -159,8 +159,8 @@ const floorPage = (() => {
     }
     function choices() {
       const free = term < TERMS;
-      fill(part.floor, el("h3", {}, "Tett gulvet, ett prosjekt om gangen"), ai(), el("ul", { class: "fl-cards" }, PROJECTS.filter(p => p.layer === "floor" && !APART.includes(p.id)).map(card)));
-      fill(part.top, el("h2", {}, "Bygg oppå"), ai(), el("p", {}, "Dette gjør landet rikere eller livet bedre, men det tetter ingen hull. Voksende bedrifter gir likevel penger som gulvet kan bruke senere."), el("ul", { class: "fl-cards" }, PROJECTS.filter(p => p.layer === "top").map(card)));
+      fill(part.floor, el("h3", {}, "Tett gulvet, ett prosjekt om gangen"), ai(), el("ul", { class: "fl-cards" }, PROJECTS.filter(p => p.layer === "floor" && !APART.includes(p.id)).map(x => card(x))));
+      fill(part.top, el("h2", {}, "Bygg oppå"), ai(), el("p", {}, "Dette gjør landet rikere eller livet bedre, men det tetter ingen hull. Voksende bedrifter gir likevel penger som gulvet kan bruke senere."), el("ul", { class: "fl-cards" }, PROJECTS.filter(p => p.layer === "top").map(x => card(x, "h3"))));
       for (const k of ["homes", "floor", "top"]) part[k].hidden = !free;
       fill(next, free ? `Gå fire år fram, til ${YEARS[term + 1]}` : "Spill en gang til fra " + YEARS[0]);
     }
@@ -218,7 +218,7 @@ const floorPage = (() => {
 
   return { async open(parts) {
     const movedOn = pageWatch();
-    const [body, cases] = await Promise.all([api("/simulator"), api("/lab-cases").catch(notThere)]);
+    const [body, cases] = await Promise.all([api("/simulator"), api("/lab-cases").catch(() => null)]);      // the page stands without the link to the case, whatever became of the request
     if (movedOn()) return;
     visit("SIM Norge: gulvet først");
     if (!(body.data.floor || []).length) return simPage.open();

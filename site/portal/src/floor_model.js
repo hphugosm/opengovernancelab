@@ -29,7 +29,7 @@ const floorModel = (() => {
       const placed = p => !p.homes || !p.after && !of1(p, "extra") || (plan.plots ?? Infinity) <= from(p) ? 1 : need_("pod_plots") / 100;
       // Homes in small communities, in thousands: a share of those ordered once that is chosen.
       const joins = p => p.homes && (plan.village ?? Infinity) <= from(p) && from(p) < Infinity ? of1(p, "units") * placed(p) * need_("v_share") / 100 : 0;
-      const inVillages = s => PROJECTS.reduce((x, p) => x + on(p, s) * joins(p), 0), size = Math.max(1, need_("v_homes")), villages = s => inVillages(s) / size;
+      const inVillages = s => PROJECTS.reduce((x, p) => x + on(p, s) * joins(p), 0), size = Math.max(1, need_("v_homes")), villages = s => inVillages(s) / size, sharing = Math.max(1, need_("v_places"));      // so many of them share each workshop, in a building that is there already
       const people = { health: need_("s_health"), care: need_("s_care"), school: need_("s_school") }, have = { ...people }, base = start.workers - need_("floorpeople"), states = [], eased = { care: 0, school: 0 };
       let power = start.value * base / start.workers, bare = power;
       const first = Math.min(...PROJECTS.filter(p => p.homes).map(from)), rules = PROJECTS.find(p => p.id === "pod_rules");
@@ -60,7 +60,7 @@ const floorModel = (() => {
         const house = need_("pod_price") * (1 - slow * trend / 100) ** ordered * off("save"), ground = need_("pod_ground") * fall(need_("ground_trend")) * off("easier") + need_("pod_land"), unit = house + ground;
         const building = p => since(p, s) >= 0 && since(p, s) < turns(p);
         const homes = p => p.homes ? of1(p, "units") * placed(p) * ((building(p) ? (unit + of1(p, "extra")) / (4 * turns(p)) : 0) + need_("pod_run") * Math.min(1, since(p, s) / turns(p))) : 0;
-        const leaders = villages(s) * need_("v_lead"), wage = need_("wage"), shared = PROJECTS.reduce((x, p) => x + (building(p) ? joins(p) / size * need_("v_shared") / (4 * turns(p)) : 0), 0) + villages(s) * need_("v_run") + leaders * wage;
+        const leaders = villages(s) / sharing * need_("v_lead"), wage = need_("wage"), shared = PROJECTS.reduce((x, p) => x + (building(p) ? joins(p) / size / sharing * need_("v_shared") / (4 * turns(p)) : 0), 0) + villages(s) / sharing * need_("v_run") + leaders * wage;
         const hired = Object.keys(people).reduce((x, n) => x + have[n] - need_("s_" + n), 0), at = layer => running.filter(p => p.layer === layer);
         const busy = layer => at(layer).filter(p => !p.homes || building(p)).reduce((x, p) => x + of1(p, "people"), 0);      // those who set up homes are done when the homes stand
         const spend = layer => at(layer).reduce((x, p) => x + runs(p) + homes(p) + (from(p) === s ? of1(p, "once") / 4 : 0), 0);

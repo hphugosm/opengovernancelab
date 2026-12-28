@@ -52,7 +52,7 @@ What the rule on shape gives up: an entry that describes its acts before naming 
 python -m ogl_publish export served/<build id>.sqlite --out dist --site site/portal
 ```
 
-`dist/` is then the whole site: the page, `_headers`, and `data/` with the build as plain files. The page reads `data/` when it is there and the API under `/v1` when it is not. Upload the folder; nothing is built on the host.
+`dist/` is then the whole site: the page, `parts/` with the large parts it fetches when they are opened, `_headers`, and `data/` with the build as plain files. The page reads `data/` when it is there and the API under `/v1` when it is not. Upload the folder; nothing is built on the host.
 
 | Host | Upload |
 | --- | --- |
@@ -230,6 +230,10 @@ For a line of cost with an age group, the build also has `service_area_forecast_
 Hard checks: SSB's projection has no alternative the step does not know; a projection stands on a line the kommune has residents for; a projected cost is there exactly when the group has a resident today and the line has a net amount; cost over residents is the same in the projection as today, to the rounding.
 
 Route: `/v1/service-areas/{id}/kommuner/{code}` gives the kommune's lines in the area, each with today's figures and `forecast`. Its statements say `link_class: derived`. The export writes `data/service_area_forecasts.json`. The page has a view per kommune, reached from the list of kommuner: per line a sentence on the last year, two line charts (residents, and net expenditure at an unchanged amount per resident; the main alternative as a line, low to high as a band, each scale from zero) and the same figures as a table. On 20 December 2026: 16,065 rows, five lines, 357 kommuner.
+
+### Oil, gas and electricity year by year
+
+`#simnorge/ressurser` draws the reference series (issue #1120): what was measured, and with a dashed line what Sokkeldirektoratet, NVE and Statnett themselves expect. Each picture has its figures in a table, its source and the day it was read. The page says what was looked for and is not there. The same figures are in `data/reference_series.json`.
 
 ### What a service costs to run
 

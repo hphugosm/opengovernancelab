@@ -298,7 +298,7 @@ def test_nothing_about_the_hearings_stands_above_the_kommunes_own_picture(used: 
 @needs_node
 def test_a_kommune_without_a_summary_says_so_first_and_leads_on():
     """Most kommuner have no summary from AI (issue #635). One line says so, and a request that failed is not told as that."""
-    line = render('((name, code) => { const workbench = { address: c => "arbeidsbenk/" + c }; return eval("(" + noSummary.toString() + ")")(name, code); })', {"__args": ["Prøvestad", "9999"]})
+    line = render('((name, code) => { const workbenchWays = { address: c => "arbeidsbenk/" + c }; return eval("(" + noSummary.toString() + ")")(name, code); })', {"__args": ["Prøvestad", "9999"]})
     assert text(line) == "Siden har ikke en oppsummering fra KI for Prøvestad nå. Du kan se hvordan det står til i alle kommuner eller lage en sak med tallene for kommunen."
     assert [a["attrs"]["href"] for a in find(line, "a")] == ["#landet", "#arbeidsbenk/9999"]
     view = LAB.read_text("utf-8")

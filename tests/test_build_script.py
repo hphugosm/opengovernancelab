@@ -13,6 +13,7 @@ import signal
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -90,6 +91,8 @@ def test_the_build_script_passes_every_input_the_build_takes():
     call += " ".join(re.findall(r"outlook\+=\((--[a-z-]+) ", script))   # one for each source that could be read (issue #636)
     assert '${fact_words[@]+"${fact_words[@]}"}' in call
     call += " ".join(re.findall(r"fact_words=\((--[a-z-]+) ", script))   # passed when the file was made (issue #669)
+    assert '${reference[@]+"${reference[@]}"}' in call
+    call += " ".join(re.findall(r"reference=\((--[a-z-]+) ", script))   # passed when at least one of the three sites was read (issue #1120)
     assert '${ministries[@]+"${ministries[@]}"}' in call
     call += " ".join(re.findall(r"ministries\+=\((--[a-z-]+) ", script))   # each passed only when its source could be read (issue #634)
     assert '${previews[@]+"${previews[@]}"}' in call
@@ -178,7 +181,7 @@ echo "start $what" >> "$CALLS"
 if [ "$what" = "build_corpus_graph.py" ]; then sleep "${GRAPH_TAKES:-0.1}"; if [ "$what" = "$FAILS" ]; then exit 2; fi; fi
 if [ "$what" = "ogl_publish build" ]; then echo "$*" > "$CALLS.build"; fi
 case "$2" in
-  stortinget|regjeringen|oppgaveregisteret|kor|public_services|ssb_pxweb|helsedirektoratet|kommune_outlook|dfo_statsregnskap|altinn_resources)
+  stortinget|regjeringen|oppgaveregisteret|kor|public_services|ssb_pxweb|helsedirektoratet|kommune_outlook|dfo_statsregnskap|altinn_resources|reference_series)
     if [ "$what" = "$FAILS" ]; then echo "a stand-in failure of $what"; exit 2; fi
     sleep "${SOURCE_TAKES:-0.2}" ;;
   ogl_publish) exit 7 ;;
@@ -202,6 +205,7 @@ case "$what" in
   "helsedirektoratet commentaries") echo "{}" > "$out/helsedirektoratet_commentaries.jsonl" ;;
   "helsedirektoratet guides") echo "{}" > "$out/helsedirektoratet_guides.jsonl" ;;
   "kommune_outlook all") mkdir -p "$out"; echo "{}" > "$out/outlook_dsb.json"; echo "[outlook] dsb: read" ;;
+  "reference_series read") echo "{}" > "$out/reference_series.jsonl"; echo "[reference] nve: 10 series" ;;
   "lovtidend origin") echo "{}" > "$out/law_origin.jsonl" ;;
   "lovtidend changes") echo "{}" > "$out/law_changes.jsonl" ;;
   "lovtidend repeals") echo "{}" > "$out/repeals.jsonl" ;;
@@ -431,6 +435,16 @@ def test_the_sources_words_go_to_the_build_and_a_night_without_them_goes_on(tmp_
 
 
 @needs_bash
+def test_a_night_without_the_reference_series_goes_on_and_the_log_says_so(tmp_path):
+    """Issue #1120."""
+    run, _ = _recorded(tmp_path / "read")
+    assert run.returncode == 7 and "--reference-series " in (tmp_path / "read" / "calls.build").read_text("utf-8") and "[reference] nve: 10 series" in run.stdout
+    run, _ = _recorded(tmp_path / "failed", fails="reference_series read")
+    assert run.returncode == 7, run.stderr
+    assert "--reference-series" not in (tmp_path / "failed" / "calls.build").read_text("utf-8") and "[reference] none of the three sites could be read" in run.stdout
+
+
+@needs_bash
 def test_a_night_without_the_kommunes_outlook_goes_on_and_the_log_says_so(tmp_path):
     """Issue #636: what other publishers say of a kommune is a part of its page, and the page stands without it."""
     run, _ = _recorded(tmp_path / "read")
@@ -508,6 +522,39 @@ def test_a_build_that_is_ended_from_outside_still_writes_its_last_line(tmp_path,
     # Another shell in the group can write its own "Hangup ..." job note after the build's line, so the line is one of the last five (#1066).
     last = run.stderr.splitlines()[-5:]
     assert any(line.startswith(f'build stopped: step "law graph", exit code {code}, most memory used ') for line in last), last
+
+
+@needs_bash
+@pytest.mark.parametrize("sent, code", [(signal.SIGTERM, 143), (signal.SIGHUP, 129)])
+def test_the_last_line_is_written_also_when_the_signal_comes_while_the_script_is_stopping(tmp_path, sent, code):
+    """Issue #1130: the command that runs is ended first, and the script's own signal comes 0 to 20 ms later, while its handler writes. The script's own
+    lines are run, with a command that waits in place of the build. Before the fix about one in six of these said nothing of where it stopped."""
+    script = SCRIPT.read_text("utf-8")
+    start, step, end = (script.index(words) for words in ("memory() {", 'STEP="start"', f"trap 'ended {code}' {sent.name[3:]}\n"))
+    handlers = script[start:script.index('rm -f "$WORK/failed-source"', start)] + script[step:script.index("\n", end)]
+    lines = f'set -euo pipefail\n{handlers}\nSTEP="law graph"\nsleep 30 &\necho ready\nsleep 30\n'
+
+    def said(n: int) -> tuple[int, str]:
+        place = tmp_path / str(n)
+        place.mkdir()
+        run = subprocess.Popen(["bash", "-c", lines], env={**os.environ, "WORK": str(place)}, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
+                               preexec_fn=lambda: signal.signal(sent, signal.SIG_DFL))
+        try:
+            run.stdout.readline()
+            time.sleep(0.02)   # the command it waits for has started
+            for child in subprocess.run(["pgrep", "-P", str(run.pid)], capture_output=True, text=True).stdout.split():
+                os.kill(int(child), sent)
+            time.sleep(n % 40 * 0.0005)
+            if run.poll() is None:
+                os.kill(run.pid, sent)
+            return n, run.communicate(timeout=30)[1]
+        finally:
+            if run.poll() is None:
+                os.killpg(run.pid, signal.SIGKILL)
+
+    with ThreadPoolExecutor(8) as several:
+        silent = [n for n, err in several.map(said, range(400)) if f'build stopped: step "law graph", exit code {code}, most memory used ' not in err]
+    assert silent == []
 
 
 @needs_bash

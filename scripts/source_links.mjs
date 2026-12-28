@@ -5,7 +5,7 @@
 //   node scripts/source_links.mjs ADDRESS [--page DIR] [--only a,b] [--links FILE] [--status FILE] [--json FILE]
 //
 // ADDRESS is where the portal is served: the live site, a preview, or an export served from a desk.
-// --page    a folder with index.html and reader.js to use in place of the ones at ADDRESS, over the data at ADDRESS.
+// --page    a folder with index.html, reader.js and parts/ to use in place of the ones at ADDRESS, over the data at ADDRESS.
 // --only    these routes only, by the names in accessibility_check.mjs, whose list of routes is used here too.
 // --links   write every outside link that was seen, as {address: [where]}: the input of a link checker (issue #424).
 // --status  what a link checker found, one JSON object per line with "url" and "verdict" (ok, dead, moved_home, error, refused,
@@ -25,10 +25,10 @@
 // read from --status. Without it the last line says that no outside link was opened. Exits 1 when there is a fault or a route could
 // not be looked at, 2 when it is called wrongly. Playwright is needed where it is run (NODE_PATH may name it).
 import { createRequire } from "node:module";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ROUTES } from "./accessibility_check.mjs";
+import { pageOver } from "./page_over.mjs";
 
 const LOVDATA = /^https:\/\/lovdata\.no\/(eli|dokument|lov|forskrift)\//;
 // The pages about one thing, and what a link to that very thing looks like.
@@ -148,9 +148,7 @@ async function main(argv) {
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", locale: "nb-NO" });
     await context.route(url => /^https?:$/.test(url.protocol) && url.origin !== new URL(address).origin, r => r.abort());
-    if (options.page) for (const [url, file] of [["/", "index.html"], ["/reader.js", "reader.js"]]) {
-      if (existsSync(join(options.page, file))) await context.route(address + url, r => r.fulfill({ path: join(options.page, file) }));
-    }
+    if (options.page) await pageOver(context, address, options.page);
     const held = new Map(), eli = name => { if (!held.has(name)) held.set(name, context.request.get(`${address}/data/doc/${name}.json`).then(async r => r.ok() ? (await r.json()).document.eli : null)); return held.get(name); };
     // The address of a route that is reached from another one is the first link of its kind there, as in the accessibility battery.
     const found = new Map(), find = route => {

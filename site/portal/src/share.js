@@ -398,6 +398,16 @@ function halfLoaded() {
 // "Hopp til hovedinnhold" leads to the content of the view the reader is on. "#view" is not the address of a view, so the link is
 // not followed: the address and the view stay, and the focus and the scroll go to the content (issue #978).
 document.querySelector("a.skip").addEventListener("click", event => { event.preventDefault(); view.focus({ preventScroll: true }); view.scrollIntoView(); });
+// The Twin comes when it is opened the first time (issue #1072). It lies over the page, which stays as it is while the Twin is fetched; a line
+// at the foot of the screen says that it is on its way.
+function openTwin(picture) {
+  if (typeof exploreView !== "undefined") { exploreView.open(picture); return; }
+  const address = location.hash, movedOn = pageWatch(), says = el("p", { class: "on-its-way", role: "status" }, "Henter Tvillingen …");
+  document.body.append(says);
+  fetchPart("twin").then(() => { if (location.hash === address) exploreView.open(picture); })
+    .catch(error => { if (location.hash !== address || movedOn()) return; turnPage(); fail(error); arrived("utforsk"); view.focus({ preventScroll: true }); })
+    .finally(() => says.remove());
+}
 let turns = 0, waiting = false;   // waiting: the view that was opened last is not ready
 const MOVED = { "regelide-kommune": "service-types" };   // a page that is now a part of another: an old link leads there (issue #866)
 function route() {
@@ -412,8 +422,8 @@ function route() {
   if (name === "utforsk") teller.opened(name, args);
   // A view that is not ready when the full-screen view opens is given up: every way out of it opens a view anew (issue #1045).
   if (name === "utforsk" && waiting) { turnPage(); view.replaceChildren(); waiting = false; }
-  if (name === "utforsk") { exploreView.open(args[0]); return; }  // the full-screen view lies over the page; every other address closes it
-  exploreView.close();
+  if (name === "utforsk") { openTwin(args[0]); return; }  // the full-screen view lies over the page; every other address closes it
+  if (typeof exploreView !== "undefined") exploreView.close();
   if (name === "feedback") {
     if (args[0] === "demo") aboutDemo(args[1], args[2]);
     if (view.firstChild) { atForm(); return; }
@@ -435,9 +445,10 @@ function route() {
   show(el("p", { class: "soft", role: "status" }, "Henter …"));
   let shown = name;
   waiting = true;
+  const later = (part, open) => fetchPart(part).then(() => movedOn() ? null : open());   // a reader who has gone on while it was fetched keeps the page they went to
   // One address to a line, in alphabetical order, here and in the lists above and below: two changes that each add a page then seldom meet (issue #620).
   const go = name === "accuracy" ? accuracyView()
-    : name === "arbeidsbenk" ? workbench.open(...args)
+    : name === "arbeidsbenk" ? later("workbench", () => workbench.open(...args))
     : name === "assistant" ? assistantView()
     : name === "bidra" ? contributeView()
     : name === "build-basis" ? buildBasisView()
@@ -467,7 +478,7 @@ function route() {
     : name === "kor-duty" ? korDutyView(args.join("/"))
     : name === "kostra-functions" ? kostraFunctionsView(args[0])
     : name === "krav" ? demandsView(args[0], args[1], args[2])
-    : name === "lab" ? (args[0] === "scenario" ? labScenario.open(args[1]) : args[0] === "felt" ? labField.open(args[1]) : args[0] === "sak" ? labCase.open(args[1]) : args.length ? labView(args[0], args.slice(1)) : labHome())
+    : name === "lab" ? later("lab", () => args[0] === "scenario" ? labScenario.open(args[1]) : args[0] === "felt" ? labField.open(args[1]) : args[0] === "sak" ? labCase.open(args[1]) : args.length ? labView(args[0], args.slice(1)) : labHome())
     : name === "landet" ? country.open(args[0])
     : name === "law-decision" ? lawDecisionView(args[0])
     : name === "law-decisions" ? lawDecisionsView()
@@ -495,7 +506,7 @@ function route() {
     : name === "service-areas" ? serviceAreasView()
     : name === "service-type" ? serviceTypeView(args[0])
     : name === "service-types" ? serviceTypesView(...args)
-    : name === "simnorge" ? (args[0] === "gulvet" ? floorPage.open(args.slice(1)) : simPage.open(args[0], args.slice(1)))
+    : name === "simnorge" ? (args[0] === "ressurser" ? naturalResources.open() : later("sim", () => args[0] === "gulvet" ? floorPage.open(args.slice(1)) : simPage.open(args[0], args.slice(1))))
     : name === "slik-er-det-bygget" ? builtView()
     : name === "supervision" ? supervisionView()
     : name === "tilgjengelighet" ? accessibilityView()

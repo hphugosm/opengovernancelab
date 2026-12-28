@@ -4,13 +4,12 @@
 // one is the kommuneleder's. Nothing is written by a model here: AI's statements come from the kommune's brief, let into the build
 // through its gate (ogl_publish.kommunebrief). The page recommends nothing. What the reader writes stays in this browser.
 const workbench = (() => {
-  const LABEL = { fact: "Fakta", retold: "Gjengitt av KI fra kilden", sum: "Regnestykke fra Forvaltningstvilling Norge", figureTold: "Tall fra SSB, gjengitt av KI", sumTold: "Regnestykke fra Forvaltningstvilling Norge, gjengitt av KI", duty: "Mulig plikt, ikke validert", found: "Funnet av et program", analysis: "Analyse fra KI", proposal: "Forslag fra KI", own: "Vår tekst", mine: "Min tekst" };   // `mine` where one person writes for themselves
+  const { LABEL, slug, address, way } = workbenchWays;
   const LOOK = { fact: "ki-fakta", retold: "wb-retold", sum: "wb-sum", figureTold: "wb-retold", sumTold: "wb-retold", duty: "wb-maybe", found: "wb-sum", analysis: "ki-analyse", proposal: "ki-forslag", own: "wb-own", mine: "wb-own" };
   const BY_AI = [LABEL.retold, LABEL.figureTold, LABEL.sumTold, LABEL.analysis, LABEL.proposal];
   const PROPOSED = " (forslag fra KI)";   // after a title AI has proposed, wherever it stands outside the KI block: in the text, among the choices, in the list of drafts
   const STEPS = ["Saken", "Analysen", "Alternativene", "Teksten"];
   const OLD_DAYS = 90, ROWS = 5, SAID = 3, STORE = "arbeidsbenk.";
-  const slug = text => String(text).toLowerCase().replace(/æ/g, "ae").replace(/ø/g, "o").replace(/å/g, "a").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const areaKey = a => "omrade-" + slug(a.id.split(":").pop());
   const lower = text => /^\p{Lu}[\p{Lu}-]/u.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1);   // «KI i tjenesten» keeps its capitals
   const lines = text => String(text || "").split("\n").map(l => l.trim()).filter(Boolean);
@@ -195,8 +194,6 @@ const workbench = (() => {
   const ownWords = d => [d.title, d.when, d.same.gives, d.same.costs, d.own.title, d.own.gives, d.own.costs, d.why].filter(t => t.trim()).join("\n\n");
 
   // ---- PAGE -------------------------------------------------------------------------------------------------------------------
-  const address = (code, matter) => "arbeidsbenk/" + enc(code) + (matter ? "/" + enc(matter) : "");
-  const way = (code, d) => el("p", { class: "not-in-note" }, el("a", { class: "open", href: "#" + address(code, slug(d.title)) }, "Lag en sak av dette"));   // stands under a decision in the kommune's brief
   const tag = label => el("span", { class: "tag ki-kind " + LOOK[Object.keys(LABEL).find(k => LABEL[k] === label)] }, label);
   const sourcesOf = refs => refs.length ? el("span", { class: "wb-source" }, refs.length > 1 ? " Kilder: " : " Kilde: ", refs.map((r, i) => [i ? " · " : "", outside(r.url, r.publisher + ", " + r.title), /^Lest av KI/.test(r.date) ? " (" + lower(r.date) + ")" : ""])) : null;
   const statement = (st, as = "li") => el(as, {}, tag(st.label), " ", st.text, sourcesOf(st.refs));
@@ -435,11 +432,4 @@ const workbench = (() => {
   return { LOST, drafts, sourcesOf, pickedOf, drawn, open, way, address, bench, writer, lawNames, areaKey, LABEL, sheetMatter, textOf, plainOf, wordsIn, figuresOf, factOf, slug };
 })();
 
-// A sentence of the law that a page quotes itself, as a fact with its source: [section, words, what stands before them]. The words are looked up in the
-// build; a sentence that is not in the text any more gives nothing, and is never told from memory.
-async function quotedRule([id, words, lead], dated) {
-  const body = await api("/sections/" + enc(id)).catch(notThere), d = body && body.data;
-  if (!d || !String(d.text || "").replace(/\s+/g, " ").includes(words)) return null;
-  return { label: workbench.LABEL.fact, text: lead + "«" + words + "»", refs: [{ publisher: "Lovdata", title: docName(d.document.title, d.document.short_title) + " " + (/^kap/.test(d.number) ? "punkt " + d.number.replace(/^kap/, "") : sectionHead(d.number)), url: d.lovdata_url || "https://api.lovdata.no/", date: dated(d.document.id) }] };
-}
 const lawDated = build => { const as = build.law_data_as_of || {}; return id => { const on = kindOfId(id) === "law" ? as.laws : as.regulations; return on ? "Slik teksten sto " + day(on.slice(0, 10)) : "Vi vet ikke hvilken dag teksten ble hentet"; }; };

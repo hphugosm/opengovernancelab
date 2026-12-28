@@ -263,9 +263,10 @@ const lawPicture = (() => {
     const seen = (margin, then) => { const watch = new IntersectionObserver(rows => { if (rows.some(r => r.isIntersecting)) { watch.disconnect(); then(); } }, margin); watch.observe(p.canvas); };
     seen({ rootMargin: "200px" }, async () => {
       if (window.requestIdleCallback) await new Promise(done => requestIdleCallback(done, { timeout: 2000 }));
-      const lost = [], or = what => error => { if (error && error.failed) lost.push(what); return null; };   // not fetched is said; not in this build is left out
-      const [model, past] = await Promise.all([pyramidView.load().then(() => pyramidView.model()).catch(or("pyramiden")), api("/past-year-changes").then(b => b.data).catch(or("det siste årets endringer"))]);
-      if (p.canvas.isConnected) seen({ threshold: 0.4 }, () => { run(p, model, past); if (lost.length) p.says.before(notFetched(lost.join(" og "), () => route())); });   // without the pyramid the calendar still stands
+      let old = false;   // the page is older than the files that are published: only a new load helps
+      const lost = [], or = what => error => { if (error && error.reload) old = true; if (error && (error.failed || error.reload)) lost.push(what); return null; };   // not fetched is said; not in this build is left out
+      const [model, past] = await Promise.all([fetchPart("twin").then(() => pyramidView.load()).then(() => pyramidView.model()).catch(or("pyramiden")), api("/past-year-changes").then(b => b.data).catch(or("det siste årets endringer"))]);
+      if (p.canvas.isConnected) seen({ threshold: 0.4 }, () => { run(p, model, past); if (lost.length) p.says.before(notFetched(lost.join(" og "), () => old ? location.reload() : route(), old ? "Last siden på nytt" : undefined)); });   // without the pyramid the calendar still stands
     });
   }
   return { dots, columns, months, sayDot, sayRule, sayAll, part, start, places };

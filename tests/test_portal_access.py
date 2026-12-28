@@ -99,7 +99,7 @@ def test_the_bars_of_earlier_years_and_the_empty_figures_are_seen_on_the_page():
 # A small build of the test's own, for the ticker and the front pyramid: two changes, and one law with one regulation under it.
 EXPLORE = {"build": {"law_data_as_of": {}}, "data": {"nodes": [{"id": f"d{i}", "name": f"Lov {i}", "t": "law", "doc": f"d{i}"} for i in range(3)], "edges": [],
                                                      "news": [{"doc": f"d{i}", "act": "", "in_force": "2026-12-01"} for i in range(3)]}}
-MADE = """<script>const api = path => path === "/explore" ? Promise.resolve(EXPLORE) : path.includes("link") ? Promise.reject(new Error("no build here")) : new Promise(() => {});</script>"""
+MADE = """<script>const api = path => path === "/explore" ? Promise.resolve(EXPLORE) : path === "/pyramid-picture" ? Promise.resolve({ data: {} }) : path.includes("link") ? Promise.reject(new Error("no build here")) : new Promise(() => {});</script>"""
 PRESS = """
 <!doctype html><meta charset="utf-8"><pre id="out"></pre><script>
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -111,7 +111,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const d = frame.contentDocument, w = frame.contentWindow, said = () => d.getElementById("area-said").textContent, h1 = () => d.querySelector("#view h1").textContent;
   // a page that is only dumped is never painted, so the picture is told that it is in sight
   w.eval(`window.IntersectionObserver = class { constructor(seen) { this.seen = seen; } observe() { this.seen([{ isIntersecting: true }]); } disconnect() {} }; window.requestIdleCallback = run => setTimeout(run, 0);`);
-  w.eval(`pyramidView.load = () => Promise.resolve(); pyramidView.model = () => ({
+  w.eval(`pyramidShape.picture = () => ({
     nodes: [{ i: 0, t: "law", name: "Lov", layer: 0, angle: 0, x: 0, y: 1, z: 0 }, ...[1, 2, 3, 4, 5].map(i => ({ i, t: "forskrift", name: "Forskrift " + i, m: [i % 3], layer: 1, angle: i, x: .5, y: 0, z: .5 }))],
     up: [[], [0], [0], [0], [0], [0]], down: [[1, 2, 3, 4, 5], [], [], [], [], []], folds: [{ at: 0, from: 0, to: 1 }], corner: () => ({ x: 0, y: 0, z: 0 }), BANDS: [[0, 1], [1, 2]], colours: ["--accent", "--reg"], sources: [] });`);
   d.getElementById("view").prepend(w.eval("frontPyramid.part()")); await wait(5000);

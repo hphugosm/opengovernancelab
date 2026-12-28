@@ -1,0 +1,121 @@
+"""The columns AI or a program filled, by name, and the years of the state's money (issue #1153)."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+SRC = Path(__file__).resolve().parents[1] / "site" / "tvilling" / "src"
+# file: the headings whose column AI filled ("ki") or a program found ("pr"), as they stand in the code, and how many times.
+AI = {
+    "flater.js": {'bY("Kroner i {Y}")': 1, '"Tjenester"': 1},
+    "temaer.js": {'"Største brukergruppe"': 2, '"Brukere til 2040"': 2, '"Området koster"': 1, '"Regnskapsområde"': 1, '"Tjenester på nettsiden"': 1, "s": 1},
+    "samme-tid.js": {'"Tjenester bak"': 1},
+    "strommer.js": {'"Tjenester"': 1},
+}
+FOUND = {"temaer.js": {'"Mulige plikter for kommuner"': 2}, "samme-tid.js": {'"Mulige plikter"': 1}}
+
+
+def _code(name: str) -> str:
+    text = re.sub(r"/\*.*?\*/|(?<![:\"'\w])//[^\n]*", "", (SRC / name).read_text("utf-8"), flags=re.S)
+    return re.sub(r"\s+", " ", text)
+
+
+def _columns(code: str) -> list[tuple[str, str]]:
+    """Each column's heading and what is said of it: from where it begins to where the next one does."""
+    starts = [(m.start(), m[1] or m[2]) for m in re.finditer(r'\b(?:num1|kc|n2|dy)\( ?("[^"]*")|[{,] h: (bY\("[^"]*"\)|"[^"]*"|\w+)', code)]
+    return [(name, code[at:end]) for (at, name), (end, _) in zip(starts, [*starts[1:], (len(code), "")], strict=False)]
+
+
+def _marked(mark: str) -> dict[str, dict[str, int]]:
+    out: dict[str, dict[str, int]] = {}
+    for path in sorted(SRC.glob("*.js")):
+        for name, said in _columns(_code(path.name)):
+            if re.search(rf"\b{mark}: 1\b", said):
+                out.setdefault(path.name, {}).setdefault(name, 0)
+                out[path.name][name] += 1
+    return out
+
+
+def test_the_columns_ai_or_a_program_filled_are_marked_each_by_name():
+    """Parts come in over several pull requests: a file that is not here yet is not asked about."""
+    here = {p.name for p in SRC.glob("*.js")}
+    assert _marked("ki") == {f: names for f, names in AI.items() if f in here}
+    assert _marked("pr") == {f: names for f, names in FOUND.items() if f in here}
+
+
+def test_a_column_copied_to_another_surface_keeps_what_it_says_of_itself():
+    """The whole of ``via`` as it stands, so that nothing before or after can take the mark away."""
+    code = _code("temaer.js")
+    copy = code[code.index("via = (s, R) =>"):]
+    assert copy[: copy.index("}); for (const s of U)")] == (
+        "via = (s, R) => share.forEach((c) => { if (!has(s, c.h)) s.cols.push({ ...c, role: undefined, t: undefined, mo: undefined, off: 1, "
+        "v: (r) => { const d = R(r); return d ? c.v(d) : null; }, "
+        'f: (r) => { const d = R(r); return d ? (c.f ? c.f(d) : c.v(d) == null ? "–" : nf(c.v(d))) : "–"; }, }); ')
+    if (SRC / "rader.js").is_file():
+        assert "ki: c.ki, pr: c.pr," in _code("rader.js")
+
+
+# Every year that stands in the text of the parts below, and why it may. A year of the state's money is never one of them.
+YEARS = {
+    "flater.js": {
+        # from when a source tells something
+        '" EU-regler fra 2024 til nå er ikke nevnt i noen norsk regel. De berører "', '"EU-regler som venter er bare sjekket fra 2024"', '"2024-01-01"',
+        '" Fram til 2018 er det meste av skatten fra selskaper regnet med hos folk, for budsjettet skiller dem ikke."',
+        # the three years of Statistics Norway's occupations
+        '"2023"', '"2024"', '"2025"', '" siden 2023"', '"Endring siden 2023"', '" milliarder kroner i administrasjon i 2025."', '" årsverk i 2025."',
+        '" administrative yrker har økt mer enn 20 prosent siden 2023. All administrasjon økte "',
+        '" årsverk i stat, fylker og kommuner i 2025. All administrasjon koster "',
+        # when AI wrote it, and the name of a source with its address
+        '"27. desember 2026"', '"desember 2026"', '"Statsbudsjettet 2027"',
+        '"https://www.stortinget.no/no/Saker-og-publikasjoner/Vedtak/Vedtak/Sak/?did=40037588&p=200447"',
+    },
+    # Statistics Norway's population: registered in 2026, projected after it
+    "temaer.js": {
+        '"2026"', '"2040"', '"80 år og eldre i 2040"', '"80+ i 2026"', '"80+ i 2040"', '"Brukere til 2040"', '"Folketall til 2040"', '"Innbyggere 2026"',
+        '"Endringen fra 2026. SSBs framskriving, hovedalternativet."',
+        '"Endringen i den samme gruppen fram til 2040, hvis hver alder bruker tjenesten som i dag. SSBs framskriving."',
+        '"Den største gruppen som bruker en tjeneste loven regulerer, i 2026. SSBs brukertall, og bare for noen store tjenester. Samme person kan være talt flere '
+        'ganger på sykehus. KI har koblet lovene til tjenestene."',
+    },
+    "start.js": set(),
+    "tidslinje.js": None,   # its years are those of the timeline; only the words about the money are asked about
+}
+NUMBERS = {"flater.js": ["2023", "2025"], "temaer.js": ["2026", "2040"], "start.js": []}
+STRING = r"\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`"
+BY = 'const bY = (text) => text.replaceAll("{Y}", DATA.money.years.at(-1)).replaceAll("{Y-1}", DATA.money.years.at(-1) - 1);'
+
+
+def test_the_years_of_the_money_come_from_the_data():
+    """{Y} is the last budget year in the data and {Y-1} the one before. Any other year in the text is on the list above, with its reason."""
+    assert BY in _code("start.js")
+    for name, allowed in YEARS.items():
+        code = _code(name)
+        said = {text for text in re.findall(STRING, code) if re.search(r"(?:19|20)\d\d", text)}
+        if allowed is None:
+            assert not [text for text in said if re.search("budsjett|kroner|regnskap", text, re.I)], name
+            continue
+        assert said == allowed, f"{name}: {sorted(said ^ allowed)}"
+        assert re.findall(r"\b(?:19|20)\d\d\b", re.sub(STRING, '""', code)) == NUMBERS[name], name
+        assert not re.search(r"Math\.min\(\s*\d", code), f"{name}: how many years there are comes from the data"
+
+
+def test_the_column_of_money_stands_under_the_economy():
+    """The group goes by the column's name, so the years must be in the list of names before the first column is asked for its group."""
+    begins = _code("temaer.js").split("function addAspects() { if (!KOM) return; ", 1)[1]
+    assert begins.startswith("fillYears(GMAP); ")
+    if not (node := shutil.which("node")):
+        pytest.skip("no node")
+    themes, start = (SRC / "temaer.js").read_text("utf-8"), (SRC / "start.js").read_text("utf-8")
+    program = ("const DATA = {money: {years: [2030, 2031]}};\n" + start[start.index("const bY ="):] + themes[: themes.index("let KOM = null")]
+               + themes[themes.index("const aspOf ="): themes.index("function addAspects()")]
+               + "fillYears(GMAP);\nconst own = {a: '{Y}', get b() { return '{Y}'; }, c: {'Kroner i {Y}': ['{Y-1}', 1]}}; fillYears(own);\n"
+               "console.log(JSON.stringify([['Kroner i 2031', 'Fra 2030', 'Endring fra 2030', 'Budsjett 2031', 'Kroner i 2027'].map((h) => aspOf({h})), own.a, own.b, own.c]))")
+    done = subprocess.run([node, "-e", program], capture_output=True, text=True, timeout=30)
+    assert done.returncode == 0, done.stderr[-800:]
+    assert json.loads(done.stdout) == [["Økonomi"] * 4 + ["Annet"], "2031", "{Y}", {"Kroner i 2031": ["2030", 1]}]

@@ -1,8 +1,8 @@
 // ---- the pyramid on the front page (the owner, 26 December 2026) -----------------------------------------------------------
 // A small picture of the law pyramid beside the opening words, and under them on a phone. It turns slowly, and one after another a few of
 // the laws and regulations with the most connections light up, down through every layer, each with a line that says what is seen. Pressing it opens the
-// pyramid itself. The points, their places and the connections are those of the pyramid (pyramid.js), read from the same answer,
-// and which are shown follows from counts of them: nothing is picked by hand, scored or ranked.
+// pyramid itself. The points, their places and the connections are those of the pyramid (pyramid_shape.js),
+// read from an answer with just that, a tenth of the pyramid's own (issue #1072), and which are shown follows from counts of them: nothing is picked by hand, scored or ranked.
 // The text comes first: the data is asked for when the page is at rest and the picture is near the screen. It stands still for a
 // reader who has asked for less motion, when it is out of sight, and while the pointer or the keyboard is on it. A button with words
 // stops and starts it (WCAG 2.2.2, issue #978); with less motion asked for nothing moves, and the button is not there.
@@ -44,11 +44,14 @@ const frontPyramid = (() => {
   // The next one is among those that turn towards the reader, the one that was shown longest ago.
   const next = (shown, facing) => shown.map((h, k) => ({ h, k })).sort((a, b) => a.h.last - b.h.last || facing(b.h) - facing(a.h)).slice(0, Math.max(1, shown.length >> 1)).sort((a, b) => facing(b.h) - facing(a.h))[0].k;
 
-  function run(box, canvas, says, more) {
-    const m = pyramidView.model(), { nodes, folds, corner, BANDS } = m, list = highlights(m).map(h => ({ ...h, last: -1 })), g = canvas.getContext("2d");
+  let got = null;   // fetched once, also when the front page is drawn again
+  const load = () => got = got || api("/pyramid-picture").then(body => ({ ...pyramidShape.picture(body.data), sources: body.provenance || [] })).catch(error => { got = null; throw error; });
+
+  function run(m, box, canvas, says, more) {
+    const { nodes, folds } = m, { corner, BANDS, COLOURS } = pyramidShape, list = highlights(m).map(h => ({ ...h, last: -1 })), g = canvas.getContext("2d");
     if (!list.length) { box.remove(); return; }
     let W = 0, H = 0, colour = {}, turn = folds[0].from, now = -1, since = 0, round = 0, before = 0, frame = 0, cost = 0, seen = true, moving = !still() && !stopped;
-    const colours = () => { const probe = el("i", {}); box.append(probe); for (const [key, token] of [...m.colours.map((c, i) => [i, c]), ["ink", "--ink"], ["line", "--line"], ["face", "--panel"], ["lit", "--accent"]]) { probe.style.color = `var(${token})`; colour[key] = getComputedStyle(probe).color; } probe.remove(); };
+    const colours = () => { const probe = el("i", {}); box.append(probe); for (const [key, token] of [...COLOURS.map((c, i) => [i, c]), ["ink", "--ink"], ["line", "--line"], ["face", "--panel"], ["lit", "--accent"]]) { probe.style.color = `var(${token})`; colour[key] = getComputedStyle(probe).color; } probe.remove(); };
     const ct = Math.cos(TILT), st = Math.sin(TILT);
     let unit = 1, sa = 0, ca = 1;
     const see = p => { const x = p.x * ca - p.z * sa, z = p.x * sa + p.z * ca, near = 4 / (4 - (p.y * st + z * ct)) * unit; return [W / 2 + x * near, H * 0.5 + (z * st - p.y * ct - 0.14) * near, z]; };
@@ -57,7 +60,7 @@ const frontPyramid = (() => {
       says.replaceChildren(...[el("b", {}, h.name), h.says, h.parts.length ? el("span", { class: "parts" }, h.parts.map(p => el("span", {}, el("i", { class: "dot " + p.t }), p.words))) : null, h.unread ? el("small", {}, h.unread) : null].filter(Boolean)); };
     // The rings of each part and its points, once: only the turning is worked out for each picture.
     const quads = folds.map(f => BANDS.map(([a, b]) => [corner(f, a, f.from), corner(f, b, f.from), corner(f, b, f.to), corner(f, a, f.to)]));
-    const layers = m.colours.map((_, layer) => nodes.filter(n => n.layer === layer)).reverse();
+    const layers = COLOURS.map((_, layer) => nodes.filter(n => n.layer === layer)).reverse();
     function draw() {
       const dots = Math.min(2, devicePixelRatio || 1); if (!W || !H) return;
       if (canvas.width !== Math.round(W * dots) || canvas.height !== Math.round(H * dots)) { canvas.width = Math.round(W * dots); canvas.height = Math.round(H * dots); }
@@ -123,7 +126,7 @@ const frontPyramid = (() => {
   }
   function start(box, canvas, says, more) {
     if (!box.isConnected) return;
-    const fetch_ = () => { if (box.isConnected) pyramidView.load().then(() => { if (box.isConnected) run(box, canvas, says, more); }).catch(() => box.remove()); };   // a picture that did not come is no loss: the menu leads to the pyramid
+    const fetch_ = () => { if (box.isConnected) load().then(m => { if (box.isConnected) run(m, box, canvas, says, more); }).catch(() => box.remove()); };   // a picture that did not come is no loss: the menu leads to the pyramid
     const near = new IntersectionObserver(rows => { if (!rows.some(r => r.isIntersecting)) return; near.disconnect(); if (window.requestIdleCallback) requestIdleCallback(fetch_, { timeout: 3000 }); else setTimeout(fetch_, 600); }, { rootMargin: "200px" });
     near.observe(box);
   }

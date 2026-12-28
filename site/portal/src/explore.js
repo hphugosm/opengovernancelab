@@ -13,15 +13,17 @@ const exploreView = (() => {
   const TYPE = { law: "Lov", forskrift: "Forskrift" };
   // The view has one address. The three parts had one each before they stood on one page, and those lead to the part itself.
   // What is chosen and searched for stands behind #utforsk/valg, one part each: #utforsk/valg/utgift=pension/ord=barnehage.
-  const PARTS = [["utforsk", "Pyramide", "stage"], ["utforsk/budsjett", "Inntekter og utgifter", "rstage"], ["utforsk/tabell", "Tabell", "table"]];
+  const PARTS = [["utforsk", "Pyramide", "stage"], ["utforsk/budsjett", "Inntekter og utgifter", "rstage"], ["utforsk/tabell", "Søk og tabell", "table"]];
   const KINDS = ["punkt", "departement", "inntekt", "utgift", "tema", "begge"], FILTERS = ["ord", "type", "niva", "bygger", "krysser", "under", "endret", "kilde"];
   // The filters after the search, one for each column of the table. `test`: whether a row stays.
   const TESTS = { type: (r, v) => r.type === v, niva: (r, v) => r.level === v, bygger: (r, v) => v === "0" ? !r.up : r.up >= +v, krysser: r => r.crosses, under: (r, v) => v === "0" ? !r.down : r.down >= +v, endret: (r, v) => String(r.changed || "").startsWith(v), kilde: (r, v) => r.source[1] === v };
   const FIELDS = { ttype: "type", tlevel: "niva", tup: "bygger", tdown: "under", tchanged: "endret", tsource: "kilde" }, links = el("div", { id: "xp-links" });
   let sel = null, narrow = {}, meant = {}, lights = null, found = null, left = null, made = null, all = [], typing = 0;
+  let period = null, whole = false, order = null;   // the rows the time line leaves, whether the reader has asked for all the same, and how the table is ordered
+  const TIMECOL = 1, UNDER = 6;   // where two of the table's columns stand: what was changed in the period, and how much stands under it
   let timeline = Promise.resolve();   // the time line is read last, and nothing waits for it
   let root = null, ready = null, pageTitle = "", opener = null, modalFor = null;
-  let N = {}, edges = [], news = [], strip = "waiting", asOf = "Lovdatas filer", stopped = false;   // stopped: the reader's press on the ticker's button
+  let N = {}, edges = [], news = [], strip = "waiting", asOf = "Lovdatas filer", asOfDays = [], stopped = false;   // stopped: the reader's press on the ticker's button
   const $ = id => document.getElementById("xp-" + id);
   // An act's id names its kind, its date and its number: forskrift:2026-12-15-2813.
   const actOf = id => { const m = /^(law|forskrift):(\d{4}-\d{2}-\d{2})-(\d+)$/.exec(id || ""); return m ? { act: id, kind: m[1], date: m[2], no: m[3] } : { act: id }; };
@@ -31,7 +33,9 @@ const exploreView = (() => {
 
   function read(answer) {
     const dates = answer.build.law_data_as_of || {};
-    if (dates.laws) asOf = "Lovdatas filer per " + day(dates.laws);
+    // The laws' file and the regulations' file have a day each, and the strip holds changes from both.
+    asOfDays = [["lover", dates.laws], ["forskrifter", dates.regulations]].filter(([, d]) => d).map(([what, d]) => what + " per " + day(d));
+    if (asOfDays.length) asOf = "Lovdatas filer (" + asOfDays.join(", ") + ")";
     N = Object.fromEntries(answer.data.nodes.map(n => [n.id, n]));
     edges = answer.data.edges.filter(e => N[e.s] && N[e.o]);
     news = answer.data.news.filter(x => N[x.doc]).map(x => ({ ...x, ...actOf(x.act), name: N[x.doc].name, t: N[x.doc].t }));
@@ -69,13 +73,14 @@ const exploreView = (() => {
     const message = el("span", { class: "xnote", role: "status" });
     const COLS = [
       { head: "Navn", value: r => r.name, cell: r => [seeIn(r.id, r.name), r.marks()] },
+      { head: "Endret i perioden", value: r => { const x = period && period.get(r.i); return x ? x.day : null; }, cell: r => { const x = period && period.get(r.i); return x ? twinTime.cell(x) : "–"; } },   // seen only while time is on
       { head: "Type", value: r => r.type }, { head: "Departement", value: r => r.ministry.join(", ") }, { head: "Nivå", value: r => r.level },
       { head: "Bygger på eller viser til", number: true, value: r => r.up }, { head: "Står under", number: true, value: r => r.down },
       { head: "Sist endret (i kraft)", value: r => r.changed, cell: r => r.changed ? day(r.changed) : "–" },
       { head: "Kilde", value: r => r.source[1], cell: r => r.outside ? outside(r.source[0], r.source[1]) : el("a", { href: r.source[0] }, r.source[1]) },
     ];
     const address = r => r.outside ? r.source[0] : location.origin + location.pathname + r.source[0];
-    const lines = () => [[...COLS.slice(0, 7).map(c => c.head), "Merknad", "Kilde", "Adresse"], ...made.rows().map(r => [r.name, r.type, r.ministry.join(", "), r.level, r.up, r.down, r.changed ? day(r.changed) : "", r.remarks, r.source[1] + (r.type in { Lov: 1, Forskrift: 1 } ? ", " + asOf : ""), address(r)])];
+    const lines = () => [[...COLS.filter((c, i) => i !== TIMECOL).slice(0, 7).map(c => c.head), "Merknad", "Kilde", "Adresse", ...(period ? ["Endret i perioden", "Hva skjedde i perioden"] : [])], ...made.rows().map(r => [r.name, r.type, r.ministry.join(", "), r.level, r.up, r.down, r.changed ? day(r.changed) : "", r.remarks, r.source[1] + (r.type in { Lov: 1, Forskrift: 1 } ? ", " + asOf : ""), address(r), ...(period ? (x => x ? [day(x.day), twinTime.inPlain(x)] : ["", ""])(period.get(r.i)) : [])])];
     async function copy() {
       const out = lines();
       try { await navigator.clipboard.writeText(out.map(l => l.map(v => v ?? "").join("\t")).join("\n")); message.textContent = number(out.length - 1) + " rader kopiert"; } catch (e) { message.textContent = "Kopiering ble ikke tillatt her."; }
@@ -86,12 +91,28 @@ const exploreView = (() => {
       document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       message.textContent = number(out.length - 1) + " rader lastet ned";
     }
-    made = dataTable("Alt i pyramiden. Velg en overskrift for å sortere, og et navn for å se hva det henger sammen med.", COLS, all, {
-      id: "xp-tabell", bare: true, sort: 5, down: true, sorted: (i, down) => { $("tsort").value = i; $("tdir").textContent = down ? "Snu ↓" : "Snu ↑"; }, keep: r => (!meant.keep || meant.keep.has(r.i)) && (!left || left.has(r.i)),
+    made = dataTable("Velg en overskrift for å sortere, og et navn for å se hva det henger sammen med.", COLS, all, {
+      id: "xp-tabell", bare: true, sort: UNDER, down: true, get empty() { return period && !whole ? "Ingen rader passer i denne perioden." : "Ingen rader passer."; }, sorted: (i, down) => { order = { i, down }; $("tsort").value = i; $("tdir").textContent = down ? "Snu ↓" : "Snu ↑"; }, keep: r => (!meant.keep || meant.keep.has(r.i)) && (!left || left.has(r.i)) && (!period || whole || period.has(r.i)),
       extra: el("span", { class: "take" }, el("button", { type: "button", class: "btn", onclick: copy }, "Kopier radene"), el("button", { type: "button", class: "btn", onclick: download }, "Last ned som CSV"), message) });
-    $("tsort").append(...COLS.map((c, i) => el("option", { value: i }, c.head))); $("tsort").value = 5;
+    $("tsort").append(...COLS.map((c, i) => el("option", { value: i, hidden: i === TIMECOL ? "" : null }, c.head))); $("tsort").value = UNDER;
     $("tsort").addEventListener("change", e => made.order(+e.target.value)); $("tdir").addEventListener("click", () => made.order(+$("tsort").value, true));
-    $("table").replaceChildren(el("h2", { class: "thead", id: "xp-tname" }, "Tabellen"), made, pyramidView.sources());
+    $("trows").replaceChildren(made, el("div", { id: "xp-tmissing" }), pyramidView.sources());
+  }
+  // The time line has moved: the table keeps what is changed in the period, and says so, with the way to all the rows.
+  const orderBy = (i, down) => { made.order(i); if (order.down !== down) made.order(i, true); };
+  function inTime(playing) {
+    const had = !!period; period = twinTime.rows(); if (!period) whole = false;
+    $("table").classList.toggle("intime", !!period); $("tsort").options[TIMECOL].hidden = !period; made.querySelector(".count").setAttribute("aria-live", playing ? "off" : "polite");
+    if (period && !had) orderBy(TIMECOL, true); else if (!period && had && order.i === TIMECOL) orderBy(UNDER, true); else made.redraw();
+    drawPeriod();
+  }
+  function drawPeriod() {
+    $("tperiod").hidden = !period; $("tmissing").replaceChildren(...(period ? twinTime.missing() : [])); drawName(); if (!period) return;
+    $("tspan").replaceChildren(el("b", {}, whole ? "Tabellen viser alle rader. " : "Tidslinjen avgrenser tabellen. "), twinTime.period(period)); $("twhole").textContent = whole ? "Vis bare perioden" : "Vis alle rader";
+  }
+  function drawName() {
+    const only = period && !whole;
+    $("tname").textContent = "Tabellen: " + (sel ? nameOf(sel) + " og det som henger sammen med det" : narrowed() ? "det du har søkt etter og avgrenset til" : only ? "det som er endret i perioden" : "alt i pyramiden") + (only && (sel || narrowed()) ? ", endret i perioden" : "");
   }
 
   // ---- the one selection ------------------------------------------------------------------------------------------------
@@ -147,13 +168,13 @@ const exploreView = (() => {
     relight();
     made.redraw(); drawChosen(); drawCard();
     $("tministry").value = sel && sel.kind === "departement" ? sel.id : ""; for (const id in FIELDS) $(id).value = narrow[FIELDS[id]] || ""; if (narrow.krysser) $("tup").value = "krysser"; for (const s of $("filters").querySelectorAll("select:not(#xp-tsort)")) s.classList.toggle("set", !!s.value); if ($("pq").value.trim() !== (narrow.ord || "")) $("pq").value = narrow.ord || "";
-    $("tname").textContent = sel ? "Tabellen: " + nameOf(sel) + " og det som henger sammen med det" : narrowed() ? "Tabellen: det du har søkt etter og avgrenset til" : "Tabellen: alt i pyramiden";
+    drawName();
   }
-  // The strip under the search: what is chosen, what is lit, and the way back to everything.
+  // The strip at the top: what is chosen, what is lit, and the way back to everything.
   function drawChosen() {
     const on = sel || narrowed(), q = narrow.ord, money = !sel && found ? [...found.money.keys()] : [], inn = money.filter(k => k.startsWith("from")).length, ut = money.length - inn;
     $("chosen").classList.toggle("on", !!on); $("reset").hidden = !on; $("why").hidden = !sel;
-    $("said").replaceChildren(...(!on ? ["Trykk på en inntekt, et punkt i pyramiden, en utgift eller en rad i tabellen. Da lyser det som henger sammen med det."]
+    $("said").replaceChildren(...(!on ? ["Trykk på en inntekt, et punkt i pyramiden, en utgift eller en rad i tabellen. Da lyser det som henger sammen med det. Søk og filtre står over tabellen."]
       : [sel ? el("b", {}, nameOf(sel) + ".") : null, sel ? " " + twinLinks.said(sel, meant) : null, narrowed() ? el("span", {}, sel ? " Avgrenset" : el("b", {}, q ? "«" + q + "»" : "Avgrenset"), sel && q ? " med «" + q + "»" : "", ": " + twinLinks.layersOf(sel && meant.keep ? new Set([...left || meant.keep].filter(i => meant.keep.has(i))) : left || new Set()),
         inn || ut ? ". Ordet står også i " + [inn ? number(inn) + (inn === 1 ? " inntekt" : " inntekter") : "", ut ? number(ut) + (ut === 1 ? " utgift" : " utgifter") : ""].filter(Boolean).join(" og ") + " i budsjettet" : "", ". ", q && q.length > 1 ? el("a", { href: "#search/section/" + enc(q) }, "Søk i selve lovteksten") : null) : null]).filter(Boolean));
   }
@@ -182,7 +203,7 @@ const exploreView = (() => {
   }
   function drawStrip() {
     const ticks = news.map((x, i) => el("button", { type: "button", "data-news": i }, el("span", { class: "k" }, TYPE[x.t]), x.name, el("small", {}, `i kraft ${day(x.in_force)} · endret ved ${actName(x)}`)));
-    $("asof").textContent = strip === "read" ? "fra " + asOf : "";
+    $("asof").replaceChildren(...(strip === "read" ? asOfDays.map(words => el("span", {}, words)) : []));
     const copies = ticks.map(t => { const c = t.cloneNode(true); c.setAttribute("aria-hidden", "true"); c.tabIndex = -1; return c; });
     ticks.forEach((t, i) => { t.tabIndex = i ? -1 : 0; });   // one stop for the keyboard; the arrows go from change to change (issue #978)
     $("tick").replaceChildren(strip === "failed" ? el("p", {}, "Vi fikk ikke hentet endringene akkurat nå.") : el("div", { role: "toolbar", "aria-label": "Endringene. Bla med piltastene." }, ticks, copies));
@@ -197,17 +218,19 @@ const exploreView = (() => {
           button("motion", "Stopp bevegelsen", "hear", true), button("hear", "Lovendringer", "hear"), button("tema", "", "hear"), el("a", { class: "close", href: "#" }, "Lukk Tvillingen")),
         el("div", { id: "xp-pyramid" },
           el("div", { id: "xp-top" },
-            el("div", { class: "tbar", role: "search" }, el("h1", { id: "xp-title", tabindex: "-1" }, "Tvillingen"),
-              el("label", { class: "tfind", for: "xp-pq" }, "Søk i lover, tjenester og budsjett", el("input", { id: "xp-pq", type: "search", autocomplete: "off", placeholder: "F.eks. barnehage" })),
-              el("button", { type: "button", class: "btn", id: "xp-more", "aria-expanded": "false", "aria-controls": "xp-filters xp-parts" }, "Filtre og sortering"),
+            el("h1", { id: "xp-title", tabindex: "-1" }, "Tvillingen"),
+            el("div", { id: "xp-chosen" }, el("p", { id: "xp-said", role: "status" }), button("why", "Se hvorfor", "btn", true), button("reset", "Vis alt", "btn pri", true))),
+          el("div", { id: "xp-body" }, el("div", { id: "xp-view" }, el("nav", { class: "pictures", "aria-label": "Gå til en del av siden" }, PARTS.map(([at, words]) => el("a", { href: "#" + at, onclick: e => { e.preventDefault(); $(PARTS.find(p => p[0] === at)[2]).scrollIntoView({ block: "start" }); } }, words))),
+          el("section", { id: "xp-time", "aria-label": "Tidslinje" }, el("p", { class: "xnote", role: "status" }, "Henter tidslinjen …")), el("div", { id: "xp-parts" }, el("button", { type: "button", class: "btn", id: "xp-mparts", "aria-expanded": "false", "aria-controls": "xp-parts" }, "Vis og skjul deler"), el("div", { id: "xp-rtop" }), el("div", { id: "xp-prow" })), el("div", { id: "xp-stage" }, el("div", { id: "xp-pbody" }), el("div", { id: "xp-rstage" })),
+          el("div", { id: "xp-tnote" }), el("div", { id: "xp-table" }, el("h2", { class: "thead", id: "xp-tname" }, "Tabellen"),
+            el("div", { class: "tbar", role: "search" }, el("label", { class: "tfind", for: "xp-pq" }, "Søk i lover, tjenester og budsjett", el("input", { id: "xp-pq", type: "search", autocomplete: "off", placeholder: "F.eks. barnehage" })),
+              el("button", { type: "button", class: "btn", id: "xp-more", "aria-expanded": "false", "aria-controls": "xp-filters" }, "Filtre og sortering"),
               el("div", { id: "xp-filters" }, choice("ttype", "Type", "Alle typer"), choice("tministry", "Departement", "Alle departementer"), choice("tlevel", "Nivå", "Alle nivåer"),
                 choice("tup", "Bygger på", "Alle", [["0", "Ingen"], ["1", "1 eller flere"], ["5", "5 eller flere"], ["krysser", "Bare andre departementers lover"]]), choice("tdown", "Står under", "Alle", [["0", "Ingen"], ["1", "1 eller flere"], ["10", "10 eller flere"], ["50", "50 eller flere"]]),
                 choice("tchanged", "Sist endret", "Alle år"), choice("tsource", "Kilde", "Alle kilder"),
                 el("div", { class: "tsort" }, el("label", {}, "Sorter tabellen", el("select", { id: "xp-tsort" })), button("tdir", "Snu ↓", "btn")))),
-            el("div", { id: "xp-chosen" }, el("p", { id: "xp-said", role: "status" }), button("why", "Se hvorfor", "btn", true), button("reset", "Vis alt", "btn pri", true))),
-          el("div", { id: "xp-body" }, el("div", { id: "xp-view" }, el("nav", { class: "pictures", "aria-label": "Gå til en del av siden" }, PARTS.map(([at, words]) => el("a", { href: "#" + at, onclick: e => { e.preventDefault(); $(PARTS.find(p => p[0] === at)[2]).scrollIntoView({ block: "start" }); } }, words))),
-          el("section", { id: "xp-time", "aria-label": "Tidslinje" }, el("p", { class: "xnote", role: "status" }, "Henter tidslinjen …")), el("div", { id: "xp-parts" }, el("div", { id: "xp-rtop" }), el("div", { id: "xp-prow" })), el("div", { id: "xp-stage" }, el("div", { id: "xp-pbody" }), el("div", { id: "xp-rstage" })),
-          el("div", { id: "xp-tlist" }), el("div", { id: "xp-table" }, el("p", { class: "xnote", role: "status" }, "Henter …")),
+            el("div", { id: "xp-tperiod", hidden: "" }, el("p", { id: "xp-tspan" }), button("twhole", "Vis alle rader", "btn")),
+            el("div", { id: "xp-trows" }, el("p", { class: "xnote", role: "status" }, "Henter …"))),
           el("section", { id: "xp-card", "aria-label": "Detaljer" }, el("div", { class: "cbar" }, el("b", {}, "Detaljer"), button("cclose", "Lukk", "btn")), el("p", { class: "xnote", id: "xp-tyear" }), links, el("div", { class: "tabout" },
             el("details", { id: "xp-pabout" }, el("summary", {}, "Om pyramiden og departementene"), el("div", { id: "xp-ppanel" })), el("details", { id: "xp-rabout" }, el("summary", {}, "Om budsjettet, med tabeller"), el("div", { id: "xp-rpanel" })))))))),
       el("div", { id: "xp-modal" }, el("div", { class: "dlg", role: "dialog", "aria-modal": "true", "aria-labelledby": "xp-mtitle" },
@@ -236,7 +259,8 @@ const exploreView = (() => {
     $("pq").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(() => { narrow.ord = $("pq").value.trim(); if (narrow.ord.length < 2) narrow.ord = ""; if (made) { refresh(); writeAddress(false); } }, 120); });
     $("reset").addEventListener("click", () => { narrow = {}; $("pq").value = ""; choose(null); $("title").focus({ preventScroll: true }); });
     $("why").addEventListener("click", () => { $("card").scrollIntoView({ block: "start" }); });
-    $("more").addEventListener("click", () => { const on = $("filters").classList.toggle("on"); $("parts").classList.toggle("on", on); $("more").setAttribute("aria-expanded", String(on)); });
+    for (const [button, part] of [["more", "filters"], ["mparts", "parts"]]) $(button).addEventListener("click", () => $(button).setAttribute("aria-expanded", String($(part).classList.toggle("on"))));
+    $("twhole").addEventListener("click", () => { whole = !whole; made.redraw(); drawPeriod(); });
     // Day and night (issue #316): the header's button lies under this view, so the strip has one of its own. It presses the
     // header's, so there is one choice and one place that keeps it.
     {
@@ -269,11 +293,11 @@ const exploreView = (() => {
     const more = strip === "read" ? null : api("/explore").then(read).catch(error => { strip = error && error.failed ? "failed" : "none"; }).then(drawStrip);
     const money = Promise.all([api("/state-budget"), api("/budget-ties")].map(p => p.then(answer => answer.data).catch(error => { if (error && error.failed) lost = true; return null; })));   // without them the picture stands; what was lost on the way is never told as a tie that is not there
     measure();
-    if (!await pyramidView.open($("pbody"), more)) { $("table").replaceChildren(el("p", { class: "error xfail", role: "alert" }, "Det gikk ikke å hente tabellen. ", el("a", { href: "#" }, "Tilbake til forsiden"))); return false; }
+    if (!await pyramidView.open($("pbody"), more)) { $("trows").replaceChildren(el("p", { class: "error xfail", role: "alert" }, "Det gikk ikke å hente tabellen. ", el("a", { href: "#" }, "Tilbake til forsiden"))); return false; }
     budgetRiver.open($("stage"), (next, button) => { if (next === undefined) { relight(); return; } choose(next); if (button.dataset.rwho) $("rname").focus({ preventScroll: true }); });
     pyramidView.onChoice(next => choose(next, "pyramid"));
     table();
-    const [budget, pairs] = await money; twinLinks.read(pyramidView.model(), budgetRiver.rows, budget, pairs, lost); timeline = twinTime.start(() => writeAddress(false), relight);
+    const [budget, pairs] = await money; twinLinks.read(pyramidView.model(), budgetRiver.rows, budget, pairs, lost); timeline = twinTime.start(() => writeAddress(false), relight, inTime);
     let was = ""; new ResizeObserver(room).observe($("top")); let onPhone = phone(); addEventListener("resize", () => { if (phone() !== onPhone) { onPhone = phone(); drawCard(); } });
     new ResizeObserver(() => { const now = $("stage").clientWidth + "x" + $("stage").clientHeight; if (now === was || !$("stage").clientWidth) return; was = now; measure(); budgetRiver.paint(); relight(); }).observe($("stage"));
     return true;

@@ -5,7 +5,11 @@
 // out of sight, and while the pointer or the keyboard is on it. What moves between two years is CSS alone (sim.css).
 const simLand = (() => {
   const YEAR = 1300, SAID = 4, REST = 4;      // milliseconds for a year, years for each place in the words, and years' worth of rest at the end
-  const { P, R, C, at, line, rig, pen, mill, house, person, fish, box, robot, COUNTS, flat } = simScene.parts, g = (attrs, ...kids) => svg("g", attrs, ...kids);
+  const { P, R, C, at, line, rig, pen, onRidge, house, person, fish, box, robot, COUNTS, flat } = simScene.parts, g = (attrs, ...kids) => svg("g", attrs, ...kids);
+
+  // The green hills, and where the turbines stand on them: clear of the crane, the dam and the barn, the first ones far apart.
+  const RIDGE = [[250, 260], [330, 196], [400, 222], [470, 184], [560, 226], [640, 190], [720, 214]];
+  const SPOTS = [[372, .8], [612, .8], [540, .74], [420, .74], [642, .7], [580, .66], [396, .56], [560, .5], [362, .5], [628, .52], [598, .52], [434, .52], [526, .5], [408, .48], [650, .46], [570, .46]];
 
   // The whole country, with as many of each thing as there can ever be. set(a) shows as many as there are in the year a.
   function picture() {
@@ -18,10 +22,10 @@ const simLand = (() => {
     sets.push(a => white.forEach((x, i) => x.setAttribute("fill", i < a.per80 * a.share / 100 ? "#fff" : "#0f4a5a")));
     const node = svg("svg", { viewBox: "0 34 720 386", "aria-hidden": "true" }, ...flat([
       R(0, 0, 720, 260, "#f5cf9b"), C(610, 62, 26, "#fbe6bd"), P("M170 260L250 170 300 205 384 92 452 176 520 104 590 190 660 134 720 176V260Z", "#8ba3ad"),
-      P("M384 92l-27 36 17-7 12 12 12-14 20 13Z M520 104l-21 25 13-4 10 9 9-10 17 6Z M660 134l-17 14 12-2 7 6 8-7 11 1Z", "#fff"), P("M250 260L330 196 400 222 470 184 560 226 640 190 720 214V260Z", "#4e7a63"),
+      P("M384 92l-27 36 17-7 12 12 12-14 20 13Z M520 104l-21 25 13-4 10 9 9-10 17 6Z M660 134l-17 14 12-2 7 6 8-7 11 1Z", "#fff"), P("M" + RIDGE.map(p => p.join(" ")).join("L") + "V260Z", "#4e7a63"),
       at(26, -34, 1, P("M424 206h58l-9 26h-40Z", "#2b8fa6"), P("M426 228h54v14h-54Z", "#d6d8d2"), P("M446 242h14l5 34h-24Z", "#8fd0dd")),
-      crowd(16, COUNTS.mills, i => mill(286 + i * 97 % 420, [208, 214, 200, 212][i % 4] + i * 7 % 11, .62 + i % 3 * .13, i * 37)),
       crowd(9, COUNTS.smoke, i => live("sim-drift", i, C(392 + i * 21, 150 + i * 17 % 26, 11 + i % 3 * 3, "#6b5a52", { opacity: .4 }))),
+      crowd(16, COUNTS.mills, onRidge(RIDGE, SPOTS)),
       field, rows, at(664, 226, .8, P("M0 0V-34L26-56 52-34V0Z", "#b3392b"), line("M-5-32L26-59 57-32", "#fff", 5), R(17, -24, 18, 24, "#fff")),
       P("M0 262H360V420H0Z", "#1c6f80"), P("M0 330H360V420H0Z", "#145667"), P("M0 408q70-18 150-6t202 4V420H0Z", "#c9ad7a"), g({ class: "sim-wave" }, water),
       // the ground, cut open: the fund lies in a vault under the town

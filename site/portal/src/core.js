@@ -1,5 +1,17 @@
 "use strict";
 const view = document.getElementById("view");
+// Two regions with one name cannot be told apart in a screen reader's list of them: two AI boxes about the same, or the same answer under two
+// laws in a list. The second and later get a number (issue #1046). Views fill in as their data comes, so this follows every change.
+function numberRegions() {
+  const seen = new Map();
+  for (const region of view.querySelectorAll("section[aria-label], [role=region][aria-label]")) {
+    const name = region.dataset.name || region.getAttribute("aria-label"), n = (seen.get(name) || 0) + 1, said = n > 1 ? name + ", nr. " + n : name;
+    seen.set(name, n);
+    if (n > 1) region.dataset.name = name;
+    if (region.getAttribute("aria-label") !== said) region.setAttribute("aria-label", said);
+  }
+}
+if (view && typeof MutationObserver === "function") new MutationObserver(numberRegions).observe(view, { childList: true, subtree: true });
 // What a tool that runs no script reads instead of the page (ogl_publish.plainpages): taken away before the first view is drawn.
 { const front = document.getElementById("plain-front"); if (front && front.remove) front.remove(); }
 const TYPE = { HENVISER_TIL: "viser til", HJEMLER: "har hjemmel i", HJEMMEL_IN_TEXT: "nevner som hjemmel i teksten", ENDRER: "endrer", OPPHEVER: "opphever" };
@@ -132,7 +144,13 @@ function sectionLabel(number, title, art) {
     if (t === own && /^[A-Z]$/.test(own)) return word + " " + own;   // "kapI" titled "I": the title says the letter is the number (issue #1076)
     if (!t || t === own || t.toLowerCase() === head.toLowerCase()) return head;
     if (t.toLowerCase().startsWith(word.toLowerCase())) return t;   // "Vedlegg 3 Skjema …"
-    if (own && t.startsWith(own) && !/[0-9A-Za-zÆØÅæøå]/.test(t.charAt(own.length))) return word + " " + t;   // "3. Delegering …"
+    // "I akuttfasen av en hendelse": Lovdata names the part "kapI" after the title's first word, the preposition (issue #1114)
+    if (own === "I" && /^I\s+[a-zæøå]/.test(t)) return t;
+    if (own && t.startsWith(own)) {
+      const rest = t.slice(own.length);
+      if (!/^[0-9A-Za-zÆØÅæøå]/.test(rest)) return word + " " + t;   // "3. Delegering …"
+      if (/^[A-ZÆØÅ][a-zæøå]{2}/.test(rest)) return word + " " + own + " " + rest;   // "3Delegering …": a word glued to the numeral (issue #1116)
+    }
     // The title does not carry the part's number, and the name may not be a number at all: Lovdata makes "kapR" from the
     // title "Råd og utvalg". The title alone is the publisher's own words; no chapter is made up (QA on PR 237).
     return t;
@@ -215,6 +233,9 @@ const SOURCE_PAGES = [
   ["domstol", "Høyesterett", "https://www.domstol.no/no/hoyesterett/avgjorelser/"],
   ["klimaservicesenter", "Norsk klimaservicesenter", "https://klimaservicesenter.no/kss/klimaprofiler/kommunevise-klimaprofiler"],
   ["dsb-kommuneundersokelsen", "DSB, Kommuneundersøkelsen", "https://www.dsb.no/ros-og-beredskap/kommuner/kommuneundersokelsen/"],
+  ["norskpetroleum", "Norskpetroleum.no", "https://www.norskpetroleum.no/"],
+  ["nve-kraftmarkedsanalyse", "NVE, langsiktig kraftmarkedsanalyse", "https://www.nve.no/energi/analyser-og-statistikk/langsiktig-kraftmarkedsanalyse/"],
+  ["statnett", "Statnett, langsiktig markedsanalyse", "https://www.statnett.no/planer-for-stromnettet/langsiktig-markedsanalyse/"],
   ["folkehelsestatistikk", "Helsedirektoratet, folkehelsestatistikk", "https://statistikk.fhi.no/nokkel"],
   // Several documents from several publishers: a page that shows them names each with its own link (circularsOf in lists.js), and this is where all of them are listed.
   ["kommune_own_sites", "Kommunenes egne nettsteder", "https://github.com/yazzamanz/opengovernancelab/blob/main/core/publish/sources/kommune_sources.jsonl"],
@@ -361,13 +382,34 @@ function show(...nodes) { view.replaceChildren(...nodes.flat(4).filter(n => n !=
 // not get through is passed on, so the view fails as a whole and says so (issue #449); it is never shown as "not in the data".
 function notThere(error) { if (error && error.failed) throw error; return null; }
 // The same for one part of a view: plain words and a button that asks for that part again.
-const notFetched = (what, again) => el("div", { class: "notfetched" }, el("p", { class: "error", role: "alert" }, "Vi fikk ikke hentet " + what + " akkurat nå. Det betyr ikke at noe mangler."),
-  el("p", {}, el("button", { type: "button", onclick: again }, "Prøv igjen")));
+const notFetched = (what, again, label = "Prøv igjen") => el("div", { class: "notfetched" }, el("p", { class: "error", role: "alert" }, "Vi fikk ikke hentet " + what + " akkurat nå. Det betyr ikke at noe mangler."),
+  el("p", {}, el("button", { type: "button", onclick: again }, label)));
 function fail(error) {
-  const again = error && error.failed ? el("p", {}, el("button", { type: "button", onclick: () => route() }, "Prøv igjen")) : null;
+  const again = error && error.failed ? el("p", {}, el("button", { type: "button", onclick: () => route() }, "Prøv igjen")) : error && error.reload ? el("p", {}, el("button", { type: "button", onclick: () => location.reload() }, "Last siden på nytt")) : null;
   show(el("h1", { class: "small" }, error && error.failed ? "Vi fikk ikke hentet siden" : "Det gikk ikke"),
     el("p", { class: "error", role: "alert" }, error && error.failed ? "Vi fikk ikke hentet dataene akkurat nå. Det kan være en feil hos oss eller i nettforbindelsen din. Det betyr ikke at opplysningene mangler. Prøv igjen om litt." : error.message), again);
   foot(null);
+}
+
+// Large parts that few readers open are files of their own and come when they are opened (issue #1072). page.html says which, and the
+// build writes the files of each part here (ogl_publish.portal.split). LATER is empty where the page is joined whole: the part is here
+// already. The name of a file holds a mark of what is in it, so a page that has stood open since before the portal was updated asks for a
+// file that is gone, and says so.
+const LATER = {};
+const partsAsked = new Map();
+function fetchPart(name) {
+  const get = file => new Promise((done, lost) => {
+    const node = file.endsWith(".css") ? el("link", { rel: "stylesheet", href: file }) : el("script", { src: file });
+    node.addEventListener("load", done);
+    node.addEventListener("error", () => { node.remove(); lost(file); });
+    document.head.append(node);
+  });
+  const again = file => new Promise(done => setTimeout(done, 400)).then(() => get(file));   // a fault in passing is tried once more, as for the data
+  if (!partsAsked.has(name)) partsAsked.set(name, Promise.all((LATER[name] || []).map(file => get(file).catch(again))).catch(() => {
+    partsAsked.delete(name);
+    throw Object.assign(new Error("Vi fikk ikke hentet denne delen av portalen. Portalen kan være oppdatert siden du åpnet den. Last siden på nytt."), { reload: true });
+  }));
+  return partsAsked.get(name);
 }
 
 // Whether a law or regulation was in force on the day of Lovdata's pack (issue #255). The build reads Lovdata's own field

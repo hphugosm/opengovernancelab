@@ -101,8 +101,10 @@ The owner said yes to this on 28 December 2026. A pull request that changes only
 2. The lane is open when `portal-data` is green for the newest commit on main. A merge that changes the data closes it until the data is made again, so changes to the data are merged together, not one by one.
 3. QA merges without the mark. When several are ready, all but the last carry `[skip netlify]`, and they share one publish.
 4. Everything already merged goes live with it, also changes to the data whose data is made.
+5. A page that needs a new value from the data goes out together with that data. It is merged with the changes to the data, and the lane stays closed until `portal-data` is green for a commit that holds both.
+6. The other way round holds too: new data can break an old page. On 28 December 2026 services without words on whom they are for stopped the citizens' list for 15 minutes (pull request #1117). So the pages are opened over the new data before a merge, and again on the live site after every publish.
 
 ## Next
 
 - Run only the tests a change can affect on a pull request, and the whole suite on main.
-- Fetch the large parts of the page (SIM Norge, Lovlab, the pyramid) when they are opened, each from its own files, so that pull requests on different topics do not meet in the same lines.
+- Done in issue #1072: the large parts of the page (SIM Norge, the bench in Lovlab, the Twin and the workbenches) are fetched when they are opened.

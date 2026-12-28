@@ -241,3 +241,13 @@ const view = { querySelector: s => s === "h1" ? h1 : null, querySelectorAll: () 
     done = subprocess.run(["node", "-e", stand_ins + note.replace("const headOf", "headOf") + once], capture_output=True, text=True, check=True)
     assert len(json.loads(done.stdout)[1]) == 1
     assert last == [f"Og {900 - kept} til.", "Tabellen «Nivå» (3 rader) står på siden.", "Grensen.", "Resten står på siden.", "Kilde."]
+
+
+@needs_chrome
+def test_the_regulation_workbench_never_says_no_service_where_its_top_names_one(tmp_path):
+    """Issue #1028: in the small build the service is tied to the regulation as a whole, not to its section."""
+    section = "section:2002-02-02-2:paragraf-1"
+    found = run_in_chrome(tmp_path, "portal_section_bench_run.html", "#" + quote(json.dumps([section])))[section]
+    assert "1 tjeneste må sjekkes" in found["top"][3] and "ikke koblet noen tjeneste" not in found["all"]
+    (layer,) = [words for words in found["layers"] if words.startswith("1 tjeneste KI har koblet til kapitlet eller forskriften")]
+    assert "KI har koblet 1 tjeneste til hele forskriften, ikke til paragrafen selv: Prøving for barn." in layer

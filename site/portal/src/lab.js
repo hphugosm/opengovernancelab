@@ -359,11 +359,11 @@ async function kommuneView(asked) {
       el("p", { class: "soft" }, "Alt samlet for ett tjenesteområde får du ved å velge et av lovtallene i tabellen over.")) : null;
     const ahead = aheadOf(whole ? whole.data : null, chosen.name, withFigures, own), economy = whole ? economyOf(whole.data, chosen.name) : null, robek = whole ? robekPart(whole.data, chosen.name) : null, houses = whole ? buildingsOf(whole.data, chosen.name) : null, state = whole ? statePart(whole.data, chosen.name) : null;
     const folded = el("details", { class: "servicegroup not-in-note", id: "k-alle-tjenester" }, el("summary", {}, "Alle tjenestene og paragrafene bak (" + number(mine.length) + ")"), services);
-    const said = whole && whole.data.brief ? brief.draw(whole.data.brief, chosen.name, null, d => workbench.way(chosen.code, d), sheetsOf(sheets, chosen.code)) : null;
+    const said = whole && whole.data.brief ? brief.draw(whole.data.brief, chosen.name, null, d => workbenchWays.way(chosen.code, d), sheetsOf(sheets, chosen.code)) : null;
     const onTheWay = coming.onKommune(comingBody), meetings = whole ? politicalMeetings(chosen.name, whole.data.meetings, whole.data.own_sources) : null;
     const alike = side ? sameFuture(side, chosen) : null, ready = whole ? preparednessOf(whole.data.outlook, chosen.name) : null, climate = whole ? climateOf(whole.data.outlook, chosen.name, whole.provenance) : null, health = whole ? healthOf(whole.data.outlook, chosen.name) : null;
     const jumps = el("p", { class: "tabs row" },
-      whole ? el("a", { class: "open", href: "#" + workbench.address(chosen.code) }, "Lag en sak") : null,
+      whole ? el("a", { class: "open", href: "#" + workbenchWays.address(chosen.code) }, "Lag en sak") : null,
       el("a", { class: "open", href: "#farekart/" + enc(chosen.code) }, "Farekart"),
       whole ? jump("k-varsel", "Vær oppmerksom på") : null,
       robek && robek.id ? jump("k-robek", whole.data.robek.listed ? "ROBEK" : "Merforbruk") : null,

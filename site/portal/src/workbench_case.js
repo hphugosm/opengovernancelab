@@ -50,7 +50,6 @@ const caseCheck = (() => {
 })();
 const CASE_RULES = { duty: ["section:2018-06-22-83:kapittel-4-kapittel-1-paragraf-1", "Kommunedirektøren skal påse at saker som legges fram for folkevalgte organer, er forsvarlig utredet.", "Kommuneloven § 13-1 sier: "],
   asks: ["section:2016-02-19-184:kapittel-2-kapittel-1", "En utredning skal besvare følgende spørsmål:", "Utredningsinstruksen har seks slike spørsmål. Den sier: "] };
-const caseAt = code => "arbeidsbenk/motet" + (code ? "/" + enc(code) : "");
 
 async function caseChoose(says) {
   const movedOn = pageWatch();

@@ -9,7 +9,7 @@ const twinTime = (() => {
   const $ = id => document.getElementById("xp-" + id), toDay = iso => Math.round((Date.parse(iso) - START) / DAY), toIso = n => new Date(START + Math.floor(n) * DAY).toISOString().slice(0, 10), yearOf = n => +toIso(n).slice(0, 4), firstOf = y => toDay(y + "-01-01");
   const inWords = n => { const [y, m, d] = toIso(n).split("-").map(Number); return d + ". " + MONTH_NAMES[m - 1] + " " + y; }, still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const before = (list, x) => { let a = 0, b = list.length; while (a < b) { const m = a + b >> 1; if (list[m] < x) a = m + 1; else b = m; } return a; };   // how many of a sorted list are lower than x
-  let events = [], days = [], undated = [], rests = new Map(), nodes = [], money = null, today = 0, end = 0, on = false, playing = false, show = "alt", A = 0, B = 1, t = 0, frame = 0, last = 0, wordsAt = 0, paidFor = "", colour = {}, told = null, turned = null, inYear = null, bins = null, whole = null, shownRows = 10;
+  let events = [], days = [], undated = [], rests = new Map(), nodes = [], money = null, today = 0, end = 0, on = false, playing = false, show = "alt", A = 0, B = 1, t = 0, frame = 0, last = 0, wordsAt = 0, paidFor = "", colour = {}, told = null, turned = null, inYear = null, bins = null, whole = null, moved = null;
 
   // ---- the data -------------------------------------------------------------------------------------------------------------
   // The last day of a regulation that was made for a time only is no change and no start, so it is left out here, as it is for the years that have been.
@@ -102,29 +102,36 @@ const twinTime = (() => {
     return [el("b", {}, inWords(at())), " · " + number(n) + (n === 1 ? " kjent endring" : " kjente endringer") + " siden " + inWords(A), b ? " · statsbudsjettet for " + b.year + ": " + bn(total(b)) + " mrd. kr" : ""];
   }
   const goTo = n => el("button", { type: "button", class: "lnk", "data-go": n.id }, n.name), dot = from => [el("span", { class: "xdot", style: "--dot:var(" + FROM[from][1] + ");background:var(--dot)" }), " " + FROM[from][0]];
-  const sheet = (heads, rows, num = 9) => el("table", { class: num < 9 ? "few" : null }, el("thead", {}, el("tr", {}, heads.map((h, i) => el("th", { scope: "col", class: i >= num ? "num" : null }, h)))), el("tbody", {}, rows.map(r => el("tr", {}, r.map((v, i) => el("td", { class: i >= num ? "num" : null, "data-head": heads[i] }, v))))));
   const note = (...words) => el("p", { class: "xnote" }, words);
-  function lists() {
-    const b = budgetOn(at()), box = $("tlist"), more = (n, all) => all > n ? el("button", { type: "button", class: "btn", onclick: () => { shownRows += 40; lists(); } }, "Vis flere") : null;
-    if (!on) { box.replaceChildren(); return; }
-    if (show === "penger") {
-      if (!b) { box.replaceChildren(el("p", {}, "Vi har ikke hentet budsjettene.")); return; }
-      const rows = budgetRiver.rows, line = r => [r.title, budgetRiver.mixed(r) ? "ikke skilt ut" : pyramidMoney.words.kr(r.now), budgetRiver.unlike(r) ? "–" : pyramidMoney.words.change(r.now, r.before)];
-      box.replaceChildren(...[el("h2", { class: "thead" }, "Pengene i " + b.year + (b.before ? ", og endringen fra " + b.before : "")), sheet(["Kommer inn", b.year + "", "Endring"], rows.from.map(line), 1), sheet(["Går ut", b.year + "", "Endring"], rows.to.map(line), 1),
-        note("Budsjettet er det Stortinget vedtok før året begynte. Beløpene er ikke justert for prisstigning, så noe av veksten er bare høyere priser. Hvem som får pengene, er sortert av KI. ", notReviewed()), b.year < 2019 ? note("Før 2019 skiller ikke budsjettet ut skatt fra selskaper, som da står under «Folk betaler direkte», og heller ikke bostøtten.") : null, b.off ? note("Tallene for " + b.year + " går ikke helt opp: " + pyramidMoney.words.kr(Math.abs(b.off)) + " skiller inntekter og utgifter i det vi har hentet.") : null, note("Tallene for " + b.year + " er fra " + (b.source === "stortinget" ? "Stortingets budsjettvedtak." : "DFØ, slik Stortinget vedtok budsjettet før året begynte.")), pyramidMoney.words.SOURCES()].filter(Boolean)); return;
-    }
-    const changed = changedUpTo(t);
-    if (show === "tjenester") {
-      const found = [...servicesIn(changed)].sort((x, y) => y[1].t - x[1].t);
-      box.replaceChildren(el("h2", { class: "thead" }, number(found.length) + " av " + number(rests.size) + " tjenester bygger på en lov eller forskrift som er endret i perioden"),
-        found.length ? sheet(["Tjeneste", "Sist endret", "Loven eller forskriften"], found.slice(0, shownRows).map(([s, e]) => [goTo(nodes[s]), day(toIso(e.day)), goTo(nodes[e.n])])) : "", more(shownRows, found.length) || "", note("At loven er endret, betyr ikke at tjenesten er det. Tjenestene er skrevet av KI. ", notReviewed())); return;
-    }
-    const first = before(days, A), some = events.slice(first, before(days, t)), ahead = B > today + 1, waiting = waitingIn(A, ahead ? end : B);
-    box.replaceChildren(el("h2", { class: "thead" }, number(some.length) + (some.length === 1 ? " endring fra " : " endringer fra ") + inWords(A) + " til " + inWords(at())),
-      some.length ? sheet(["Dato", "Hva", "Hva skjedde", "Hvem"], some.slice(-shownRows).reverse().map(e => [day(toIso(e.day)), goTo(nodes[e.n]), did(e), dot(e.from)])) : "", more(shownRows, some.length) || "",
-      waiting ? note(number(waiting) + (waiting === 1 ? " vedtatt endring" : " vedtatte endringer") + (ahead ? "" : " fra perioden") + " er ikke med, for det er ikke bestemt når de begynner å gjelde. ", link("lovendringer", "Se dem under Lovendringer"), ".") : "",
-      note("De nyeste står øverst. For forskrifter kjenner vi bare den siste endringen, og regler som er opphevet siden, er ikke med. Derfor ser eldre år roligere ut enn de var. At noe kom fra EU, vet vi bare for nye forskrifter. Kilde: Lovdatas åpne filer per " + day(toIso(today)) + "."));
+  // What the period leaves in the table of the page (the owner, 28 December 2026: the time line narrows the table, and has no list of its own): the rules changed
+  // from its start up to the day, and the services that rest on one of them. Each with the newest change and how many there were; null while time is off.
+  function rows() {
+    if (!on) return null;
+    const changed = changedUpTo(t), times = new Map(), out = new Map(); for (let i = before(days, A), z = before(days, Math.min(t, B)); i < z; i++) times.set(events[i].n, (times.get(events[i].n) || 0) + 1);
+    if (show !== "tjenester") for (const [n, e] of changed) out.set(n, { e, times: times.get(n), day: toIso(e.day) });
+    if (show !== "lover") for (const [n, e] of servicesIn(changed)) out.set(n, { e, law: nodes[e.n], day: toIso(e.day) });
+    return out;
   }
+  const inPlain = x => x.law ? x.law.name + " er endret" : did(x.e) + (x.times > 1 ? ". " + number(x.times) + " endringer i perioden" : "") + ". " + FROM[x.e.from][0];
+  const cell = x => [day(x.day), el("small", {}, x.law ? [goTo(x.law), " er endret"] : [did(x.e) + (x.times > 1 ? ". " + number(x.times) + " endringer i perioden" : ""), " ", el("span", { class: "twho" }, dot(x.e.from))])];
+  // The words over the table: what the period is and leaves, and under them what is missing from it.
+  function period(found) {
+    const services = [...found.values()].filter(x => x.law).length, rules = found.size - services, ahead = B > today + 1, span = " fra " + inWords(A) + " til " + inWords(at());
+    return show === "tjenester" ? number(services) + (services === 1 ? " tjeneste" : " tjenester") + " bygger på en lov eller forskrift som " + (ahead ? "endres" : "er endret") + span + "."
+      : (rules === 1 ? "1 lov eller forskrift " : number(rules) + " lover og forskrifter ") + (ahead ? "endres" : "er endret") + span + (show !== "lover" ? ", og " + number(services) + (services === 1 ? " tjeneste" : " tjenester") + " bygger på dem." : ".");
+  }
+  function missing() {
+    const ahead = B > today + 1, waiting = waitingIn(A, ahead ? end : at());   // up to the day that is shown, as the rows are
+    return [note("For forskrifter kjenner vi bare den siste endringen, og regler som er opphevet siden, er ikke med. Derfor ser eldre år roligere ut enn de var. At noe kom fra EU, vet vi bare for nye forskrifter.", show !== "lover" ? " At loven er endret, betyr ikke at tjenesten er det." : ""),
+      waiting ? note(number(waiting) + (waiting === 1 ? " vedtatt endring" : " vedtatte endringer") + (ahead ? "" : " fra perioden") + " er ikke med, for det er ikke bestemt når de begynner å gjelde. ", link("lovendringer", "Se dem under Lovendringer"), ".") : null, note("Kilde: Lovdatas åpne filer, der den nyeste er per " + day(toIso(today)) + ".")].filter(Boolean);
+  }
+  // Under the picture, when the money is chosen: what the year's figures are not. The figures themselves stand in the picture.
+  function moneyNotes() {
+    const b = on && show === "penger" ? budgetOn(at()) : null;
+    $("tnote").replaceChildren(...(on && show === "penger" ? b ? [note("Budsjettet er det Stortinget vedtok før året begynte. Beløpene er ikke justert for prisstigning, så noe av veksten er bare høyere priser. Hvem som får pengene, er sortert av KI. ", notReviewed()), b.year < 2019 ? note("Før 2019 skiller ikke budsjettet ut skatt fra selskaper, som da står under «Folk betaler direkte», og heller ikke bostøtten.") : null,
+      b.off ? note("Tallene for " + b.year + " går ikke helt opp: " + pyramidMoney.words.kr(Math.abs(b.off)) + " skiller inntekter og utgifter i det vi har hentet.") : null, note("Tallene for " + b.year + " er fra " + (b.source === "stortinget" ? "Stortingets budsjettvedtak." : "DFØ, slik Stortinget vedtok budsjettet før året begynte.")), pyramidMoney.words.SOURCES()] : [note("Vi har ikke hentet budsjettene.")] : []).filter(Boolean));
+  }
+  function lists() { moneyNotes(); if (moved) moved(playing); }
 
   // ---- one day for the whole picture ------------------------------------------------------------------------------------------
   function follow(settled) {
@@ -146,7 +153,7 @@ const twinTime = (() => {
     t += (B - A) * step / 1000 / Math.min(40, Math.max(12, (B - A) / 365 * 3)); if (t >= B) { t = B; playing = false; settle(); return; }
     follow(false); if (now - wordsAt > 250) { wordsAt = now; $("tnow").replaceChildren(...said()); lists(); } frame = requestAnimationFrame(tick);
   }
-  function play() { if (playing) { playing = false; settle(); return; } on = playing = true; last = wordsAt = 0; shownRows = 10; if (t >= B - .5) t = A; marks(); $("tsaid").textContent = ""; follow(false); $("time").scrollIntoView({ block: "start" }); frame = frame || requestAnimationFrame(tick); }
+  function play() { if (playing) { playing = false; settle(); return; } on = playing = true; last = wordsAt = 0; if (t >= B - .5) t = A; marks(); $("tsaid").textContent = ""; follow(false); $("time").scrollIntoView({ block: "start" }); frame = frame || requestAnimationFrame(tick); }
   function to(x, done) { on = true; playing = false; t = Math.max(A, Math.min(B, x)); if (done) settle(); else { follow(false); marks(); $("tnow").replaceChildren(...said()); } }
   function span(a, b, done) { A = Math.round(Math.max(0, Math.min(a, b - 30, end - 30))); B = Math.round(Math.min(end, Math.max(b, A + 30))); bins = null; to(t, done); }
   function off() { on = playing = false; [, A, B] = periods()[0]; t = B; bins = null; settle(); }
@@ -171,22 +178,23 @@ const twinTime = (() => {
         el("div", { class: "tdraw" }, range("tfrom", "Perioden begynner"), range("tto", "Perioden slutter"), el("canvas", { id: "xp-tall", "aria-hidden": "true" }))));
     $("tmore").addEventListener("click", () => { $("time").classList.toggle("open"); marks(); drawLines(); });
     $("tplay").addEventListener("click", play); $("toff").addEventListener("click", () => { off(); $("tplay").focus({ preventScroll: true }); });
-    $("tshow").addEventListener("click", e => { const b = e.target.closest("[data-show]"); if (!b) return; show = b.dataset.show; shownRows = 10; if (playing) marks(); else { on = true; settle(); } });
+    $("tshow").addEventListener("click", e => { const b = e.target.closest("[data-show]"); if (!b) return; show = b.dataset.show; if (playing) marks(); else { on = true; settle(); } });
     $("tday").addEventListener("input", e => to(+e.target.value, true)); $("tfrom").addEventListener("input", e => span(+e.target.value, B, true)); $("tto").addEventListener("input", e => span(A, +e.target.value, true));
     const where = (id, e, a, b) => { const r = $(id).getBoundingClientRect(); return a + (e.clientX - r.left - PAD) / (r.width - 2 * PAD) * (b - a); };
-    drag("tline", () => { shownRows = 10; }, e => to(where("tline", e, A, B), false));
+    drag("tline", () => {}, e => to(where("tline", e, A, B), false));
     drag("tall", e => { const x = where("tall", e, 0, end), near = end * 14 / $("tall").clientWidth; return Math.abs(x - A) < near && Math.abs(x - A) <= Math.abs(x - B) ? { a: true } : Math.abs(x - B) < near ? { b: true } : x > A && x < B ? { x, A, B, t } : Math.abs(x - A) < Math.abs(x - B) ? { a: true } : { b: true }; },
       (e, held) => { const x = where("tall", e, 0, end); if (held.a) span(x, B, false); else if (held.b) span(A, x, false); else { const by = Math.max(-held.A, Math.min(end - held.B, x - held.x)); A = held.A + by; B = held.B + by; t = held.t + by; span(A, B, false); } });
     const again = () => { colours(); drawLines(); }; matchMedia("(prefers-color-scheme: dark)").addEventListener("change", again); new MutationObserver(again).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] }); new ResizeObserver(drawLines).observe($("time")); colours();
   }
   // `tell`: called when the reader has moved, so that the address can say where. `year`: called when the picture shows another year's budget.
-  async function start(tell, year) {
-    const box = $("time"); told = tell; turned = year;
+  // `rowsMoved`: called when the period leaves other rows in the table, with whether it plays.
+  async function start(tell, year, rowsMoved) {
+    const box = $("time"); told = tell; turned = year; moved = rowsMoved;
     try {
       const [answer, coming] = await Promise.all([api("/twin-time"), everyRow("/coming-changes").catch(error => { if (error && error.failed) throw error; return { data: [] }; })]);   // a build can be without the list of coming changes
       read(answer.data, coming.data, pyramidView.model()); if (!events.length) { box.hidden = true; return false; }
       shell(); settle(false); return true;
-    } catch (error) { if (error && error.failed) box.replaceChildren(notFetched("tidslinjen", () => start(tell, year))); else box.hidden = true; return false; }
+    } catch (error) { if (error && error.failed) box.replaceChildren(notFetched("tidslinjen", () => start(tell, year, rowsMoved))); else box.hidden = true; return false; }
   }
-  return { start, open, key, read, budgetOn, changedUpTo, servicesIn, counted, periods, did, get year() { const b = on ? budgetOn(at()) : null; return b ? b.year : null; }, set(a, b, d) { A = a; B = b; t = d; }, toDay, get events() { return events; }, waitingIn };
+  return { start, open, key, read, budgetOn, changedUpTo, servicesIn, counted, periods, did, get year() { const b = on ? budgetOn(at()) : null; return b ? b.year : null; }, set(a, b, d, what) { A = a; B = b; t = d; if (what) { on = true; show = what; } }, toDay, get events() { return events; }, waitingIn, rows, cell, inPlain, period, missing };
 })();

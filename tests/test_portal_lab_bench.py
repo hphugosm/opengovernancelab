@@ -89,16 +89,43 @@ def test_an_ai_wording_needs_a_source_and_an_answer_that_cannot_be_read_says_so(
     assert "annen paragraf" in told["other_section"]["error"] and all("error" in told[k] for k in ("chat", "broken", "nothing"))
 
 
-@pytest.fixture(scope="module")
-def used(tmp_path_factory) -> dict:
+def test_a_ledd_that_only_the_words_name_is_judged_like_one_in_the_address(told):
+    # Arbeidsmiljøloven § 14-12 names § 14-9 andre ledd, and its link is to the section alone.
+    gone = "Viser til andre ledd, som er borte i forsøket."
+    assert told["words"]["hired"] == {"state": "break", "why": [gone]}
+    assert told["words"]["elsewhere"]["state"] == "break" and told["words"]["both"]["why"] == ["Viser til andre ledd bokstav b, som er borte i forsøket."]
+    assert told["words"]["first"] == {"state": "clear", "why": ["Viser til første ledd, som står likt."]}
+
+
+def test_an_address_without_a_ledd_is_not_said_to_be_the_whole_section(told):
+    for name in ("alone", "unread", "other_law"):
+        assert told["words"][name] == {"state": "maybe", "why": ["Viser til paragrafen, som er endret. Lenken sier ikke hvilket ledd."]}, name
+
+
+def test_what_the_program_cannot_tell_from_the_words_must_be_read(told):
+    for name, words in (("number", "§ 14-9 nr. 2"), ("several", "§ 14-9 første og andre ledd"), ("several_apart", "§ 14-9 første ledd andre punktum og andre ledd"), ("address_number", "nr. 2 bokstav d")):
+        assert told["words"][name]["state"] == "read" and "«" + words + "»" in told["words"][name]["why"][0], name
+    assert told["words"]["perhaps"]["state"] == "read" and "Det kan være i en annen lov" in told["words"]["perhaps"]["why"][0]
+
+
+def test_the_words_after_the_number_are_read_as_laws_write_them(told):
+    assert told["named"] == [{"ledd": 2, "point": "b"}, {"ledd": 2, "point": None}, {"ledd": 5, "point": None}, {"ledd": 2, "point": None}, {"ledd": 3, "point": None}, None]
+    assert told["named_letter"] == [{"ledd": 1, "point": None}]
+
+
+def in_chrome(tmp: Path, steps: str = "all", texts: dict | None = None) -> dict:
+    """The page of a small build after `steps` of portal_lab_bench_run.html; `texts` gives sections of the law other words and another count of ledd."""
     if CHROME is None and not os.environ.get("CI"):
         pytest.skip("Chrome or Chromium is needed to use the page")
-    tmp = tmp_path_factory.mktemp("bench")
     export(load(make_build(tmp).write(tmp / "builds"), tmp / "served"), tmp / "dist", ROOT / "site" / "portal")
     section = "section:2001-01-01-1:paragraf-1"
-    law = json.loads((tmp / "dist" / "data" / "doc" / "law-2001-01-01-1.json").read_text("utf-8"))
+    file = tmp / "dist" / "data" / "doc" / "law-2001-01-01-1.json"
+    law = json.loads(file.read_text("utf-8"))
+    for s in law["sections"]:
+        s["text"], s["ledd"] = (texts or {}).get(s["number"], (s["text"], s["ledd"]))
+    file.write_text(json.dumps(law), "utf-8")
     first = next(s["text"] for s in law["sections"] if s["id"] == section).split("\n")[0]
-    page = (ROOT / "tests" / "portal_lab_bench_run.html").read_text("utf-8").replace("#LAB", "#lab/" + section.replace(":", "%3A")).replace('"FIRST"', json.dumps(first))
+    page = (ROOT / "tests" / "portal_lab_bench_run.html").read_text("utf-8").replace("#LAB", "#lab/" + section.replace(":", "%3A")).replace('"FIRST"', json.dumps(first)).replace('"STEPS"', json.dumps(steps))
     (tmp / "dist" / "run.html").write_text(page, "utf-8")
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(tmp / "dist")))
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -113,6 +140,32 @@ def used(tmp_path_factory) -> dict:
     out = json.loads(html.unescape(found.group(1)))
     assert "error" not in out, out["error"]
     return out
+
+
+@pytest.fixture(scope="module")
+def used(tmp_path_factory) -> dict:
+    return in_chrome(tmp_path_factory.mktemp("bench"))
+
+
+NAMES_THE_SECOND = ("Prøving etter § 1 andre ledd skal meldes.", 1)
+
+
+def test_a_section_that_names_the_ledd_in_words_must_be_put_right_and_is_copied(tmp_path):
+    out = in_chrome(tmp_path, "ledd", {"1": ("Loven skal sikre prøving.\nPrøving skjer hvert år.", 2), "2": NAMES_THE_SECOND})
+    assert out["gone"]["sum"].startswith("1 kobling må rettes, 0 må leses, og 5 kan være berørt")
+    assert "- Må rettes: Prøveloven § 2. Viser til andre ledd, som er borte i forsøket." in out["paper"]
+    assert "- 5 koblinger kan være berørt og er ikke listet her." in out["paper"]
+    assert "Vi kan ikke telle" not in out["paper"] + out["pack"] + out["page"] and "Det som må vurderes:\nIngen.\n" in out["untouched"]
+
+
+def test_the_copy_says_that_the_ledd_are_not_counted_for_sure(tmp_path):
+    # The law goes on after a list: the source counts one ledd, the plain text looks like two.
+    out = in_chrome(tmp_path, "ledd", {"1": ("Loven skal sikre\na. prøving\nb. læring\nog det som ellers trengs.", 1), "2": ("Prøving etter § 1 skal meldes.", 1)})
+    warning = "Vi kan ikke telle leddene i denne paragrafen sikkert. Laben sier derfor ikke om en henvisning treffer feil ledd."
+    assert warning in out["page"]
+    for text in (out["paper"], out["pack"]):
+        assert warning + "\n\n§ 1 andre ledd oppheves." in text
+    assert "Det som må vurderes:\n- 6 koblinger kan være berørt og er ikke listet her.\n" in out["paper"] and "og 6 kan være berørt" in out["gone"]["sum"]
 
 
 def test_the_map_opens_with_the_links_and_no_verdict(used):

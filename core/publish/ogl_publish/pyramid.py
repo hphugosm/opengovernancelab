@@ -5,6 +5,8 @@ law or a regulation stands with the ministry or ministries Lovdata's header name
 ministry of law: each stands with the ministry of the documents it names most, which is worked out here and said so. Guidance
 that is known by its title only stands with the ministry that published it, or that the publisher belongs to in the state budget.
 Every link is one the build holds. Nothing is scored or ranked.
+
+``picture`` is the part of it the small pyramid on the front page draws (issue #1072).
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ import re
 import sqlite3
 from collections import Counter
 from collections.abc import Mapping
+from itertools import groupby
 from typing import Any
 
 from . import groups, ministry, perspectives, statebudget
@@ -155,3 +158,38 @@ def of(db: sqlite3.Connection, decrees: Mapping[str, Any]) -> dict[str, Any]:
         node["m"] = [place[m] for m in named[node["id"]]]
     return {"ministries": ministries, "nodes": nodes, "links": [list(pair) for pair in sorted(links)], "budget": _budget(db, ministries), "groups": groups.of(db, at, lambda t: _has(db, t)), "perspectives": perspectives.of(db, at, lambda t: _has(db, t)), "left_out": {"forms": left_out["form"], "services": left_out["service"], "guidance": left_out["guidance"]},
             "without_a_ministry": sum(not n["m"] for n in nodes)}
+
+
+TOP = "law:1814-05-17-0"  # Grunnloven stands alone at the top, as in site/portal/src/pyramid_shape.js
+MARKS = ("tied_by_ai", "generated_by", "read_on", "drafted")
+
+
+def picture(whole: Mapping[str, Any]) -> dict[str, Any]:
+    """What the small pyramid on the front page draws, out of what ``of`` gives (issue #1072): the same items in the same order, without what the picture does not show.
+    A first visit fetches it, so it is kept small: ``kinds`` is how many items there are of each kind in turn, and ``m`` and ``up`` (the ministries and the ties of each
+    item) hold a number where there is only one. ``names`` has only the laws with more than one item under them and the regulations with more than four laws over them,
+    which are those that can light up. ``made`` says who made the ties nobody has checked, each way once, and ``made_of`` which of them an item has."""
+    nodes = whole["nodes"]
+    up: list[list[int]] = [[] for _ in nodes]
+    under: Counter[int] = Counter()
+    for a, b in whole["links"]:
+        up[a].append(b)
+        under[b] += 1
+    made: list[dict[str, Any]] = []
+    made_of: dict[str, int] = {}
+    for i, node in enumerate(nodes):
+        if node.get("unreviewed"):
+            marks = {k: node[k] for k in MARKS if node.get(k)}
+            if marks not in made:
+                made.append(marks)
+            made_of[str(i)] = made.index(marks)
+
+    def lights(i: int, node: Mapping[str, Any]) -> bool:
+        return under[i] > 1 if node["t"] == "law" else node["t"] == "forskrift" and sum(nodes[j]["t"] == "law" for j in up[i]) > 4
+
+    def short(some: list[int]) -> int | list[int]:
+        return some[0] if len(some) == 1 else some
+
+    return {"ministries": whole["ministries"], "amounts": whole["budget"]["amounts"] if whole["budget"] else None, "top": next((i for i, n in enumerate(nodes) if n["id"] == TOP), None),
+            "kinds": [[kind, sum(1 for _ in some)] for kind, some in groupby(n["t"] for n in nodes)], "m": [short(n["m"]) for n in nodes], "up": [short(some) for some in up],
+            "names": {str(i): n["name"] for i, n in enumerate(nodes) if lights(i, n)}, "made": made, "made_of": made_of}

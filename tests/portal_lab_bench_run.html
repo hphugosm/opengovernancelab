@@ -7,7 +7,7 @@ const press = text => { const b = every("#view button").find(x => words(x).start
 const tell = (field, value) => { field.value = value; field.dispatchEvent(new frame.contentWindow.Event("input", { bubbles: true })); };
 const tools = {}, open = async () => { frame.remove(); await new Promise(r => { frame.onload = r; frame.src = "index.html?" + Math.random() + "#LAB"; document.body.append(frame); frame.contentDocument; }); await wait(() => at(".lab-map .lab-heart"), "the map"); await wait(() => !words(at(".lab-sum")).includes("henter"), "the texts"); };
 const copied = async text => { let got = null; Object.defineProperty(frame.contentWindow.navigator, "clipboard", { configurable: true, value: { writeText: t => { got = t; return Promise.resolve(); } } }); press(text); await wait(() => got !== null, "the copy of " + text); return got; };
-const now = () => ({ sum: words(at(".lab-sum")), effects: every(".lab-effects li").map(words), chips: every(".lab-chip").map(b => b.getAttribute("aria-label")), tries: every(".lab-tries button[aria-pressed]").map(words), wide: frame.contentDocument.documentElement.scrollWidth });
+const now = () => ({ sum: words(at(".lab-sum")), effects: every(".lab-effects li").map(words), chips: every(".lab-chip").map(words), tries: every(".lab-tries button[aria-pressed]").map(words), wide: frame.contentDocument.documentElement.scrollWidth });
 async function run() {
   localStorage.clear();
   await open(); out.fresh = now();
@@ -26,5 +26,12 @@ async function run() {
   w.location.hash = "lab"; await wait(() => at(".lab-steps"), "the lab's front"); out.home = words(at("#view")); w.location.hash = "#LAB".slice(1); await wait(() => Object.keys(tools).length === 2, "the tools");
   out.pack = (await tools.lovlab_hent_pakken.execute({ oppgave: "against" })).content[0].text; out.handed = (await tools.lovlab_lever_svar.execute({ svar: { ...said, forslag: [] } })).content[0].text;
 }
-run().catch(e => { out.error = String(e) + " " + words(at("#view")); }).finally(() => { document.getElementById("out").textContent = JSON.stringify(out); });
+// One ledd is taken out of a section that another one names in words only, and the try is copied.
+async function ledd() {
+  localStorage.clear();
+  await open(); out.untouched = await copied("Kopier forsøket");
+  every("#lab-endre button").find(b => (b.getAttribute("aria-label") || "").startsWith("Fjern andre ledd") || (b.getAttribute("aria-label") || "").startsWith("Fjern Andre ledd")).click();
+  out.gone = now(); out.paper = await copied("Kopier forsøket"); out.pack = await copied("1. Kopier pakken"); out.page = words(at("#lab-endre"));
+}
+({ all: run, ledd })["STEPS"]().catch(e => { out.error = String(e) + " " + words(at("#view")); }).finally(() => { document.getElementById("out").textContent = JSON.stringify(out); });
 </script>

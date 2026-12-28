@@ -92,7 +92,34 @@ def drawn(tmp_path_factory) -> dict:
 
 def test_the_choice_of_homes_leads_to_the_case_in_lovlab(drawn):
     words, mark = drawn["lab"]
-    assert words.startswith("Se hele saken i Lovlab: ") and "Forslag fra KI" in mark and "Ikke validert" in mark
+    assert words.startswith("Se hele saken i Lovlab: Ferdige boenheter") and "Forslag fra KI" in mark and "Ikke validert" in mark
+
+
+def test_no_new_common_building_is_reckoned_or_told():
+    """The owner on 27 Dec 2026: the homes are the only new buildings."""
+    told = json.dumps([r for r in ROWS if r["key"] in ("bolig", "pod_old", "village")], ensure_ascii=False).lower()
+    assert "fellesrom" not in told + VIEW.lower() and "felles stue" not in told and "bygg som finnes" in told
+
+
+@pytest.mark.parametrize("answer", [404, 503])
+def test_the_page_stands_without_the_link_when_the_cases_are_not_there_or_are_lost(tmp_path, answer):
+    if CHROME is None:
+        pytest.skip("Chrome or Chromium is needed to draw the page")
+    export(load(built(tmp_path).write(tmp_path / "builds"), tmp_path / "served"), tmp_path / "dist", ROOT / "site" / "portal")
+
+    class NoCases(Quiet):
+        def do_GET(self):
+            self.send_error(answer) if "lab_cases" in self.path else super().do_GET()
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(NoCases, directory=str(tmp_path / "dist")))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        done = subprocess.run([CHROME, "--headless", "--no-sandbox", "--disable-gpu", "--no-proxy-server", f"--user-data-dir={tmp_path / 'profile'}", "--virtual-time-budget=15000", "--dump-dom",
+                               f"http://127.0.0.1:{server.server_port}/index.html#simnorge/gulvet"], capture_output=True, text=True, timeout=120)
+    finally:
+        server.shutdown()
+    page = re.sub(r"<script.*?</script>", "", done.stdout, flags=re.S)      # the sources stand in the page too
+    assert "Småsamfunn der folk bor, lærer og lager ting" in page and "Se hele saken i Lovlab" not in page
 
 
 # --- the rows ------------------------------------------------------------------------------------------------------------
@@ -159,6 +186,7 @@ def test_homes_need_plots_and_get_cheaper_with_one_approval(told):
 
 def test_small_communities_cost_money_and_spare_nobody_until_the_reader_says_so(told):
     assert told["village"]["lacks"] == told["homes"]["lacks"] and told["village"]["shared"] > 0 and told["village"]["left"] < told["homes"]["left"]
+    assert told["village_alone"]["shared"] == pytest.approx(100 * told["village"]["shared"]), "a hundred of them share one workshop"
     assert told["village_eases"]["care"] < told["village"]["care"]
 
 

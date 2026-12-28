@@ -48,7 +48,6 @@ const hearingAnswer = (() => {
   }
   return { matterOf, empty, missingOf, textOf };
 })();
-const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
 
 // One question with a few answers, none given beforehand, and a way to take the answer back.
 function openQuestion(name, words, choices, get, set) {

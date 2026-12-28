@@ -244,3 +244,17 @@ def test_a_plan_without_its_mark_is_not_drawn_and_no_measure_or_choice_lacks_wor
     named = re.findall(r'^    (\w+): \["', VIEW[VIEW.index("const CHOICES"):VIEW.index("const GROUPS")], re.M)
     grouped = re.findall(r'"(\w+)"', " ".join(re.findall(r'", (\[[^\]]*\])', VIEW[VIEW.index("const GROUPS"):VIEW.index("const OUTSIDE")])))
     assert sorted(levers) == sorted(named) == sorted(grouped)
+
+
+def test_a_turbine_has_a_hub_and_three_whole_blades_and_turns_about_its_hub(tmp_path):
+    """The owner on 28 Dec 2026: parts of the turbines were missing. The origin of a rotation in a view box is not read the same way by all browsers."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is needed to draw the turbine")
+    script = ('const svg = (tag, attrs, ...kids) => ({ tag, attrs, kids: kids.flat(9).filter(Boolean) });\n' + (SRC / "sim_scene.js").read_text("utf-8") +
+              '\nconst all = n => [n, ...n.kids.flatMap(all)], rotors = n => all(n).filter(x => x.attrs.class === "sim-turn").map(r => r.kids.map(k => k.tag));'
+              '\nconsole.log(JSON.stringify([0, 98].map(built => rotors(simScene.draw("mountains", { supply: 150, bal: 140, built })))));')
+    (tmp_path / "draw.js").write_text(script, "utf-8")
+    few, most = json.loads(subprocess.run([node, str(tmp_path / "draw.js")], capture_output=True, text=True, timeout=60, check=True).stdout)
+    assert len(few) == 2 and len(most) == 16 and all(r == ["circle", "path", "path", "path", "circle"] for r in few + most)
+    assert ".sim-turn { transform-box: fill-box; transform-origin: center;" in (SRC / "sim.css").read_text("utf-8")

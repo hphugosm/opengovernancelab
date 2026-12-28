@@ -7,7 +7,7 @@
 // --axe   axe-core's own file. It is no dependency of this project: fetch it where the battery is run
 //         (package/axe.min.js in the package https://registry.npmjs.org/axe-core, licence MPL-2.0) and name it here.
 //         Without it axe is not run, and every line says so.
-// --page  a folder with index.html and reader.js to use in place of the ones at ADDRESS, over the data at ADDRESS:
+// --page  a folder with index.html, reader.js and parts/ to use in place of the ones at ADDRESS, over the data at ADDRESS:
 //         a change to the page alone is then measured on the full data without a build.
 // --only  measure these routes only, by the names below.
 // --json  write everything that was found. --log appends one line with the counts per route, to follow them over time.
@@ -31,10 +31,10 @@
 // the battery is run (NODE_PATH may name it). It only reads: no form is sent. A program finds a part of the faults only,
 // so a clean run is not a statement that the portal meets WCAG.
 import { createRequire } from "node:module";
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { pageOver } from "./page_over.mjs";
 
 // Every address the page knows (tests/test_accessibility_check.py holds this list to the router). `from` names the route
 // whose first link is followed, so that no id is written here and any build can be measured. `kind` is what the link leads
@@ -118,6 +118,7 @@ export const ROUTES = [
   { name: "duty-services", at: "duty-services" },
   { name: "simnorge", at: "simnorge" },
   { name: "simnorge-gulvet", at: "simnorge/gulvet" },
+  { name: "simnorge-ressurser", at: "simnorge/ressurser" },
   { name: "supervision", at: "supervision" },
   { name: "mulige-feil", at: "mulige-feil" },
   { name: "mulige-feil-hos", at: "mulige-feil/hos/" + encodeURIComponent("Kommunal- og distriktsdepartementet") },
@@ -480,9 +481,7 @@ async function main(argv) {
     const context = async ({ width, theme }) => {
       const c = await browser.newContext({ viewport: { width, height: HEIGHT[width] }, colorScheme: theme, reducedMotion: "reduce", locale: "nb-NO" });
       await c.route(url => /^https?:$/.test(url.protocol) && url.origin !== new URL(address).origin, r => r.abort());
-      if (options.page) for (const [url, file] of [["/", "index.html"], ["/reader.js", "reader.js"]]) {
-        if (existsSync(join(options.page, file))) await c.route(address + url, r => r.fulfill({ path: join(options.page, file) }));
-      }
+      if (options.page) await pageOver(c, address, options.page);
       return c;
     };
     const finder = await context(MODES[0]);

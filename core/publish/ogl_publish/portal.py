@@ -3,19 +3,59 @@
 The portal's source is a few files under ``site/portal/src/``: ``page.html`` holds the page itself, and each line
 ``<!-- include: NAME -->`` in it stands for the whole of ``src/NAME``. Joining them gives the one page that is served
 and published, ``index.html``, with no script or style from another site. The parts exist only so that a change
-touches one smaller file; the joined page is what every reader, test and export sees.
+touches one smaller file.
+
+Some parts are large and few readers open them: the Twin, SIM Norge, the bench in Lovlab and the workbenches. They stand between
+``<!-- later: NAME -->`` and ``<!-- later ends -->`` in ``page.html`` (issue #1072). ``split`` gives the page without them and each as a
+file under ``parts/``, which the page fetches when it is opened (``fetchPart`` in ``core.js``); this is what is served and published.
+``join`` and ``page`` give the page whole, in one file that needs no other but ``reader.js``.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from pathlib import Path
 
+PARTS = "parts"  # the folder of the parts that come later
 INCLUDE = re.compile(r"^<!-- include: ([A-Za-z0-9_-]+\.(?:css|js)) -->\n", re.M)
+LATER = re.compile(r"^<!-- later: ([a-z]+) -->\n(.*?)^<!-- later ends -->\n", re.M | re.S)
+LATER_MARK = re.compile(r"^<!-- later(?:: [a-z]+| ends) -->\n", re.M)
+LATER_LIST = "const LATER = {};\n"  # in core.js: where the page keeps the names of the files
 
 
 def join(src: Path) -> str:
     """The page made from ``src/page.html`` and the parts it names. A part named twice, or missing, is an error."""
+    return LATER_MARK.sub("", _included(src))
+
+
+def split(src: Path) -> tuple[str, dict[str, str]]:
+    """The page without the parts that come later, and those parts as files: ``{"parts/sim-1a2b3c4d5e.js": text}``."""
+    joined, texts = _included(src), {}
+    names: dict[str, list[str]] = {}
+    # A line of its own begins the style of the page, and another the script: what stands before the script is style.
+    script = joined.index("<script>") if "<script>" in joined else len(joined)
+    for block in LATER.finditer(joined):
+        texts.setdefault((block[1], "css" if block.start() < script else "js"), []).append(block[2])
+    files: dict[str, str] = {}
+    for (name, kind), some in texts.items():
+        text = ('"use strict";\n' if kind == "js" else "") + "".join(some)
+        path = f"{PARTS}/{name}-{hashlib.sha256(text.encode()).hexdigest()[:10]}.{kind}"
+        files[path] = text
+        names.setdefault(name, []).append(path)
+    page = LATER.sub("", joined)
+    if LATER_MARK.search(page):
+        raise ValueError("a line that says what comes later is without its other half in page.html")
+    if files:
+        if page.count(LATER_LIST) != 1:
+            raise ValueError("the page has no single place for the names of the parts that come later")
+        page = page.replace(LATER_LIST, LATER_LIST.replace("{}", json.dumps(names)))
+    return page, files
+
+
+def _included(src: Path) -> str:
+    """``src/page.html`` with each part in the place of its line."""
     page = (src / "page.html").read_text("utf-8")
     seen: set[str] = set()
 
@@ -35,8 +75,13 @@ def join(src: Path) -> str:
     return joined
 
 
+def served(site: Path) -> tuple[str, dict[str, str]]:
+    """What is served and published: the page, and the files it fetches when they are needed. A site without ``src`` has only its page."""
+    return split(site / "src") if (site / "src" / "page.html").is_file() else (page(site), {})
+
+
 def page(site: Path) -> str:
-    """The portal page for a site folder: joined from ``site/src`` when it is there, else ``site/index.html`` as it stands."""
+    """The whole portal page for a site folder: joined from ``site/src`` when it is there, else ``site/index.html`` as it stands."""
     src = site / "src"
     if (src / "page.html").is_file():
         return join(src)

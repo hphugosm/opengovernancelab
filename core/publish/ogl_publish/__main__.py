@@ -78,6 +78,7 @@ def _build(args: argparse.Namespace) -> int:
         pendingbills,
         perspectives,
         publishedguidance,
+        referenceseries,
         regelide,
         regelidekommune,
         reporting,
@@ -142,6 +143,11 @@ def _build(args: argparse.Namespace) -> int:
             inputs.append(Input(name=outdatedreferences.CHECKS, path=str(args.reference_checks), source="this project's checks of possible outdated references", licence="Apache-2.0", licence_verified=False,
                                 attribution="Kontrollene av mulige utdaterte henvisninger er skrevet i prosjektet, fra leseres meldinger med lenke til kilden."))
         steps.append(outdatedreferences.run)
+        announcements = args.repeals.with_name(changedsections.FILE)
+        if announcements.exists():
+            # The day each act was announced, and what it says takes effect "straks": the connector writes it beside repeals.jsonl, from the same files (issue #1089).
+            inputs.append(Input(name=changedsections.ANNOUNCEMENTS, path=str(announcements), source="lovdata-lovtidend", licence="NLOD-2.0 (not stated for these files by the publisher)",
+                                licence_verified=False, reuse_basis=NOT_PROTECTED, attribution=LOVTIDEND, content_sha256=changedsections.records_sha256(announcements), sha256_covers=changedsections.COVERS))
     lengths = args.law_changes.with_name(lawstack.FILE) if args.law_changes and args.repeals and args.in_force_decrees else None
     if lengths and lengths.exists():
         # How long the sections of each law were and are made: the connector writes it beside law_changes.jsonl, from the same files (issue #963).
@@ -442,6 +448,14 @@ def _build(args: argparse.Namespace) -> int:
         steps.append(appealrules.run)  # after the services and the references to law that is gone, which its words are held against
     if args.state_services:
         steps.append(serviceuse.run)  # who uses the services, by age: SSB's figures travel in the same file as the ministries'
+    if args.reference_series:
+        for held in referenceseries.sources_in(args.reference_series):   # one input for each publisher: each states its own terms, or none
+            terms = held["licence"]
+            inputs.append(Input(name=referenceseries.INPUT + held["source"], path=str(args.reference_series), source=referenceseries.own.INPUT_SOURCES.get(held["source"], held["source"]), licence=terms["claimed"], licence_verified=terms["verified"],
+                                reuse_basis=None if terms["claimed"] else OPEN_DOCUMENTS, attribution=held["attribution"], retrieved_at=held["read_on"],
+                                content_sha256=referenceseries.records_sha256(args.reference_series, held["source"]), sha256_covers=referenceseries.COVERS))
+    if args.reference_series or args.state_services:
+        steps.append(referenceseries.run)  # oil, gas and electricity year by year: SSB's part travels in the same file as the ministries' figures
     if args.duties:
         steps.append(moreduties.run)  # the word rules read the law graph; the sections a model found come with the drafts
     if args.duties and args.service_types:
@@ -522,6 +536,7 @@ def _serve(args: argparse.Namespace) -> int:
     from wsgiref.simple_server import make_server
 
     from .api import Api
+    from .portal import PARTS, served
 
     api = Api(args.database)
     site = args.site.resolve() if args.site else None
@@ -532,10 +547,11 @@ def _serve(args: argparse.Namespace) -> int:
         if site is None or path.startswith("/v1"):
             return api(environ, start_response)
         if path in ("/", "/index.html"):  # the page joined from its parts on each request, so an edit shows at once
-            from .portal import page
-
             start_response("200 OK", [("Content-Type", kinds[".html"]), ("Cache-Control", "no-cache")])
-            return [page(site).encode("utf-8")]
+            return [served(site)[0].encode("utf-8")]
+        if path.startswith(f"/{PARTS}/") and (part := served(site)[1].get(path[1:])) is not None:  # what the page fetches when it is opened (issue #1072)
+            start_response("200 OK", [("Content-Type", kinds[path[path.rindex("."):]]), ("Cache-Control", "no-cache")])
+            return [part.encode("utf-8")]
         target = (site / path.lstrip("/")).resolve()
         if path.endswith("/"):  # a folder's own page, such as demo/<slug>/, as a static host serves it
             target = target / "index.html"
@@ -606,6 +622,7 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("--udir-guidance", type=Path, help="udir_guidance.jsonl from python -m udir guidance")
     build.add_argument("--nav-guides", type=Path, help="nav_guides.jsonl from python -m nav_no guides")
     build.add_argument("--nav-statements", type=Path, help="nav_statements.jsonl from python -m nav_no statements")
+    build.add_argument("--reference-series", type=Path, help="reference_series.jsonl from python -m reference_series: oil, gas and electricity year by year, with the publishers' own forecasts")
     build.add_argument("--kommune-outlook", type=Path, action="append", help="outlook_{source}.json from python -m kommune_outlook: what a kommune should see coming, such as its preparedness; needs --kommune-costs. May be given more than once")
     build.add_argument("--fact-words", type=Path, help="the file scripts/fact_words.py wrote: the sources' own words for the facts of the summaries that say where the words stand; needs --model-drafts")
     build.add_argument("--link-status", type=Path, help="link_status.jsonl from scripts/link_status.py: what each outside link answered when it was last asked")

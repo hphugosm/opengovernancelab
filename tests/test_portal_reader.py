@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -16,12 +17,15 @@ from urllib.parse import urlencode
 
 import pytest
 
+from ogl_publish import outsidelinks
 from ogl_publish.api import ROUTES, Api
 from ogl_publish.export import export
+from ogl_publish.steps import linkstatus
 from ogl_publish.store import load
 from ogl_publish.portal import page as portal_page
 
-from test_publish import FORM, LAW, R1, REG, S1, S2, make_build, small_graph
+import test_publish
+from test_publish import FORM, FORM2, LAW, R1, REG, S1, S2, make_build, small_graph
 
 ROOT = Path(__file__).resolve().parents[1]
 # Text outside the sections (issue #515): before the first section of the law, after its first, a heading with nothing under it, and a list held back.
@@ -110,7 +114,7 @@ REQUESTS: list[tuple[str, dict]] = [
     *(("/consequences", asked) for asked in ({"sections": S1}, {"sections": S2}, {"sections": f"{S1},{S2},{R1}"}, {"document": LAW}, {"document": REG})),
     ("/build-basis", {}), ("/service-types/service_type:proving/build-basis", {}), ("/service-types/service_type:gammel-proving/build-basis", {}),
     (f"/sections/{S2}/service-types", {}), (f"/sections/{R1}/service-types", {}),
-    ("/explore", {}), ("/pyramid", {}),
+    ("/explore", {}), ("/pyramid", {}), ("/pyramid-picture", {}),
     ("/catalogue-services", {"limit": 200}), ("/catalogue-services", {"limit": 1, "after": "1"}), ("/catalogue-services", {"authority": "Prøvingsetaten", "limit": 200}),
     ("/kommuner/1820/service-forms", {}), ("/kommuner/0301/service-forms", {}), ("/kommuner/1820/local-regulations", {}), ("/kommuner/0301/local-regulations", {}),
     (f"/sections/{S1}/local-regulations", {}), (f"/sections/{R1}/local-regulations", {}),
@@ -133,6 +137,36 @@ REQUESTS: list[tuple[str, dict]] = [
 SEARCHES = ["kommun*", "helse*", "ba*", "barnehage*", "barnehage", "kommune", "forvaltningsloven", "gjelder helse*", "paragrafen kommunen", "prøving", "finnesikke"]
 TITLES = ["forvaltningsloven", "forvaltnings*", "lov", "prøving", "delegering myndighet", "finnesikke"]
 
+
+
+def test_what_names_a_whole_law_is_counted_with_the_law_and_told_apart_at_its_section(tmp_path, monkeypatch):
+    """Issue #1016: one form on a section and one on the law are 2 for the law and 1 for the section, in the API and in the page's reader. The same for
+    regulations, and for places that refer to the law or a chapter of it."""
+    whole, other = "forskrift:2003-03-03-3", "forskrift:2004-04-04-4"
+    monkeypatch.setattr(test_publish, "FORM_LINKS", [test_publish.form_link(1, FORM, LAW, LAW, "current"), test_publish.form_link(2, FORM2, S1, LAW, "current", "1")])
+    graph = small_graph()
+    for n, document in enumerate((whole, other), start=1):
+        graph["nodes"].append({"id": document, "type": "forskrift", "title": f"Forskrift {n} om prøving", "eli": "https://lovdata.no/eli/" + document, "lov_id": document.split(":")[1]})
+        graph["edges"].append({"id": f"edge:HJEMLER:9{n}", "type": "HJEMLER", "from": document, "to": LAW, "evidence": "metadata basedOn"})
+    graph["edges"] += [{"id": "edge:HENVISER_TIL:91", "type": "HENVISER_TIL", "from": whole, "to": LAW, "evidence": "lov/2001-01-01-1"},
+                       {"id": "edge:HENVISER_TIL:92", "type": "HENVISER_TIL", "from": other, "to": "chapter:2001-01-01-1:kapittel-1", "evidence": "lov/2001-01-01-1/kap1"},
+                       {"id": "edge:HENVISER_TIL:93", "type": "HENVISER_TIL", "from": S2, "to": LAW, "evidence": "lov/2001-01-01-1"}]   # the law's own words on itself are no place elsewhere
+    database = load(make_build(tmp_path, graph).write(tmp_path / "builds"), tmp_path / "served")
+    export(database, tmp_path / "dist")
+    api, asked = Api(database), [{"document": LAW}, {"sections": S1}, {"sections": S2}, {"sections": f"{S1},{S2}"}, {"document": REG}]
+    answers, _ = run_reader(tmp_path / "dist", [("/consequences", a) for a in asked])
+    theirs = [from_api(api, "/consequences", a)["data"] for a in asked]
+    assert [a["body"]["data"] for a in answers] == theirs
+    law, first, second, both_, reg = theirs
+    assert law["forms"] == sorted([FORM, FORM2]) and law["regulations"] == [REG, whole, other] and law["places"] == 3   # R1 refers to a section, the others to the law and its chapter
+    assert law["naming_the_whole"] == {"documents": [], "regulations": [], "forms": []}
+    assert first["forms"] == [FORM2] and first["regulations"] == [] and first["naming_the_whole"] == {"documents": [LAW], "regulations": [whole, other], "forms": [FORM]}
+    assert second["forms"] == [] and second["regulations"] == [REG] and second["naming_the_whole"]["forms"] == [FORM]
+    assert both_["forms"] == [FORM2] and both_["naming_the_whole"]["forms"] == [FORM]
+    assert reg["forms"] == reg["regulations"] == []
+    # The numbers are those of the law's own page.
+    of_law = next(r for r in from_api(api, "/screening", {"limit": 200})["data"] if r["document_id"] == LAW)
+    assert (of_law["forms"], of_law["regulations_under"]) == (len(law["forms"]), len(law["regulations"]))
 
 def test_the_reader_gives_what_the_api_gives(both):
     folder, api = both
@@ -171,7 +205,7 @@ def test_the_reader_gives_what_the_api_gives(both):
             if route.endswith(f"{LAW}/forms"):
                 assert all(mine["page"][k] == theirs["page"][k] for k in ("links", "forms", "hours_per_year"))
             continue
-        if "service-types" in route or route == "/consequences" or route.endswith("/services") or "regelide" in route or route in ("/catalogue-services", "/explore", "/pyramid", "/build-basis"):   # the whole answer, with the catalogue's totals
+        if "service-types" in route or route == "/consequences" or route.endswith("/services") or "regelide" in route or route in ("/catalogue-services", "/explore", "/pyramid", "/pyramid-picture", "/build-basis"):   # the whole answer, with the catalogue's totals
             assert all(mine.get(k) == theirs.get(k) for k in ("data", "caveats", "caveats_nb", "provenance", "statements", "page")), (route, params)
             continue
         if "service-areas" in route:   # the whole answer: the links, the figures, what the answer says of itself, and the page of a line's kommuner
@@ -342,6 +376,101 @@ def test_the_check_before_publishing_passes_on_a_good_folder_and_fails_on_a_chan
     index.write_text(json.dumps(files), "utf-8")
     bad = subprocess.run([*script, str(changed)], capture_output=True, text=True)
     assert bad.returncode == 1 and any("search" in line for line in json.loads(bad.stdout)["wrong"])
+    lacking = tmp_path / "lacking"
+    shutil.copytree(folder, lacking)
+    (lacking / "data" / "outside_links" / "1.json").unlink()   # issue #1109
+    bad = subprocess.run([*script, str(lacking)], capture_output=True, text=True)
+    assert bad.returncode == 1 and "data/outside_links.json names data/outside_links/1.json, which is not in the folder" in json.loads(bad.stdout)["wrong"]
+
+
+def test_the_check_before_publishing_holds_every_answer_of_the_links_against_the_build(both, tmp_path):
+    """Issue #1056: the script itself, on a build with the link check. The part is changed and its index with it, so only the build tells."""
+    _, api = both
+    database = tmp_path / api.database.name
+    shutil.copyfile(api.database, database)
+    with sqlite3.connect(database) as db:
+        columns = [c.name for c in linkstatus.LINK_STATUS.columns]
+        db.execute(f'CREATE TABLE "link_status" ({", ".join(columns)})')
+        for n in range(3):
+            row = {"url": f"https://etat.example.no/{n}", "verdict": "ok", "http_status": 200, "checked_on": "2026-12-26", "places": 1, "carried_by": "[]"}
+            db.execute(f'INSERT INTO "link_status" VALUES ({", ".join("?" * len(columns))})', [row.get(c) for c in columns])
+    db.close()
+    dist = tmp_path / "dist"
+    export(database, dist)
+    script = [sys.executable, str(ROOT / "scripts" / "check_export.py"), str(database), str(dist)]
+    good = subprocess.run(script, capture_output=True, text=True)
+    assert good.returncode == 0 and json.loads(good.stdout)["wrong"] == [], good.stdout + good.stderr
+    rows = json.loads((dist / "data/link_status/1.json").read_text("utf-8"))
+    rows[1]["final_url"] = "https://etat.example.no/annet"
+    said, texts = outsidelinks.in_parts(rows, outsidelinks.STATUS_PARTS)
+    for name, words in {**texts, outsidelinks.STATUS_FILE: json.dumps(said)}.items():
+        (dist / name).write_text(words, "utf-8")
+    bad = subprocess.run(script, capture_output=True, text=True)
+    assert bad.returncode == 1 and "what this link answered is not the same in data/link_status/ and in the build: https://etat.example.no/1" in json.loads(bad.stdout)["wrong"]
+
+
+def _parts_faults(dist: Path) -> list[str]:
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        import check_export
+    finally:
+        sys.path.pop(0)
+    return check_export.parts_not_as_named(dist)
+
+
+@pytest.fixture
+def links_in_parts(tmp_path, monkeypatch) -> tuple[Path, dict]:
+    """A folder with only the list of outside links, cut in several parts as the export cuts it, and what the index says."""
+    monkeypatch.setattr(outsidelinks, "PART_BYTES", 250)   # three links to a part
+    said, texts = outsidelinks.in_parts([{"url": f"https://a.example.no/{n}", "carried_by": [], "places": 1, "forms": []} for n in range(9)])
+    (tmp_path / outsidelinks.PARTS).mkdir(parents=True)
+    for name, text in {**texts, outsidelinks.FILE: json.dumps(said)}.items():
+        (tmp_path / name).write_text(text, "utf-8")
+    assert len(texts) == 3 and _parts_faults(tmp_path) == []
+    return tmp_path, said
+
+
+def test_a_part_of_the_outside_links_that_is_gone_or_changed_is_found_before_publishing(links_in_parts):
+    """Issue #1109: the folder would go out, and only the weekly link check would stop."""
+    dist, said = links_in_parts
+    first, second = (dist / part["file"] for part in said["parts"][:2])
+    whole = first.read_text("utf-8")
+    first.write_text(whole.replace("example.no/0", "example.no/x"), "utf-8")                        # the same size and number of links
+    assert _parts_faults(dist) == ["data/outside_links/1.json is not the part data/outside_links.json names: the size or the checksum differs"]
+    first.write_text("[", "utf-8")
+    assert any("1.json could not be read as a list of links" in line for line in _parts_faults(dist))
+    first.write_text(whole, "utf-8")
+    second.unlink()
+    held = said["links"] - said["parts"][1]["links"]
+    assert _parts_faults(dist) == ["data/outside_links.json names data/outside_links/2.json, which is not in the folder", f"the parts hold {held} links, and data/outside_links.json says 9"]
+
+
+@pytest.mark.parametrize("change, found", [
+    (lambda said: said["parts"][0].update(sha256="0" * 64), ["the size or the checksum differs"]),
+    (lambda said: said["parts"][0].update(bytes=1), ["the size or the checksum differs"]),
+    (lambda said: said["parts"][0].update(links=99), ["1.json holds 3 links, and data/outside_links.json says 99"]),
+    (lambda said: said.update(links=99), ["the parts hold 9 links, and data/outside_links.json says 99"]),
+    (lambda said: said["parts"].pop(), ["3.json is in the folder, and data/outside_links.json does not name it", "the parts hold 6 links"]),
+    (lambda said: said["parts"].append(said["parts"][0]), ["names data/outside_links/1.json more than once", "the parts hold 12 links", "3 links stand more than once"]),
+    (lambda said: said["parts"][0].update(file="data/outside_links/../outside_links.json"), ["1.json is in the folder", "which is not in the folder", "the parts hold 6 links"]),
+    (lambda said: said.pop("parts"), ["could not be read as a list of parts"])])
+def test_an_index_that_does_not_fit_its_parts_is_found_before_publishing(links_in_parts, change, found):
+    dist, said = links_in_parts
+    change(said)
+    (dist / outsidelinks.FILE).write_text(json.dumps(said), "utf-8")
+    wrong = _parts_faults(dist)
+    assert len(wrong) == len(found) and all(words in line for words, line in zip(found, wrong)), wrong
+
+
+def test_a_part_over_the_limit_is_found_before_publishing_but_not_a_single_larger_row(links_in_parts, monkeypatch):
+    dist, said = links_in_parts
+    monkeypatch.setattr(outsidelinks, "PART_BYTES", 200)
+    assert [line for line in _parts_faults(dist) if "the limit for a part is 200" not in line] == [] and len(_parts_faults(dist)) == len(said["parts"])
+    monkeypatch.setattr(outsidelinks, "PART_BYTES", 50)                                             # every row is larger, and has a part alone
+    said, texts = outsidelinks.in_parts([row for part in said["parts"] for row in json.loads((dist / part["file"]).read_text("utf-8"))])
+    for name, text in {**texts, outsidelinks.FILE: json.dumps(said)}.items():
+        (dist / name).write_text(text, "utf-8")
+    assert len(texts) == 9 and _parts_faults(dist) == []
 
 
 def test_the_front_page_counts_come_from_the_build(both):
@@ -419,7 +548,7 @@ def test_the_lab_and_the_page_for_a_kommune_say_what_they_are_and_work_nothing_o
     """What can be read from the source: both views are routed, the lab's percent is the reader's own, and a lower
     figure is not called a saving. The drafts are marked, and a card says when a part of it is out."""
     page = portal_page(ROOT / "site" / "portal")
-    assert 'name === "lab" ? (args[0] === "scenario" ? labScenario.open(args[1]) : args[0] === "felt" ? labField.open(args[1]) : args[0] === "sak" ? labCase.open(args[1]) : args.length ? labView(args[0], args.slice(1)) : labHome())' in page and 'name === "kommune" ? kommuneView(args[0])' in page
+    assert 'name === "lab" ? later("lab", () => args[0] === "scenario" ? labScenario.open(args[1]) : args[0] === "felt" ? labField.open(args[1]) : args[0] === "sak" ? labCase.open(args[1]) : args.length ? labView(args[0], args.slice(1)) : labHome())' in page and 'name === "kommune" ? kommuneView(args[0])' in page
     assert 'link("lab/" + enc(s.id), "Prøv en endring i lovlaben")' in page                       # the way in from a section's page
     assert "Laben regner ikke ut hva en lovendring vil bety. Den viser hva noen må se på. Forslagene i den er skrevet av KI og er ikke validert" in page and "foreslår ingen endring" not in page
     assert "Prosenten er din egen. Dataene sier ikke om en endring i paragrafen endrer kostnaden, eller med hvor mye." in page
