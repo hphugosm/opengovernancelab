@@ -20,6 +20,10 @@ A section that fails is held back and named in the log. `not_shown` in `read_by_
 
 Grunnloven is in their repository and not here: its amendments are not announced as acts, so this check cannot follow them.
 
+## The laws Lexifina does not have
+
+`check` also reads every act in the same packs and takes the earlier wordings Norsk Lovtidend prints whole, for all other laws in force (`printed.py`). They are marked `made_from: lovtidend`, and the page names only Norsk Lovtidend for them. A change of a part is shown as a gap with the act's words, and a wording whose days are not known is left out. On 28 December 2026 that gave 1,876 sections in 243 laws. How it was tried is in [the note](../../../docs/lab/2026-12-28-earlier-wordings-from-lovtidend.md). It adds about a minute to `check`.
+
 ## A newer commit, or another law
 
 Change `COMMIT` and `AS_OF`, or `LAWS`, in `history.py`, clone the repository, run `python -m lexifina pin --clone FOLDER`, and then both commands. Read each line the log names against the act before you add it to `read_by_ai.json`. Do not add a line to make the log quiet.
