@@ -72,6 +72,21 @@ def test_a_protected_trait_as_a_field_stops_the_build(tmp_path: Path, field: str
         built_with(tmp_path, "score", (Column(field, "integer"),), {field: 40})
 
 
+def test_the_only_traits_let_through_are_the_four_fields_of_the_demos_invented_cases():
+    """The owner's decision of 28 December 2026. Each is used, and none is let through anywhere else, under another name or as a feature."""
+    demos = "demo/*/tests.json"
+    assert set(privacy.INVENTED_TRAITS) == {(demos, field) for field in ("health", "healthDoc", "healthEnd", "healthOpen")}
+    contract = (ROOT / "docs/contract/CONTRACT.md").read_text("utf-8")
+    assert "`health`, `healthDoc`, `healthEnd` and `healthOpen` in `demo/*/tests.json`" in contract
+    written = "".join(p.read_text("utf-8") for p in (ROOT / "site/portal/demo").glob("*/tests.json"))
+    for place, field in privacy.INVENTED_TRAITS:
+        assert f'"{field}"' in written
+        assert list(privacy.value_faults(place, {field: "x"})) == []
+        assert any("protected trait" in fault for fault in privacy.value_faults("data/new.json", {field: "x"}))
+        assert any("protected trait" in fault for fault in privacy.value_faults(place, {"features": [field]}))
+    assert any("protected trait" in fault for fault in privacy.value_faults(demos, {"religion": "x", "healthNote": "x"}))
+
+
 def test_a_protected_trait_among_a_models_features_stops_the_build(tmp_path: Path):
     with pytest.raises(BuildFailed, match="'applicant_nationality' is a protected trait and is listed under 'features'"):
         built_with(tmp_path, "score", (Column("features", "json"),), {"features": ["income", "applicant_nationality"]})

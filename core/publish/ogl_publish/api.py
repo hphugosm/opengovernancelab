@@ -871,7 +871,7 @@ def law_stack(request: Request) -> Answer:
 
 
 SINCE_2014_IS = ("The same as the list of the last twelve months, back to 1 January 2014. Older years look quieter than they were: of a regulation only the last change is known, and laws and regulations that no longer apply are not "
-                 "in the data. Where no day is known for an act, the change stands on the day the act was adopted, and says so.")
+                 "in the data. Where no day is known for an act, the change stands on the day the act was adopted, and says so. An act whose day is not decided yet is not here.")
 BUDGET_YEARS_ARE = ("Each budget is the one Stortinget adopted in December before the year, in kroner of that year and not adjusted for prices. Every year is sorted by the same rules, and a chapter stands with the ministry that has it "
                     "today. Before 2019 the budget does not tell all taxes and housing support apart as it does now, so a few groups cannot be compared with later years. Who gets the money is an AI model's sorting, unreviewed.")
 SINCE_ORIGIN, SINCE_READ = ("storting", "ministry", "eu"), ("header", "note", "own_day", "adopted")
@@ -2290,6 +2290,8 @@ def section_label(number: str | None, title: str | None) -> str:
     if part:
         word, own = part
         head = section_head(number)
+        if title == own and re.fullmatch(r"[A-Z]", own):  # "kapI" titled "I": the title says the letter is the number (issue #1076)
+            return f"{word} {own}"
         if not title or title == own or title.lower() == head.lower():
             return head
         if title.lower().startswith(word.lower()):  # "Vedlegg 3 Skjema …"
@@ -4810,7 +4812,7 @@ NORWEGIAN: dict[str, str] = {
     EU_CHANGES_STATE: ("Vi sier ikke om en rettsakt er en del av EØS-avtalen. EØS-komiteens beslutninger blir publisert måneder etter at de er tatt, så en rettsakt uten beslutning kan ha fått en, og en beslutning som "
                        "nevner en rettsakt, tar den ikke alltid inn. En norsk lov eller forskrift kan også gjennomføre en rettsakt uten å lenke til den."),
     SINCE_2014_IS: ("Det samme som listen over de siste tolv månedene, tilbake til 1. januar 2014. Eldre år ser roligere ut enn de var: for en forskrift kjenner vi bare den siste endringen, og lover og forskrifter som ikke gjelder lenger, er ikke med. "
-                    "Der vi ikke kjenner dagen en endring begynte å gjelde, står den på dagen den ble vedtatt, og det står ved den."),
+                    "Der vi ikke kjenner dagen en endring begynte å gjelde, står den på dagen den ble vedtatt, og det står ved den. Endringer der det ikke er bestemt når de begynner å gjelde, er ikke med."),
     BUDGET_YEARS_ARE: ("Hvert budsjett er det Stortinget vedtok i desember året før, i kroner for det året og uten justering for prisstigning. Alle årene er sortert etter de samme reglene, og et kapittel står hos departementet som har det i dag. "
                        "Før 2019 skiller ikke budsjettet alle skatter og bostøtten fra hverandre slik det gjør nå, så noen få grupper kan ikke sammenlignes med senere år. KI har sortert hvem som får pengene, og det er ikke validert."),
     LAW_STACK_IS: ("En lov som har vært i kraft en gang siden 1. januar 2001. Lover som bare endrer andre lover, er ikke med, og heller ikke midlertidige lover eller lover som ikke har trådt i kraft. Dagen en lov gikk ut, er dagen loven som opphevet den, begynte å gjelde, slik loven selv eller forskriften om ikraftsetting sier. Begynte den å gjelde i flere omganger, eller kjenner vi ikke dagen, er dagen usikker, og det står ved loven. "

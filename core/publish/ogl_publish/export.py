@@ -79,7 +79,8 @@ API answers from is also written as a folder of JSON files, shaped by what the p
     data/eu_changes.json       EU acts on their way to Norway, with the Norwegian laws and regulations they touch (unreviewed ties)
     data/pending_bills.json    the bills Stortinget has not finished, and those it has passed that no announced act names yet
     data/law_decisions.json    the law decisions of the sessions read from Stortinget, each with its acts, cases, events and votes
-    data/outside_links.json    every outside address in the files but Lovdata's, with where it stands: what the link check asks for
+    data/outside_links/<n>.json  every outside address in the files but Lovdata's, with where it stands: what the link check asks for
+    data/outside_links.json    the parts of that list, each with its number of links, size and checksum (issue #1049)
     data/search/index.json     which file holds the words that begin with a given two or three letters
     data/search/w-*.json       word -> the sections it stands in
     data/search/s-*.json       the sections by number: id, document, number, title
@@ -1163,14 +1164,17 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
         for path in sorted(site.iterdir()):
             if path.is_file():
                 shutil.copy2(path, out / path.name)
-        for path in sorted((site / "demo").glob("*/*")):  # the demos of services (issue #638): each a folder of its own, and nothing but pages, scripts and data
-            if path.is_file() and path.suffix in (".html", ".js", ".json"):
+        for path in sorted((site / "demo").glob("*/*")):  # the demos of services (issue #638): each a folder of its own, and nothing but pages, scripts, styles and data
+            if path.is_file() and path.suffix in (".html", ".js", ".css", ".json"):
                 (out / "demo" / path.parent.name).mkdir(parents=True, exist_ok=True)
                 shutil.copy2(path, out / "demo" / path.parent.name / path.name)
         (out / "index.html").write_text(plainpages.front(page(site)), "utf-8")  # joined from site/src when the parts are there (issue #179)
     db.close()
     links = outsidelinks.rows(outsidelinks.collect(out))  # after the site's own files, whose links count too
-    writer.write(outsidelinks.FILE, links)
+    parts, texts = outsidelinks.in_parts(links)
+    for name, text in texts.items():
+        writer.write_text(name, text)
+    writer.write(outsidelinks.FILE, parts)
     large = [f"{p.relative_to(out).as_posix()} is {p.stat().st_size} bytes" for p in sorted(out.rglob("*")) if p.is_file() and p.stat().st_size > MAX_FILE_BYTES]
     if large:  # the site's own files and the feeds too, which the writer has not seen
         raise ExportError(f"the limit is {MAX_FILE_BYTES} bytes for a file: " + "; ".join(large))

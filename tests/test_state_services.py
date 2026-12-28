@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 import test_publish
+from ogl_publish import outsidelinks
 from ogl_publish.api import Api
 from ogl_publish.build import BuildFailed
 from ogl_publish.export import export
@@ -298,6 +299,6 @@ def test_a_ministry_counts_the_others_and_the_plain_pages_have_them(served):
 
 def test_the_link_check_gets_every_address_though_the_repeated_files_are_not_read(served):
     """The folder section_state says again what other files say (outsidelinks.SAID_ELSEWHERE)."""
-    listed = {r["url"] for r in json.loads((served[1] / "data/outside_links.json").read_text("utf-8"))}
+    listed = set(outsidelinks.read(served[1] / outsidelinks.FILE))
     said = {r["url"] for path in (served[1] / "data/section_state").glob("*.json") for r in (x for rows in json.loads(path.read_text("utf-8")).values() for x in rows)}
     assert said and said <= listed

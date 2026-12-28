@@ -11,7 +11,7 @@ const rolePage = (() => {
     bedrift: ["arbeidsbenk/bedrift", "Lag en plan for rapporteringen"], innbygger: ["arbeidsbenk/innbygger", "Få et utkast til et spørsmål eller en klage"] };
   const law = r => docName(r.title, r.short_title), changed = r => "Den siste endringen av " + (r.kind === "law" ? "loven" : "forskriften") + (r.applies_from ? (r.day_from === "note" ? notBegun(r.applies_from) ? " trer i kraft for paragrafen " : " gjelder paragrafen fra " : notBegun(r.applies_from) ? " trer i kraft " : " gjelder fra ") + day(r.applies_from) : " nevner paragrafen, " + (dayUnknown(r) ? DAY_UNKNOWN : "uten dato"));
   const row = (to, words, under, ...more) => el("li", {}, to ? link(to, words) : words, under ? el("div", { class: "soft" }, under) : null, more);
-  const sectionRow = (under, at = "section/") => r => row(at + enc(r.section_id), law(r) + " " + sectionHead(r.number) + (sectionOwnTitle(r.number, r.section_title) ? " " + sectionOwnTitle(r.number, r.section_title) : ""), changed(r) + under(r));
+  const sectionRow = (under, at = "section/") => r => row(at + enc(r.section_id), law(r) + " " + sectionLabel(r.number, r.section_title), changed(r) + under(r));
   const changedList = async (get, on, title, lead, under, all, words, at, kind) => { const body = await get("/changed-sections", { on, limit: SHOWN, ...(kind ? { kind } : {}) });
     return { title, lead, rows: body.data.map(sectionRow(under, at)), all: [all, words] }; };
   const several = (n, one, many) => number(n) + " " + (n === 1 ? one : many);
@@ -27,7 +27,7 @@ const rolePage = (() => {
       for (let after = null, first = true; first || (after && begun.length < SHOWN); first = false) { const body = await get("/changed-sections", { limit: 200, after });
         begun.push(...body.data.filter(r => r.applies_from && !notBegun(r.applies_from))); after = body.page.next_after; }
       return { title: "Paragrafer som nylig er endret", lead: "Velg en og se hva som bygger på den, hvem den berører, og alternativene. Endringer som ikke har begynt å gjelde, står bare i listen over alle.", all: ["changed-sections", "Se alle endrede paragrafer"],
-        rows: begun.slice(0, SHOWN).map(r => row("arbeidsbenk/paragraf/" + enc(r.section_id), law(r) + " " + sectionHead(r.number), changed(r))) }; },
+        rows: begun.slice(0, SHOWN).map(r => row("arbeidsbenk/paragraf/" + enc(r.section_id), law(r) + " " + sectionHeadWithTitle(r.number, r.section_title), changed(r))) }; },
     horingsinstans: async get => { const body = await get("/hearings"), d = body.data, now = Date.now(), sent = d.ministry_consultations, dated = (sent || []).some(c => c.deadline), saved = listSaved(sent);
       return { title: "Høringer du kan svare på", lead: dated ? "Åpne høringer i Stortinget og fra departementene, den nærmeste fristen øverst." : "Åpne høringer i Stortinget først, den nærmeste fristen øverst. Så de nyeste fra departementene. Der står fristen hos regjeringen.no, og den kan ha gått ut.", all: ["horinger", "Se alle høringene"], more: el("p", {}, "Er det ingen høring om saken? Innbyggere kan også sende et ", link("section/" + enc("section:2018-06-22-83:kapittel-3-kapittel-1-paragraf-1"), "innbyggerforslag"), " til kommunestyret."),
         without: sent ? null : "Vi fikk ikke hentet høringene fra departementene da siden ble bygget. Det kan finnes åpne høringer som ikke står her.",

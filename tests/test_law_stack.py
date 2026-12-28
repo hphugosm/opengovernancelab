@@ -122,7 +122,7 @@ def record(ident, title, begins, sections=(), wordings=()):
 def built(tmp_path):
     section = {"id": "s1", "document_id": A, "number": "§ 1", "ordinal": 1, "status": "in_force", "text": "x" * 200}
     note = {"document_id": A, "section_id": "s1", "act_id": "law:2012-06-22-48", "role": "amending_act", "note": "Endret ved lov 22 juni 2012 nr. 48 (i kraft 1 juli 2012)."}
-    build = Built(tmp_path, [record("law:2012-06-22-48", "Lov om endringer i A", "2012-07-01", wordings=[[A, "1", "whole", 200], [A, "2", "gone", 0]]), record("law:2011-06-24-9", "Lov om endringer i A", "2011-07-01", wordings=[[A, "1", "whole", 150]]), record(GONE, "Borteloven", "2004-01-01", [["1", 70]]), record("law:2005-01-01-1", "Glemtloven", "2005-01-01"), {**record("law:2007-02-16-9", "Lov om endringer i sjøloven", "2007-07-01"), "kept_back": ["law:1903-06-09-7"]}],
+    build = Built(tmp_path, [record("law:2012-06-22-48", "Lov om endringer i A", "2012-07-01", wordings=[[A, "1", "whole", 200], [A, "2", "gone", 0]]), record("law:2020-04-24-32", "Lov om endringer i A", "2020-04-24, Kongen bestemmer", wordings=[[A, "5", "whole", 200]]), record("law:2011-06-24-9", "Lov om endringer i A", "2011-07-01", wordings=[[A, "1", "whole", 150]]), record(GONE, "Borteloven", "2004-01-01", [["1", 70]]), record("law:2005-01-01-1", "Glemtloven", "2005-01-01"), {**record("law:2007-02-16-9", "Lov om endringer i sjøloven", "2007-07-01"), "kept_back": ["law:1903-06-09-7"]}],
                   [{"document": GONE, "act": "law:2015-01-01-1", "date_in_force_raw": "2015-02-01"}, {"document": OLD, "act": "law:2009-01-01-1", "date_in_force_raw": "2009-03-01", "words": "Lov 13. juni 1980 nr. 24 om ligningsforvaltning (ligningsloven) oppheves."},
                    {"document": "law:1980-12-06-24", "act": "law:2010-01-01-1", "date_in_force_raw": "2010-03-01", "words": "Lov 6. desember 1980 nr. 24 om ligningsforvaltning (ligningsloven) oppheves."},
                    {"document": "law:1997-06-19-64", "act": "law:2010-01-01-1", "date_in_force_raw": "2010-03-01", "words": "Lov 19. juni 1997 nr. 64 om endringer i lov om barnehager oppheves."},
@@ -135,7 +135,10 @@ def built(tmp_path):
                    {"document": "law:1969-06-13-24", "act": "forskrift:2005-12-16-1479", "date_in_force_raw": "2006-01-01", "words": "Lov 13. juni 1969 nr. 24 om grunnskolen – opphevd"}],
                   document=[law("law:1814-05-17-0", "Grunnlov", "1814-05-17"), law(A, "A-loven", "2000-01-01"), law(NEXT, "Nesteloven", None, "not_in_force"), law("law:2012-06-22-48", "Lov om endringer i A", "2012-07-01")], section_change=[note, {**note, "act_id": "law:2011-06-24-9", "note": "Endret ved lov 24 juni 2011 nr. 9 (i kraft 1 juli 2011)."}, {"document_id": "law:1814-05-17-0", "section_id": "g1", "act_id": "forskrift:2014-05-09-613", "role": "amending_act", "note": "Endret ved grunnlovsvedtak 6 mai 2014 kunngjort ved res. 9 mai 2014 nr. 613."}])
     build.given["section"] = [section, {**section, "id": "g1", "document_id": "law:1814-05-17-0"}, {**section, "id": "s9", "number": "§ 9", "ordinal": 9, "status": "repealed", "text": ""}, {**section, "id": "s8", "number": "§ 8", "ordinal": 8, "status": "repealed", "text": ""}]
-    build.given["section_change"] += [{**note, "section_id": "s9", "act_id": "law:2013-06-21-1", "note": "Opphevet ved lov 21 juni 2013 nr. 1 (i kraft 1 jan 2014)."}, {**note, "section_id": "s8", "act_id": "law:1990-06-21-1", "note": "Opphevet ved lov 21 juni 1990 nr. 1."}]
+    # a section where a part of the act applies and the rest waits, word for word from verdipapirhandelloven § 6-10 (QA on PR 1104)
+    build.given["section"].append({**section, "id": "s5", "number": "§ 5", "ordinal": 5})
+    build.given["section_change"].append({**note, "section_id": "s5", "act_id": "law:2020-04-24-32", "note": "Endret ved lov 24 april 2020 nr. 32 . Endres ved lov 24 april 2020 nr. 32 (ikr. fra den tid Kongen bestemmer, fjerde ledd tredje punktum oppheves.)."})
+    build.given["section_change"] += [{**note, "act_id": "law:2026-06-19-34", "note": "Endres ved lov 19 juni 2026 nr. 34 (i kraft fra den tid Kongen bestemmer)."}, {**note, "section_id": "s9", "act_id": "law:2013-06-21-1", "note": "Opphevet ved lov 21 juni 2013 nr. 1 (i kraft 1 jan 2014)."}, {**note, "section_id": "s8", "act_id": "law:1990-06-21-1", "note": "Opphevet ved lov 21 juni 1990 nr. 1."}]
     lawstack.run(build, {})
     return build
 
@@ -151,6 +154,8 @@ def test_a_law_is_one_sheet_with_the_day_it_came_and_the_day_it_went(built):
     assert rows[A, "1"]["lengths"][-1] == ["2012-07-01", 200, "today"] and rows[A, "2"]["to_date"] == "2012-07-01" and rows[A, "2"]["lengths"][0][2] == "typical" and rows[GONE, "1"]["lengths"] == [["2004-01-01", 70, "announced"]]
     assert rows[A, "9"]["to_date"] == "2014-01-01" and rows[A, "9"]["lengths"] == [["2000-01-01", 200, "typical"]] and (A, "8") not in rows   # repealed since 2001 by its note, and before
     assert [c[0] for c in rows["law:1814-05-17-0", "1"]["lengths"]] == ["1814-05-17", "2014-05-09"]   # the Constitution is changed by decisions announced as regulations
+    assert [c[0] for c in rows[A, "5"]["lengths"]] == ["2000-01-01", "2020-04-24"]
+    assert built.notes["law_stack"]["changes_with_no_day_decided"] == 1   # and it is in no length: the last one is from 2012
     assert built.failed == [] and built.notes["law_stack"]["laws_gone_with_no_repeal_found"] == 1 and built.notes["law_stack"]["laws_without_text"] == 5   # the one with no repeal found is counted, and given no day
 
 
@@ -161,7 +166,7 @@ def test_the_file_counts_days_and_is_null_where_the_text_is_unknown(built):
 
 # --- the page ---
 
-DATA = {"from": "2001-01-01", "to": "2026-12-24", "counts": {"changes": 4, "changes_with_a_measured_length": 3, "laws_gone_with_no_repeal_found": 1},
+DATA = {"from": "2001-01-01", "to": "2026-12-24", "counts": {"changes": 4, "changes_with_a_measured_length": 3, "changes_with_no_day_decided": 2, "laws_gone_with_no_repeal_found": 1},
         "laws": [[A, "A-loven – A", -500, None, [["1", None, -500, 2600, 4000, 5200], ["2", 6000, -500, 2600], ["3", None, 8000, 2600]]], [GONE, "Borteloven", 1000, 5000, [["1", None, 1000, 2600]]], [OLD, None, -7000, 3000, None]]}
 
 
@@ -178,9 +183,9 @@ def test_the_counts_follow_the_day_and_give_a_range_where_text_is_unknown():
 
 @needs_node
 def test_growth_is_claimed_only_for_the_laws_that_applied_all_the_time():
-    assert page("lawStack.facts(m)") == {"now": 1, "then": 2, "fresh": 1, "left": 2, "same": 1, "text": 50, "sections": 0, "changes": 3}
+    assert page("lawStack.facts(m)") == {"now": 1, "then": 2, "fresh": 1, "left": 2, "same": 1, "text": 50, "sections": 0, "changes": 3, "waiting": 2}
     said = text(render("(d => { const m = lawStack.read(d); return el('div', {}, lawStack.summary(lawStack.facts(m)), lawStack.words(m)); })", {"__args": [DATA]}))
-    assert "Siden 2001 er 1 lover kommet til, og minst 2 er opphevet" in said and "50 % lengre" in said and "I 2001 var det minst 2." in said and "Ikke validert" in said and "75 prosent" in said and "Bildet sier ikke om lovene er en byrde" in said
+    assert "Siden 2001 er 1 lover kommet til, og minst 2 er opphevet" in said and "50 % lengre" in said and "I 2001 var det minst 2." in said and "For 2 vedtatte endringer er det ikke bestemt når alt eller en del begynner å gjelde." in said and "Ikke validert" in said and "75 prosent" in said and "Bildet sier ikke om lovene er en byrde" in said
     assert page("lawStack.years(m).slice(-4)") == [[2004, 0, 0, 0], [2003, 1, 0, 0], [2002, 0, 0, 0], [2001, 0, 0, 0]]
 
 

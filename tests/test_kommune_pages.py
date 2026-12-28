@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 import test_publish
+from ogl_publish import outsidelinks
 from ogl_publish.api import Api
 from ogl_publish.build import BuildFailed
 from ogl_publish.export import export
@@ -151,6 +152,6 @@ def test_every_new_service_is_shown_by_two_kommuner_or_more_and_no_address_holds
 
 def test_the_link_check_gets_every_address_though_the_repeated_files_are_not_read(served):
     """The folder service_pages says again what other files say (outsidelinks.SAID_ELSEWHERE)."""
-    listed = {r["url"] for r in json.loads((served[1] / "data/outside_links.json").read_text("utf-8"))}
+    listed = set(outsidelinks.read(served[1] / outsidelinks.FILE))
     said = {r["url"] for path in (served[1] / "data/service_pages").glob("*.json") for r in json.loads(path.read_text("utf-8"))}
     assert said and said <= listed

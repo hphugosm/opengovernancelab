@@ -52,7 +52,8 @@ def run_in_chrome(tmp: Path, script: str, address: str = "", build=None) -> dict
 
 def copies(build, tmp: Path, pages: dict[str, str]) -> dict:
     """What the two buttons copy on each page of the build, by the page's name."""
-    return run_in_chrome(tmp, "portal_short_note_run.html", "#" + quote(json.dumps(pages)), build)
+    found = run_in_chrome(tmp, "portal_short_note_run.html", "#" + quote(json.dumps(pages)), build)
+    return {name: found[name] for name in pages}   # and not the parts that the run page puts together itself
 
 
 @pytest.fixture(scope="module")
@@ -174,6 +175,36 @@ def test_a_table_keeps_its_column_names_and_a_cut_is_told(notes):
     for page in PAGES:
         if "\nOg " in notes[page]["short"]:
             assert re.search(r"\nOg (?:\d+ til|flere)\.\n", notes[page]["short"]) and "Resten står på siden." in notes[page]["short"]
+
+
+@needs_chrome
+@pytest.mark.parametrize("copy", ["short", "all"])
+def test_a_list_of_facts_gives_one_line_for_each_with_its_name_apart(notes, copy):
+    """Issue #1026: the kommune's status was drawn as «ØkonomienOverskudd på driften»."""
+    facts = [line for line in notes["parts"]["fits"][copy].split("\n") if line.startswith("- ")]
+    assert [re.split(r"[.;]", line)[0] for line in facts] == ["- Økonomien: Overskudd på driften", "- Innbyggerne: 100 innbyggere"]
+    assert "Året før var det mindre." in facts[0]
+
+
+@needs_chrome
+def test_the_mark_of_an_ai_block_is_kept_or_cut_together_with_its_text(notes):
+    """Issue #1026: the mark stands before the block's heading, so it stayed under SSB's figures when the block was cut."""
+    mark = "Forslag fra KI Modell 1, 26.12.2026 [Ikke validert]"
+    fits, cut = notes["parts"]["fits"]["short"], notes["parts"]["cut"]["short"]
+    lines = [line for line in fits.split("\n") if line]
+    at = lines.index("## Muligheter")
+    assert lines[at + 1:at + 3] == [mark, "## Omsorg"] and lines[at + 3].startswith("En vei å gå.") and "Resten står på siden." not in fits
+    assert "Tall fra SSB." in cut and "Resten står på siden." in cut
+    assert "Forslag fra KI" not in cut and "Muligheter" not in cut and "Etter blokken." not in cut
+
+
+@needs_chrome
+def test_a_heading_of_an_ai_block_without_text_in_the_note_gives_way_to_the_next(notes):
+    """QA on PR 1077: a heading whose text is in a closed box stood empty in the note, before the next heading."""
+    lines = [line for line in notes["parts"]["emptied"]["short"].split("\n") if line]
+    at = lines.index("## Muligheter")
+    assert lines[at + 1:at + 4] == ["Forslag fra KI Modell 1, 26.12.2026 [Ikke validert]", "## Sammenheng", "- En sak til: se paragrafen"]
+    assert "## Valgene" not in lines and "Et valg." in notes["parts"]["emptied"]["all"]
 
 
 @needs_chrome

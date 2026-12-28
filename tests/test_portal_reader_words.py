@@ -31,6 +31,8 @@ CASES = [
     ("kapII", "II", "Kapittel II"),
     ("kapIII", "III", "Kapittel III"),
     ("kapIV", None, "Kapittel IV"),
+    # issue #1076: one roman letter, and the title is that letter (forskrift 1964-07-16-3905 and lov 2013-12-13-110, chapter I)
+    ("kapI", "I", "Kapittel I"), ("kapV", "V", "Kapittel V"), ("kapI", "I.", "Kapittel I."), ("kapI", None, "Kapittel"), ("kapR", "Råd", "Råd"),
     ("kap3", "3. Delegering av myndighet", "Kapittel 3. Delegering av myndighet"),
     ("vedlegg3", "Vedlegg 3 Skjema for melding", "Vedlegg 3 Skjema for melding"),
     ("vedlegg3", None, "Vedlegg 3"),
@@ -228,3 +230,35 @@ def test_a_case_shows_no_procedure_name_and_no_event_code_as_text():
     assert STORTING.count("c.procedure") == 2
     assert 'title: c.procedure ? "Saksgangen slik Stortinget navngir den: " + c.procedure : null' in STORTING
     assert "[c.case_type, c.procedure" not in STORTING
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_role_lists_name_a_chapter_by_its_title_and_its_numeral_once(tmp_path):
+    """Issue #1076: with number and title at hand, a chapter is "Kapittel I", and never "Kapittel II II". An article stays "Art. 3"."""
+    from test_role_briefs import STAND_IN
+    api = "const api = async () => { throw"
+    assert api in STAND_IN
+    row = {"document_id": "forskrift:1964-07-16-3905", "kind": "forskrift", "title": "Forskrift om avkjørsler", "short_title": "Avkjørselsforskriften", "applies_from": "2020-01-01", "day_from": "note", "other_days": [], "forms": 1}
+    rows = [{**row, "section_id": f"section:x:{n}", "number": number, "section_title": title} for n, (number, title) in enumerate((("kapI", "I"), ("kapII", "II"), ("art-3", "Formål")))]
+    parts = "\n;\n".join((SRC / name).read_text("utf-8") for name in ("core.js", "ki.js", "lists.js", "decision.js", "brief.js", "explorer.js", "roles.js", "front.js", "history.js", "storting.js", "hearings.js"))
+    run = STAND_IN.replace(api, "const api = async path => { if (path === '/changed-sections') return { data: ROWS, page: { next_after: null }, provenance: [] }; throw new Error('404'); throw").replace("ROWS", json.dumps(rows, ensure_ascii=False)) + parts + """
+;(async () => {
+  const out = {};
+  for (const role of ["utreder", "jurist"]) { const p = rolePage.parts(role); await p.done; out[role] = text(p.nodes[p.nodes.length - 1]); }
+  process.stdout.write(JSON.stringify(out));
+})();"""
+    (tmp_path / "run.js").write_text(run, "utf-8")
+    done = subprocess.run(["node", str(tmp_path / "run.js")], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr[-3000:]
+    for role, said in json.loads(done.stdout).items():
+        assert "Avkjørselsforskriften Kapittel I" in said and "Avkjørselsforskriften Kapittel II" in said, role
+        assert "Kapittel II II" not in said and "Avkjørselsforskriften Art. 3" in said, role
+
+
+def test_the_pages_that_have_a_sections_title_name_a_chapter_with_it():
+    """QA on PR 1113: "Hvis Kapittel endres" stood right under the heading "Kapittel I"."""
+    explorer, lab, consequence = ((SRC / name).read_text("utf-8") for name in ("explorer.js", "lab.js", "consequence.js"))
+    assert "const sectionHeadWithTitle = (number, title) => sectionPart(number) ? short(sectionLabel(number, title), 40) : sectionHead(number);" in explorer
+    assert "name: sectionHeadWithTitle(s.number, s.title)" in explorer and "name: sectionHeadWithTitle(s.number, s.title)" in lab
+    assert consequence.count("sectionHeadWithTitle(body.data.number, body.data.title)") == 2 and "sectionHead(body.data.number)" not in consequence
+    assert 'docName(r.title, r.short_title) + " " + sectionNameWithTitle(r.number, r.section_title)' in lab   # the changed paragraphs on a kommune's page

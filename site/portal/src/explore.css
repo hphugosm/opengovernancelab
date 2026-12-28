@@ -200,6 +200,11 @@
   @media(max-width:699px){#xp #xp-tnow{order:3;flex-basis:100%;font-size:13px}#xp #xp-tshow{order:2;flex-basis:100%}#xp #xp-toff{order:1;margin-left:auto}
    #xp #xp-time .pchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#xp #xp-time .pchip{flex:none}#xp #xp-tperiods{flex-basis:100%}#xp #xp-tline{height:60px}#xp .timed .pictures{display:none}
    #xp #xp-tlist table:not(.few) :is(tr,td){display:block}#xp #xp-tlist table:not(.few) thead{position:absolute;clip-path:inset(50%)}#xp #xp-tlist table:not(.few) tr{border-top:1px solid var(--line);padding:8px 0}#xp #xp-tlist table:not(.few) td{border:0;padding:1px 0}}
+  /* Where the picture is narrow (a phone, or a tablet with the details beside it) the line of time is one row until the reader asks for it. While it plays, only the periods are folded. */
+  #xp #xp-time{container:tid/inline-size} #xp :is(#xp-tmore,.tlast){display:none} #xp #xp-tmore{min-height:40px}
+  @container tid (max-width:620px){#xp #xp-time .tlast{display:inline} #xp #xp-time #xp-tmore{display:inline-block;margin-left:auto} #xp #xp-tnow{order:3;flex-basis:100%;font-size:13px} #xp #xp-tshow{order:2;flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none} #xp #xp-tshow .pchip{flex:none} #xp #xp-tline{height:60px}
+   #xp #xp-time:not(.open) .tpick,#xp #xp-pyramid:not(.timed) #xp-time:not(.open)>.tdraw,#xp #xp-pyramid:not(.timed) #xp-time:not(.open) :is(#xp-tshow,#xp-tnow){display:none}}
+  @container tid (max-width:400px){#xp #xp-tplay{min-width:84px} #xp #xp-time .trow>.btn{padding-inline:9px}}
   #xp #xp-tlist{padding:0 16px 16px}
   #xp #xp-tlist:empty{display:none}
   #xp #xp-tlist table{width:100%;max-width:1100px;border-collapse:collapse;margin:0 0 14px;font-size:14px}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Does every outside link on the portal open what it points to? (issue #424)
 
-    python scripts/link_status.py check LINKS --out FOLDER [--before FILE] [--minutes N] [--only TEXT]
+    python scripts/link_status.py check LINKS --out FOLDER [--site URL] [--before FILE] [--minutes N] [--only TEXT]
     python scripts/link_status.py read --out FOLDER [--address URL]
 
 **check** is run by the workflow ``link-status``, once a week. **read** is run by ``scripts/netlify_build.sh``, and by the
@@ -9,7 +9,9 @@ workflow for its ``--before``: it fetches the file the workflow keeps, checks th
 than ``OLD_DAYS``, and asks no site for anything.
 
 LINKS is ``data/outside_links.json`` from a folder ``ogl_publish export`` wrote, or from the site that is live: every outside
-address but Lovdata's with the places that carry it. Each address is asked once, and two files are written in FOLDER:
+address but Lovdata's with the places that carry it. That file names the parts the list is in (issue #1049). They are read from the folder
+``outside_links`` beside it, and when there is none, from the site in ``--site`` or in the environment's ``SITE``, which the workflow
+sets. A part that is missing or is another than the file names stops the check. Each address is asked once, and two files are written in FOLDER:
 
     link_status.jsonl   one record per address: what answered, when it was asked, and which pages carry it
     link_status.json    the day, the counts, and the checksum of the first file
@@ -63,6 +65,7 @@ import http.client
 import http.cookiejar
 import ipaddress
 import json
+import os
 import re
 import ssl
 import sys
@@ -520,6 +523,16 @@ def download(address: str, tries: int = 3, wait: float = 20.0, sleep: Callable[[
     return None
 
 
+def parts_from(site: str) -> Callable[[str], bytes]:
+    """Fetches a part of the list of links from the site the list came from."""
+    def fetch(name: str) -> bytes:
+        data = download(f"{site.rstrip('/')}/{name}")
+        if data is None:
+            raise ValueError(f"{name} is not on {site}")
+        return data
+    return fetch
+
+
 def unpack(packed: bytes) -> list[dict[str, Any]]:
     """The records. gzip's own checksum says whether the file is whole; ValueError when it is not, or is something else."""
     try:
@@ -585,7 +598,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     checker = commands.add_parser("check", help="ask for every outside link the portal carries")
-    checker.add_argument("links", type=Path, help="data/outside_links.json from an exported folder")
+    checker.add_argument("links", type=Path, help="data/outside_links.json from an exported folder or from the site")
+    checker.add_argument("--site", default=os.environ.get("SITE", ""), help="where the parts of the list are fetched when they are not beside it (default: the environment's SITE)")
     checker.add_argument("--out", type=Path, required=True, help="the folder to write link_status.jsonl and link_status.json in")
     checker.add_argument("--only", default="", help="only addresses that hold this text, for a look at one site")
     checker.add_argument("--before", type=Path, help="link_status.jsonl from the last check; a file that is not there is no check")
@@ -597,10 +611,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "read":
         return read_stored(args.address, args.out, datetime.now(timezone.utc).date().isoformat())
     try:
-        links = {url: link for url, link in read(args.links).items() if args.only in url}
+        links = {url: link for url, link in read(args.links, parts_from(args.site) if args.site else None).items() if args.only in url}
         lines = args.before.read_text("utf-8").splitlines() if args.before and args.before.is_file() else []
         before = {record["url"]: record for record in map(json.loads, lines)}
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException) as error:
         print(f"link_status: the list of links or the last check could not be read: {type(error).__name__}: {error}", file=sys.stderr)
         return 1
     if not links:

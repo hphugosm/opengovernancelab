@@ -13,7 +13,8 @@ new file cannot forget them. A finding stops the publication.
    table's, input's, file's or field's name, and there takes only counts of at least that size, "under 10", and short
    codes, so that a reader's own words are never published either.
 3. **No protected trait** (nationality, ethnicity, health, religion and the others in ``TRAITS``) is a field, or is
-   listed under ``features`` as something a model reads. There is no list of exceptions.
+   listed under ``features`` as something a model reads. ``INVENTED_TRAITS`` names the only exceptions: four
+   fields in the demos' invented test cases, which the owner said yes to on 28 December 2026. What a model reads has none.
 
 What the checks cannot see: a person's name in a field whose name says something else, and a list without field names
 (``data/documents.json``), whose values come from tables that are checked by name. A new source is still read by a person.
@@ -75,7 +76,7 @@ _PROJECT = "the project itself, as the feed's author"
 _AUTHORITY = "a public body, or a class of them such as \"Kommune (hver for sitt område)\", that Regel-IDE's catalogue names as competent for a service"
 _POINT = "a point of the checklists for building permits, in the publisher's words"
 _OWNS_POINT = "the public body that owns a checklist point: DiBK, KOSTRA or a kommune"
-_INVENTED = "a figure or a yes or no in an invented test case of a demo, about nobody"
+_INVENTED = "a figure, a date or a yes or no in an invented test case of a demo, about nobody"
 _APP = "where a form in Altinn, or the definition its owner publishes, is opened"
 NAMED: dict[tuple[str, str], str] = {
     ("table catalogue_service", "authority_name"): _BODY,
@@ -141,6 +142,7 @@ NAMED: dict[tuple[str, str], str] = {
     ("data/building_checklists.json", "name"): _POINT,
     ("table checklist_point", "owner_name"): _OWNS_POINT,
     ("data/building_checklists.json", "owner_name"): _OWNS_POINT,
+    ("demo/*/tests.json", "birth"): _INVENTED,
     ("demo/*/tests.json", "personal_income"): _INVENTED,
     ("demo/*/tests.json", "named_by_person"): _INVENTED,
     ("feed/changes.xml", "author"): _PROJECT,
@@ -148,6 +150,9 @@ NAMED: dict[tuple[str, str], str] = {
     ("feed/changes-with-forms.xml", "author"): _PROJECT,
     ("feed/changes-with-forms.xml", "name"): _PROJECT,
 }
+# (file, field) that may bear the name of a protected trait: the demos' test cases, which are invented and about nobody. The owner's decision of
+# 28 December 2026. The contract has the same rows; a new one needs a new decision.
+INVENTED_TRAITS = {("demo/*/tests.json", field): _INVENTED for field in ("health", "healthDoc", "healthEnd", "healthOpen")}
 # (file, field) whose value is a map from a value of the data to a count, so that its keys are not names of fields: a
 # rundskriv's slug may say "helse". The map's own name is still judged, and so is what stands under each key.
 KEYED_BY_DATA = {("data/build.json", field) for field in ("by_basis", "by_chain_level", "by_change", "by_issuer_level", "by_kind_of_duty", "by_level", "by_origin", "by_place_read", "by_reading", "by_relation", "by_role", "by_rundskriv", "by_status", "by_timing")}
@@ -240,7 +245,7 @@ def from_readers(name: str) -> bool:
 
 def _name_faults(place: str, field: str, holds_text: bool = True) -> Iterator[str]:
     spaced = _spaced(field)
-    if _TRAIT.search(spaced):
+    if _TRAIT.search(spaced) and (place, field) not in INVENTED_TRAITS:
         yield f"{place}: the field {field!r} is a protected trait"
     if (_PERSON.search(spaced) or holds_text and _WORD.search(spaced)) and (place, field) not in NAMED:
         yield f"{place}: the field {field!r} can be about a person and the contract does not name it"
@@ -310,7 +315,7 @@ def table_faults(table: Any, rows: Iterable[Mapping[str, Any]], sources: Iterabl
 
 def place_of(relative: str) -> str:
     """The name one kind of exported file has here: ``data/doc/law-2005-06-17-64.json`` is ``data/doc/*.json``."""
-    for folder, prefix in (("data/doc/", ""), ("data/kommune/", ""), ("data/kommune_local/", ""), ("data/service_pages/", ""), ("data/form_preview/", ""), ("data/section_local/", ""), ("data/section_state/", ""), ("data/service_production/", ""), ("data/kostra_functions/", ""), ("data/kommune_topics/", ""), ("data/farekart/", ""), ("data/outside_text/", ""), ("data/section_versions/", ""), ("data/earlier_law/", ""), ("data/search/", "w-"), ("data/search/", "s-"), ("data/search/", "o-"), ("data/search/", "t-"), ("data/topics/", "")):
+    for folder, prefix in (("data/doc/", ""), ("data/kommune/", ""), ("data/kommune_local/", ""), ("data/service_pages/", ""), ("data/form_preview/", ""), ("data/section_local/", ""), ("data/section_state/", ""), ("data/service_production/", ""), ("data/kostra_functions/", ""), ("data/kommune_topics/", ""), ("data/farekart/", ""), ("data/outside_text/", ""), ("data/outside_links/", ""), ("data/section_versions/", ""), ("data/earlier_law/", ""), ("data/search/", "w-"), ("data/search/", "s-"), ("data/search/", "o-"), ("data/search/", "t-"), ("data/topics/", "")):
         if relative.startswith(folder + prefix) and relative.endswith(".json"):
             return f"{folder}{prefix}*.json"
     for folder in ("les/dokument/", "les/tjeneste/", "les/skjemaer/"):

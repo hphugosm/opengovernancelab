@@ -107,6 +107,9 @@ const sectionName = number => sectionHead(number, "art. ");
 // title does not carry is made up (QA on PR 237).
 const sectionNameWithTitle = (number, title) => sectionPart(number) || sectionHead(number) === NO_PART_NAMED ? short(sectionLabel(number, title), 40) : sectionName(number);
 const short = (text, n) => { const t = String(text || ""); return t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t; };
+// A part's head where the title is at hand: a chapter or an appendix by its label, so that "kapI" titled "I" is "Kapittel I"
+// (issue #1076). A section or an article keeps the head its number gives.
+const sectionHeadWithTitle = (number, title) => sectionPart(number) ? short(sectionLabel(number, title), 40) : sectionHead(number);
 const KINDS_OF_LINK = {
   hjemmel: { label: "Gitt med hjemmel her", line: "solid", cls: "g-hjemmel" },
   hjemmeltekst: { label: "Nevner dette som hjemmel i teksten", line: "dashed", cls: "g-hjemmel" },
@@ -339,7 +342,7 @@ async function section(id) {
     earlierWordings(kept ? kept.data : null, { title: s.title, text: s.text || "", kind: d.kind }),
     earlierLaw(before ? before.data : null),
     // The owner's question (26 Dec 2026): if this provision is changed, which kommuner, how many people, what it costs and which services.
-    consequence.block({ sections: [s.id], name: sectionHead(s.number) }, { id: "liste-konsekvens" }),
+    consequence.block({ sections: [s.id], name: sectionHeadWithTitle(s.number, s.title) }, { id: "liste-konsekvens" }),
     // Then everything around it, how much and where on the page, so that nobody has to scroll to learn what is there.
     impact, whoCanChange(s, power),
     commented ? commentsBlock(commented) : null, commented ? null : notReadBlock(comments, "paragrafen"),

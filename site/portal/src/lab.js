@@ -133,7 +133,7 @@ async function labView(id, asked) {
   const list = el("ol", { class: "layers" }, layers.map(l => el("li", {}, el("span", { class: "figure" }, number(l.n)), el("span", {}, el("strong", {}, l.title + ". "), l.draft ? [notReviewed(), " "] : null, l.is))));
   const money = labMoney.panel({ section: s, areas: areas ? areas.data : [], lines });
   // The answer every page about a provision shares (consequence.js). Where the lab has its own calculator, whose choices stand in the address, that one is kept and the answer comes without one.
-  const affected = consequence.block({ sections: [s.id], name: sectionHead(s.number) }, { id: "lab-konsekvens", calculator: !lines.length });
+  const affected = consequence.block({ sections: [s.id], name: sectionHeadWithTitle(s.number, s.title) }, { id: "lab-konsekvens", calculator: !lines.length });
   const bench = labBench.bench({ section: s, incoming: incoming.data, outgoing: outgoing.data, acts: acts.data, forms: forms && forms.data, types: types && types.data, comments, circulars, rulings, money, affected, own: lines.length ? labAssumption(lines, "lab/" + enc(id), asked) : null });
   show(trailBar(), el("p", {}, el("span", { class: "tag draft merke-utkast" }, "Første utkast")),
     el("p", { class: "crumbs" }, link("lab", "Lovlab"), " › ", link("section/" + enc(s.id), law + " " + name)),
@@ -297,7 +297,7 @@ async function kommuneView(asked) {
   const windowPick = el("select", { id: "endringer-vindu" }, WINDOWS.map(w => el("option", { value: w[0] }, w[1])));
   const touchedFigure = el("div", { class: "figure" }), touchedSub = el("div", { class: "sub" }), touchedTab = changed ? jump("k-endringer", "") : null, changedBody = el("div", {});
   const touched = changed ? changed.data.length : null;
-  const changedItem = r => el("li", {}, link("section/" + enc(r.section_id), docName(r.title, r.short_title) + " " + sectionName(r.number)),
+  const changedItem = r => el("li", {}, link("section/" + enc(r.section_id), docName(r.title, r.short_title) + " " + sectionNameWithTitle(r.number, r.section_title)),
     el("span", { class: "tag", style: "margin-left:8px" }, r.in_force ? "siste endring i loven, fra " + day(r.in_force) : "siste endring i loven, uten dato i dataene"),
     notBegun(r.applies_from) ? el("span", { class: "tag", style: "margin-left:8px" }, "paragrafen: trer i kraft " + day(r.applies_from)) : null,
     el("div", { class: "soft" }, number(r.service_types) + (r.service_types === 1 ? " tjeneste" : " tjenester") + " bygger på paragrafen. ", el("span", { class: "not-in-note" }, link("lab/" + enc(r.section_id), "Se hva som er koblet til den"))),

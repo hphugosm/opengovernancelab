@@ -30,7 +30,7 @@ const lawStack = (() => {
     const old = laws.filter(l => l.known && l.start < 0 && l.end === FAR), gone = laws.filter(l => l.known && l.end < FAR);
     const range = f => { const a = middle(old.map(l => f(l, -0.5))), b = mean(old.map(l => f(l, -0.5))); return [Math.min(a, b), clamp(mean(gone.map(l => f(l, l.end - 1))), Math.min(a, b), Math.max(a, b)), Math.max(a, b)]; };
     const unknown = { counts: range(many), sizes: range(size) }; for (const l of laws) if (!l.known) { l.days = [l.start]; l.sizes = [unknown.sizes[1]]; l.counts = [0]; }
-    return { laws, changes, first, today, unknown, old, gone, fresh: laws.filter(l => l.start >= 0).sort((a, b) => a.start - b.start), left: laws.filter(l => l.end < FAR).sort((a, b) => a.end - b.end), widest: Math.max(1, ...laws.flatMap(l => l.sizes)), measured: data.counts ? data.counts.changes_with_a_measured_length / data.counts.changes : null };
+    return { laws, changes, first, today, unknown, old, gone, fresh: laws.filter(l => l.start >= 0).sort((a, b) => a.start - b.start), left: laws.filter(l => l.end < FAR).sort((a, b) => a.end - b.end), waiting: data.counts && data.counts.changes_with_no_day_decided || 0, widest: Math.max(1, ...laws.flatMap(l => l.sizes)), measured: data.counts ? data.counts.changes_with_a_measured_length / data.counts.changes : null };
   }
 
   // The three counts on a day, each as [at least, in between, at most]. The laws are those found; how many were not is not known, and the page says so in words.
@@ -60,7 +60,7 @@ const lawStack = (() => {
   // What the stack shows, in words and counted from the same rows. The same laws at both ends is the only comparison of length that needs no range.
   function facts(model) {
     const a = sum(model.old, l => size(l, -0.5)), b = sum(model.old, l => size(l, model.today)), n = sum(model.old, l => many(l, -0.5)), m = sum(model.old, l => many(l, model.today)), then = totals(model, -0.5)[0], now = totals(model, model.today)[0][0];
-    return { now, then: then[0], fresh: model.fresh.length, left: model.left.length, same: model.old.length, text: Math.round((b / a - 1) * 100), sections: Math.round((m / n - 1) * 100), changes: model.changes.length };
+    return { now, then: then[0], fresh: model.fresh.length, left: model.left.length, same: model.old.length, text: Math.round((b / a - 1) * 100), sections: Math.round((m / n - 1) * 100), changes: model.changes.length, waiting: model.waiting };
   }
   const summary = f => el("p", { class: "ls-lead" }, "Siden 2001 er " + number(f.fresh) + " lover kommet til, og minst " + number(f.left) + " er opphevet. De " + number(f.same) + " lovene som har vært i kraft hele tiden, " + (f.text > 0 ? "er blitt " + number(f.text) + " % lengre." : "er ikke blitt lengre."));
   const years = model => { const all = new Map(); for (let y = 2001; y <= yearOf(model, model.today); y++) all.set(y, [0, 0, 0]); model.fresh.forEach(l => all.get(yearOf(model, l.start))[0]++); model.left.forEach(l => all.get(yearOf(model, l.end))[1]++); model.changes.forEach(c => all.get(yearOf(model, c.day))[2]++); return [...all].map(([y, n]) => [y, ...n]).reverse(); };
@@ -74,6 +74,7 @@ const lawStack = (() => {
       el("details", {}, el("summary", {}, "Tallene år for år"), table("Tallene år for år", ["År", "Nye", "Opphevet", "Endringer"], years(model).map(([y, ...n]) => el("tr", {}, el("th", { scope: "row" }, String(y)), n.map(v => el("td", { class: "num" }, number(v))))))),
       el("details", {}, el("summary", {}, "Hvor sikkert er dette?"), el("ul", {},
         model.measured ? el("li", {}, "Vi har målt den nye teksten i " + number(Math.round(model.measured * 100)) + " prosent av endringene i paragrafer. For resten vet vi at paragrafen ble endret, men ikke hvor mye lengre den ble. Da vokser den ikke her.") : null,
+        f.waiting ? el("li", {}, "For " + number(f.waiting) + (f.waiting === 1 ? " vedtatt endring" : " vedtatte endringer") + " er det ikke bestemt når alt eller en del begynner å gjelde. Det som venter, er ikke med.") : null,
         el("li", {}, number(dark) + " lover fra før 2001 er opphevet siden, og vi har ikke teksten. De er tegnet stripete. Tallene for paragrafer og sider er derfor et anslag, og det lyse feltet rundt linjen viser hvor mye de kan ta feil."),
         el("li", {}, "For " + number(model.left.filter(l => l.decided !== null).length) + " av de opphevede lovene vet vi ikke sikkert hvilken dag de sluttet å gjelde. De tas ut av stabelen den siste dagen vi kjenner for vedtaket som opphevet dem."), el("li", {}, "Vi finner ikke alltid vedtaket som opphevet en lov. Derfor kan det ha vært flere lover i de første årene enn stabelen viser, og da har antallet økt mindre."), el("li", {}, "En side er regnet som " + number(PAGE) + " tegn."),
         el("li", {}, "Bildet sier ikke om lovene er en byrde. Mer tekst kan også gjøre en lov tydeligere.")),

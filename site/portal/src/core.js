@@ -129,6 +129,7 @@ function sectionLabel(number, title, art) {
   const n = String(number || ""), t = String(title || "").trim(), part = sectionPart(n), head = sectionHead(n, art);
   if (part) {
     const [word, own] = part;
+    if (t === own && /^[A-Z]$/.test(own)) return word + " " + own;   // "kapI" titled "I": the title says the letter is the number (issue #1076)
     if (!t || t === own || t.toLowerCase() === head.toLowerCase()) return head;
     if (t.toLowerCase().startsWith(word.toLowerCase())) return t;   // "Vedlegg 3 Skjema …"
     if (own && t.startsWith(own) && !/[0-9A-Za-zÆØÅæøå]/.test(t.charAt(own.length))) return word + " " + t;   // "3. Delegering …"

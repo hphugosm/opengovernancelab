@@ -59,7 +59,9 @@ def test_the_demos_open_other_sites_in_their_own_window():
 
 def test_the_reader_is_told_on_the_link_everywhere():
     for path in (SRC / "styles.css", *(p for p in DEMOS if p.suffix == ".html")):
-        assert MARK.search(path.read_text("utf-8")), path
+        text = path.read_text("utf-8")
+        sheets = [path.parent / href for href in re.findall(r'<link rel="stylesheet" href="([^"]+)">', text)]   # a demo may keep its styles in a file beside it
+        assert MARK.search("\n".join([text, *(sheet.read_text("utf-8") for sheet in sheets)])), path
     assert MARK.search(STYLE) and "åpnes i nytt vindu" in (SRC / "page.html").read_text("utf-8")
 
 

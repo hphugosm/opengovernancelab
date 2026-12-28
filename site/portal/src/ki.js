@@ -76,6 +76,7 @@ function kiBlock(kind, row, options, ...body) {
     el("div", { class: "ki-body" }, body, el("p", { class: "ki-foot soft" }, row.mark || KI_KINDS[kind] + " (" + made + "). Ikke validert.")));
   return kiLinked(box) ? box : null;
 }
+const kiHead = box => box.matches(".ki") ? box.querySelector(":scope > .ki-head") : null;   // the mark of a block, for a copied text
 // What the reader's own AI has answered, pasted into the page by the reader (Lovlab). It is not a row of the build: the model is the name the AI gives itself,
 // and what it rests on is a quote the page has found in the source. The mark is the same, and always there.
 const kiFromReader = (head, model, on, extra, ...body) => el("section", { class: "ki" + (extra ? " " + extra : ""), "aria-label": head + ", ikke validert" },

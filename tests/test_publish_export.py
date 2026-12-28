@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from ogl_publish import export as module
+from ogl_publish import export as module, outsidelinks
 from ogl_publish.api import Api
 from ogl_publish.export import ExportError, export
 from ogl_publish.store import load
@@ -189,8 +189,29 @@ def test_the_kommune_boundaries_are_copied_as_they_are_and_only_when_given(expor
 def test_the_folder_lists_the_outside_links_it_carries_and_nothing_was_asked(exported):
     """What the link check asks for (issue #424): each address once, with where it stands."""
     folder, _, summary = exported
-    links = {row["url"]: row for row in read(folder, "outside_links.json")}
+    said = read(folder, "outside_links.json")
+    assert [p["file"] for p in said["parts"]] == ["data/outside_links/1.json"]
+    links = {row["url"]: row for row in read(folder, "outside_links/1.json")}
+    assert said["links"] == len(links)
     assert summary["outside_links"] == len(links) and list(links) == sorted(links)
     form = links["https://www.brreg.no/skjema"]
     assert form["carried_by"][0]["file"] == "data/forms.json" and form["carried_by"][0]["page"].startswith("#form/") and form["forms"]
     assert not any("lovdata.no" in url for url in links)   # never asked, and one for nearly every section
+
+
+def test_a_build_whose_links_pass_the_limit_of_one_file_is_exported(tmp_path: Path, monkeypatch):
+    """Issue #1049: the list was one file and would have stopped the publish. Here the links alone are over the limit."""
+    database = load(make_build(tmp_path).write(tmp_path / "builds"), tmp_path / "served")
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "index.html").write_text("<!doctype html><title>portal</title>", "utf-8")
+    urls = [f"https://lang.example.no/{n:05}/{'a' * 900}" for n in range(16_000)]
+    for part in range(2):  # the pages that carry them are within the limit
+        (site / f"lenker{part}.js").write_text("\n".join(f'"{url}"' for url in urls[part::2]), "utf-8")
+    report = export(database, tmp_path / "dist", site)
+    listed = tmp_path / "dist" / outsidelinks.FILE
+    assert len(json.dumps(outsidelinks.rows(outsidelinks.read(listed)))) > module.MAX_FILE_BYTES
+    sizes = [p.stat().st_size for p in (tmp_path / "dist" / outsidelinks.PARTS).iterdir()]
+    assert len(sizes) > 3 and max(sizes) <= outsidelinks.PART_BYTES < module.MAX_FILE_BYTES / 3
+    links = outsidelinks.read(listed)
+    assert set(urls) <= set(links) and report["outside_links"] == len(links) and links == outsidelinks.collect(tmp_path / "dist")

@@ -18,6 +18,27 @@ async function run() {
     const short = await press("Kopier kort notat"), all = await press("Kopier alt på siden");
     out[name] = { short: short[0], shortHtml: short[1] || "", all: all[0], allHtml: all[1] || "" };
   }
+  // Parts of a page put together here, with the page's own functions: a list of facts, and an AI block that fits or does not (issue #1026).
+  const w = frame.contentWindow;
+  out.parts = {};
+  for (const [name, length] of [["fits", 100], ["cut", 1000]]) out.parts[name] = w.eval(`(() => {
+    const row = { generated_by: { model: "Modell", version: "1" }, written_on: "2026-12-26", review_status: "unreviewed" };
+    view.replaceChildren(el("h1", {}, "Kommunen"),
+      el("section", {}, el("h2", {}, "Status nå"), el("dl", {}, el("div", {}, el("dt", {}, "Økonomien"), el("dd", {}, el("strong", {}, "Overskudd på driften."), el("p", {}, "Året før var det mindre."))),
+        el("div", {}, el("dt", {}, "Innbyggerne"), el("dd", {}, "100 innbyggere.")))),
+      el("section", {}, el("h2", {}, "Tallene"), el("p", {}, "Tall fra SSB. " + "x".repeat(${length}))),
+      kiBlock("proposal", row, {}, el("h2", {}, "Muligheter"), el("h3", {}, "Omsorg"), el("p", {}, "En vei å gå. " + "y".repeat(200), el("a", { href: "#section/x" }, "Se paragrafen"))),
+      el("section", {}, el("p", {}, "Etter blokken.")));
+    return { short: shortText(), all: asText(view) };
+  })()`);
+  // An AI block where what stands under its first heading is closed, and so left out of the note.
+  out.parts.emptied = w.eval(`(() => {
+    const row = { generated_by: { model: "Modell", version: "1" }, written_on: "2026-12-26", review_status: "unreviewed" };
+    view.replaceChildren(el("h1", {}, "Kommunen"),
+      kiBlock("proposal", row, {}, el("h2", {}, "Muligheter"), el("section", {}, el("h3", {}, "Valgene"), el("details", {}, el("summary", {}, "Vis valgene"), el("p", {}, "Et valg."))),
+        el("section", {}, el("h3", {}, "Sammenheng"), el("ul", {}, el("li", {}, "En sak til: ", el("a", { href: "#section/x" }, "se paragrafen"))))));
+    return { short: shortText(), all: asText(view) };
+  })()`);
 }
 run().catch(e => { out.error = String(e) + " on " + Object.keys(out).length + " done; faults: " + (frame.contentWindow.faults || []).join(" | "); }).finally(() => { document.getElementById("out").textContent = JSON.stringify(out); });
 </script>

@@ -69,6 +69,7 @@ async function solutionsView() {
   draw();
   show(trailBar(), el("p", { class: "overline" }, "Tjenester og løsninger"), el("h1", { class: "small" }, "Løsninger for hver tjeneste"), servicesOrSolutions("losninger"),
     el("p", { class: "lead" }, "Vi kjenner minst én løsning for " + number(have.length) + " av " + number(rows.length) + " tjenester. For " + number(none.length) + " har vi ikke funnet noen ennå."),
+    known.demos ? caseworkLine(known.demos.data) : null,
     el("ul", { class: "solkey" }, Object.keys(SOLUTION_TYPES).filter(k => count(k)).map(k => el("li", {}, el("strong", { class: "soltype " + k }, number(count(k)) + " " + SOLUTION_TYPES[k][count(k) === 1 ? 0 : 1].toLowerCase()), el("span", { class: "unseen" }, ": "), el("span", { class: "soft" }, SOLUTION_TYPES[k][2])))),
     el("section", { class: "group" }, el("h2", { class: "small" }, "Se på dette før dere bygger noe nytt"), el("ul", {},
       twice.length ? el("li", {}, twice.length === 1 ? "Én tjeneste har skjemaer fra mer enn én kommune: " : number(twice.length) + " tjenester har skjemaer fra mer enn én kommune. Kan dere bruke det samme? ", twice.slice(0, 4).map((r, i) => [i ? ", " : "", link("service-type/" + enc(r.t.id), r.t.label)]), twice.length > 4 ? " og " + number(twice.length - 4) + " til." : ".") : null,

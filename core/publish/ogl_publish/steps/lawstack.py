@@ -27,7 +27,7 @@ from typing import Any
 
 from ..build import Build
 from ..tables import Column, Table
-from .pastyear import CHANGED, days_of
+from .pastyear import CHANGED, days_of, waits
 
 INPUT, FILE = "law_lengths", "law_lengths.jsonl"
 COVERS = "the records without the time they were fetched"
@@ -221,11 +221,16 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
     def sheet(law: str, title: str | None, begins: str, ends: str | None, text: int, by: str | None = None, sure: bool | None = None) -> None:
         sheets.append({"law_id": law, "title": title, "from_date": begins, "to_date": ends, "repealed_by": by, "to_is_sure": None if sure is None else int(sure), "has_text": text})
 
+    waiting: set[tuple[str, str]] = set()
+
     def changes_of(section: str) -> tuple[list[tuple[str, str]], str | None]:
         """The changes from 2001 on by the notes under a section, as (day, act) in order, and the day it was put in when a note says so."""
         events, added_on = {}, None
         for r in notes[section]:
             days = days_of(r["act_id"], [r["note"] or ""])
+            if not days and waits(r["act_id"], [r["note"] or ""]):
+                waiting.add((r["document_id"], r["act_id"]))   # adopted, and the day is not decided: the text is still the old one
+                continue
             day = min(days) if days else starts.of(r["act_id"], records[r["act_id"]]["date_in_force_raw"] if r["act_id"] in records else None)[0][0]
             if START <= day <= last:
                 events[day, r["act_id"]] = True
@@ -310,7 +315,7 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
     share = count["measured"] / count["changes"] if count["changes"] else 1.0
     build.check("law stack: most changes have a measured length", share >= LEAST_MEASURED, f"{share:.2f} of {count['changes']}")
     build.notes["law_stack"] = {"from": START, "to": last, "laws": len(sheets), "laws_that_apply": sum(not s["to_date"] for s in sheets), "laws_repealed": sum(bool(s["to_date"]) for s in sheets), "laws_without_text": sum(not s["has_text"] for s in sheets),
-                                "sections": len(rows), "changes": count["changes"], "changes_with_a_measured_length": count["measured"], "sections_taken_out": count["taken_out"], "laws_gone_with_no_repeal_found": len(no_end), "laws_named_twice": count["named_twice"], "laws_repealed_on_a_sure_day": sum(s["to_is_sure"] or 0 for s in sheets)}
+                                "sections": len(rows), "changes": count["changes"], "changes_with_a_measured_length": count["measured"], "sections_taken_out": count["taken_out"], "laws_gone_with_no_repeal_found": len(no_end), "laws_named_twice": count["named_twice"], "changes_with_no_day_decided": len(waiting), "laws_repealed_on_a_sure_day": sum(s["to_is_sure"] or 0 for s in sheets)}
 
 
 def compact(sheets: Iterable[Mapping[str, Any]], sections: Iterable[Mapping[str, Any]], day: Any) -> list[list[Any]]:

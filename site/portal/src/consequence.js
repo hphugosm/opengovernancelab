@@ -175,9 +175,9 @@ const consequence = (() => {
       return;
     }
     let held = null;
-    const isSection = asked.startsWith("section:"), body = await api((isSection ? "/sections/" : "/documents/") + enc(asked)), d = isSection ? body.data.document : body.data, law = docName(d.title, d.short_title), full = isSection ? law + " " + sectionHead(body.data.number) : law;
+    const isSection = asked.startsWith("section:"), body = await api((isSection ? "/sections/" : "/documents/") + enc(asked)), d = isSection ? body.data.document : body.data, law = docName(d.title, d.short_title), full = isSection ? law + " " + sectionHeadWithTitle(body.data.number, body.data.title) : law;
     if (movedOn()) return;
-    const name = isSection ? sectionHead(body.data.number) : itOf(d)[0], answer = block(isSection ? { sections: [asked], name } : { document: asked, name }, { level: "h2", bare: true, then: f => { held = f; } });
+    const name = isSection ? sectionHeadWithTitle(body.data.number, body.data.title) : itOf(d)[0], answer = block(isSection ? { sections: [asked], name } : { document: asked, name }, { level: "h2", bare: true, then: f => { held = f; } });
     visit("Konsekvens: " + short(full, 26));
     show(trailBar(), el("p", { class: "overline" }, "Konsekvenser"), el("h1", { class: "small" }, "Hvis " + lowerFirst(full) + " endres"), isSection && sectionOwnTitle(body.data.number, body.data.title) ? el("p", { class: "lead" }, sectionOwnTitle(body.data.number, body.data.title)) : null, atLovdata(d, isSection ? body.data : undefined), answer,
       isSection && body.data.text ? el("details", {}, el("summary", {}, "Les paragrafen"), el("p", { style: "white-space:pre-line" }, body.data.text)) : null,
