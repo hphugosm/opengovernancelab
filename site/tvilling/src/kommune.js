@@ -3,7 +3,7 @@ let KMD = null,
   KMX = {},
   deskKey = "";
 const lockR = () => (store.lock ? KS.rows.find((r) => r.id === "k" + store.lock) || null : null),
-  isDesk = () => A.id === "min" && A.views[S.view][1] === "desk",
+  isDesk = () => (A.id === "min" || A.id === "krav") && A.views[S.view][1] === "desk",
   ctx0 = () => (store.lock ? { place: store.lock } : {}),
   kmOf = (c) => KMX[c.slice(0, 2)]?.[c] || null,
   TIC = [
@@ -235,6 +235,8 @@ function deskDraw() {
   $("stage").classList.toggle("dsk", on);
   $("app").classList.toggle("onde", on);
   if (!on) return;
+  if (A.id === "krav") return kravDraw(B);
+  B.setAttribute("aria-label", "Kommunen din");
   const c = store.lock,
     r = lockR();
   if (!r) {
@@ -304,6 +306,7 @@ function deskDraw() {
       { class: "soft tipl" },
       "Kryss av i tabellen under for å velge hva bildet skal vise. Trykk på noe for å se detaljene til høyre.",
     ),
+    ...[kravCard()].filter(Boolean),
     el(
       "div",
       { class: "dk3" },

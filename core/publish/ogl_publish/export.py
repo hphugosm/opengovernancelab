@@ -61,6 +61,7 @@ API answers from is also written as a folder of JSON files, shaped by what the p
     data/life_events.json      life events with their services, SSB's count, proposals and prototypes, and the sections, forms, solutions, demos and possible faults each reaches (unreviewed)
     data/service_prototypes.json  demos of services built by a language model; each is a folder under demo/, copied from the site's own files
     data/rule_faults.json      possible faults in laws, regulations, circulars and registers, each with its proof and a proposed correction (unreviewed)
+    data/state_demands.json    what acts of the last years added to or took from what a kommune must do, what the state said about the money, and the ministry's table of changes in the general grant (unreviewed)
     data/change_alternatives.json  what a language model says for and against each kind of alternative to a change in the law (unreviewed)
     data/section_alternatives.json  by section: what a language model says an alternative could be there, with what speaks for and against it (unreviewed)
     data/background_texts.json  what a language model says for and against each thing Stortinget can do about a section, and questions to the minister (unreviewed)
@@ -709,6 +710,9 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
     has_life_events = api._has_table(db, "life_event")
     if has_life_events:
         writer.write("data/life_events.json", api.life_events_of(db))
+    has_demands = api._has_table(db, "state_demand")
+    if has_demands:
+        writer.write("data/state_demands.json", api.state_demands_of(db))
     has_prototypes = api._has_table(db, "service_prototype")
     if has_prototypes:
         prototypes = api.service_prototypes_of(db)
@@ -878,6 +882,7 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
         "service_ideas": ([api.SERVICE_IDEAS_ARE] if has_ideas else []),
         **({name: [api.CHECKLIST_POINTS_ARE, api.CHECKLIST_READINGS_ARE, api.CHECKLIST_DOUBTS_ARE] for name in ("building_checklists", "section_checklist_points")} if has_checklists else {}),
         **({"life_events": [api.LIFE_EVENTS_ARE]} if has_life_events else {}),
+        **({"state_demands": [api.STATE_DEMANDS_ARE]} if has_demands else {}),
         **({"service_prototypes": [api.PROTOTYPES_ARE]} if has_prototypes else {}),
         **({"form_previews": [api.FORM_PREVIEWS_ARE]} if has_previews else {}),
         **({"state_services": [api.STATE_MORE_ARE]} if has_state_more else {}),
@@ -960,6 +965,7 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
                        **({"rule_faults": provenance(*api.RULE_FAULT_TABLES)} if has_rule_faults else {}),
                        **({name: provenance(*api.CHECKLIST_TABLES) for name in ("building_checklists", "section_checklist_points")} if has_checklists else {}),
                        **({"life_events": provenance(*[t for t in api.LIFE_EVENT_TABLES if api._has_table(db, t)])} if has_life_events else {}),
+                       **({"state_demands": provenance(*[t for t in api.STATE_DEMAND_TABLES if api._has_table(db, t)])} if has_demands else {}),
                        **({"service_prototypes": provenance(*api.PROTOTYPE_TABLES)} if has_prototypes else {}),
                        **({"form_previews": provenance(*api.FORM_PREVIEW_TABLES)} if has_previews else {}),
                        **({"state_services": provenance(*api.STATE_MORE_TABLES)} if has_state_more else {}),
@@ -1164,6 +1170,7 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
             "simulator": api.SIMULATOR_STATEMENTS,
             "simulator_map": api.SIMULATOR_STATEMENTS,
             "state_budget": api.STATE_BUDGET_STATEMENTS,
+            "state_demands": api.STATE_DEMAND_STATEMENTS,
             "state_services": api.STATE_MORE_STATEMENTS,
             "supervision_powers": api.SUPERVISION_SUGGESTED,
             "topic_kommuner": api.TOPIC_STATEMENTS,

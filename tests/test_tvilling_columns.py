@@ -14,6 +14,7 @@ from node_script import run_node
 SRC = Path(__file__).resolve().parents[1] / "site" / "tvilling" / "src"
 # file: the headings whose column AI filled ("ki") or a program found ("pr"), as they stand in the code, and how many times.
 AI = {
+    "krav.js": {'"Hvor fast er kravet?"': 1, '"Hva som er annerledes"': 1},
     "borger.js": {'"Valgt av"': 1, '"Byrde for én"': 1, '"Byrde i året"': 1, '"Livsfase"': 1, '"Lite fornøyd med livet"': 1},
     "flater.js": {'bY("Kroner i {Y}")': 1, '"Tjenester"': 1},
     "temaer.js": {'"Mulige plikter for kommuner"': 2, '"Største brukergruppe"': 2, '"Brukere til 2040"': 2, '"Området koster"': 1, '"Regnskapsområde"': 1, '"Tjenester på nettsiden"': 1, "s": 1},
@@ -91,6 +92,13 @@ YEARS = {
         '"Endringen i den samme gruppen fram til 2040, hvis hver alder bruker tjenesten som i dag. SSBs framskriving."',
         '"Den største gruppen som bruker en tjeneste loven regulerer, i 2026. SSBs brukertall, og bare for noen store tjenester. Samme person kan være talt flere '
         'ganger på sykehus. KI har koblet lovene til tjenestene."',
+    },
+    "krav.js": {
+        # the acts are read from this year on (docs/contract), the day AI wrote the rows, and the editions of the ministry's table that could not be fetched
+        '"30. desember 2026"',
+        '"Krav i lov, forskrift og rundskriv, rapportering til staten, og det som er endret siden 2024."',
+        '"Tabellen viser alle krav Stortinget har endret siden 2024, de nyeste først. Trykk på en stolpe i bildet for å se kravene bak den."',
+        '"Tabellene for 2025 og 2026 er ikke med, fordi vi ikke har fått hentet dem."',
     },
     "start.js": set(), "detaljer.js": set(), "bildet.js": set(), "grunn.js": set(),
     "kart-tall.js": {
@@ -532,7 +540,7 @@ def test_the_marks_get_their_models_and_dates_from_the_data():
     read, years, surfaces = (start.index(what) for what in ('[WHEN, MIXED] = madeBy("data.json services", WHEN, MIXED);', "[QS, GMAP, ASET, ASRT].forEach(fillYears);", "U = surfaces()"))
     assert start.index("ABOUT = await aboutFile; if (ABOUT?.law_read_to) setToday(ABOUT.law_read_to);") < read < years < surfaces, "the day, the marks and the years are there before the first surface"
     asked = {part for path in SRC.glob("*.js") for part in re.findall(r'madeBy\( ?"([^"]+)"', _code(path.name))}
-    assert asked == {"data.json services", "six.json feil", "six.json lab.laws", "six.json sim.assumptions", "six.json sol", "win.json tj.app", "lag-kabel.json links", "kom.json duty"}
+    assert asked == {"data.json services", "six.json feil", "six.json lab.laws", "six.json sim.assumptions", "six.json sol", "win.json tj.app", "lag-kabel.json links", "kom.json duty", "krav.json "}
     if not shutil.which("node"):
         pytest.skip("no node")
     source = (SRC / "forslag.js").read_text("utf-8")
@@ -591,6 +599,7 @@ def test_a_file_that_did_not_come_is_said():
 
 # How many times each part says in words, where it stands, that AI made something. One that goes is a mark that is lost.
 SAID = {
+    "krav.js": 2,
     "detaljer.js": 2,
     "flere-bilder.js": 5,
     "flere-valg.js": 3,

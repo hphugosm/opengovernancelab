@@ -843,6 +843,7 @@ NO_SUCH_TABLE = (
     "/v1/simulator",
     "/v1/simulator-map",
     "/v1/state-budget",
+    "/v1/state-demands",
     "/v1/state-services",
 )
 

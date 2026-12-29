@@ -210,6 +210,8 @@ ADDRESSES: dict[str, str] = {
     "data/outdated_references.json": _LAW,
     "table rule_fault": _LAW + " or a circular, and the names of public bodies in it",
     "data/rule_faults.json": _LAW + " or a circular, and the names of public bodies in it",
+    "table state_demand": _LAW + ", and a proposition",
+    "data/state_demands.json": _LAW + ", and a proposition",
     "table rundskriv_comment": "a directorate's published comments to a law",
     "table form": _FORM,
     "data/forms.json": _FORM,
