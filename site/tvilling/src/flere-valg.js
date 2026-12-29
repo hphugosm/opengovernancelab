@@ -1,3 +1,9 @@
+/* A line in the font that is set, cut with dots where it is too wide or where more should have come */
+const cutTo = (s, w, more) => {
+  if (!more && g.measureText(s).width <= w) return s;
+  while (s.length > 1 && g.measureText(s + "…").width > w) s = s.slice(0, -1);
+  return s.trimEnd() + "…";
+};
 function drawTree() {
   const one = new Set(vis.filter((r) => moneyOnly() || !r.side).map((r) => r.kind)).size === 1,
     mo = moneyOnly(),
@@ -60,7 +66,9 @@ function drawTree() {
           ? ALTW()
           : vis[0].level
             ? "Flaten er innbyggere."
-            : "Flaten er hvor mye som henger på den."
+            : !A.notime && !A.yearly && vis.some((r) => !r.still)
+              ? "Flaten er hvor mye som henger på den. De sterke er endret i perioden."
+              : "Flaten er hvor mye som henger på den."
         : A.notime
           ? "Flaten er antall. Trykk på en for å gå inn i den."
           : "Flaten er antall. Den lyse delen er endret så langt i perioden. Trykk for å gå inn.",
@@ -102,8 +110,8 @@ function drawTree() {
         ? 0.6
         : !t && !b.o.s && !r.still && r.tile == null && !A.notime && !A.yearly
           ? lit(r)
-            ? 0.7
-            : 0.2
+            ? 0.3
+            : 0.1
           : t
             ? 0.2 + Math.min(0.3, Math.abs(p) / 60)
             : 0.32;
@@ -143,21 +151,22 @@ function drawTree() {
     g.clip();
     const big = w > 170 && h > 90,
       z = big ? 15 : 12.5,
-      N = lines2(w < 230 ? r.name.replace(/departementet$/, "") : r.name, w - 14, "600 " + z + "px system-ui,sans-serif").slice(
-        0,
-        Math.max(1, Math.floor((h - 24) / (z + 3))),
-      );
+      all = lines2(w < 230 ? r.name.replace(/departementet$/, "") : r.name, w - 14, "600 " + z + "px system-ui,sans-serif"),
+      N = all.slice(0, Math.max(1, Math.floor((h - 24) / (z + 3))));
     N.forEach((q, i) => {
       g.fillStyle = C.ink;
       g.font = "600 " + z + "px system-ui,sans-serif";
       g.textAlign = "left";
-      g.fillText(q, x + 8, y + z + 6 + i * (z + 3));
+      g.fillText(cutTo(q, w - 14, i === N.length - 1 && all.length > N.length), x + 8, y + z + 6 + i * (z + 3));
     });
     const yy = y + z + 6 + N.length * (z + 3);
     if (yy < y + h - 3) {
       g.font = (big ? 13 : 12) + "px system-ui,sans-serif";
       g.fillStyle = C.ink;
-      g.fillText(t ? bn2(t[1]) + (w > 130 ? (t[0] ? "  " + sg(p, Math.abs(p) < 10 ? 1 : 0) + " %" : "  nytt") : "") : b.o.w, x + 8, yy);
+      const said = t ? bn2(t[1]) + (w > 130 ? (t[0] ? "  " + sg(p, Math.abs(p) < 10 ? 1 : 0) + " %" : "  nytt") : "") : b.o.w || "";
+      // Without room for what is counted, the number stands alone. A number is never cut
+      const short = [said, t ? "" : said.replace(/ \p{L}.*$/u, "")].find((q) => g.measureText(q).width <= w - 14);
+      if (short) g.fillText(short, x + 8, yy);
     }
     g.restore();
   }
@@ -224,8 +233,10 @@ function drawLines() {
       g.stroke();
       g.setLineDash([]);
     };
+    // The path the reader chose is the clear one all the way, and the course of today the quiet one
+    g.globalAlpha = 0.6;
     ln2(base, simModel.YEARS, C.soft, 1);
-    g.globalAlpha = 0.25;
+    g.globalAlpha = 0.75;
     ln2(path, simModel.YEARS, C.accent);
     g.globalAlpha = 1;
     ln2(path, yi, C.accent);

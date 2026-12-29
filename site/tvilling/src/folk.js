@@ -228,26 +228,30 @@ function fitRooms(P) {
     p.cost ||= LAGS.map((_, k) => costBy(p, k));
     p.pen ||= penBy(p.b);
   });
-  const sm = W < 720,
-    top0 = sm ? 92 : 98,
-    gap = sm ? 10 : 18,
-    lw = sm ? 8 : 158,
+  // With the panel open there is less room: the money gets less of it, so that the people of every age fit
+  const sm = W < (H < 700 ? 700 : 720),
+    tight = !sm && W < 930,
+    top0 = sm ? 92 : tight ? 114 : 98,
+    gap = sm || tight ? 10 : 18,
+    lw = sm ? 8 : tight ? 130 : 158,
     mT = Math.max(...P.flatMap((p) => p.tax)),
     mK = Math.max(...P.flatMap((p) => p.cost.map((v, k) => v + p.pen[k]))),
-    zone = sm ? W - 16 : clamp(W * 0.42, 330, 720),
+    zone = sm ? W - 16 : tight ? clamp(W - 475, 225, 300) : clamp(W * 0.42, 330, 720),
     co = sm ? clamp((zone * mK) / (mT + mK), 110, zone * 0.6) : Math.max(clamp(W * 0.17, 140, 262), (zone * mK) / (mT + mK)),
     px = Math.min((zone - co) / mT, co / mK),
     ax = W - (sm ? 8 : 16) - co,
-    mw = sm ? W - 16 : W - lw - zone - 16 - 30,
+    mw = sm ? W - 16 : W - lw - zone - 16 - (tight ? 8 : 30),
     x0 = lw,
     head = sm ? 50 : 36,
     below = sm ? 42 : 0,
     most = ROOM.map((_, i) => Math.max(...P.map((p) => p.fig[i]), 1)),
     room = H - top0 - 4,
-    low = sm ? 0 : clamp(room / 5.4 - 6, 64, 100) * 0.83 - head - 8 > 22 ? clamp(room / 5.4 - 6, 64, 100) * 0.83 - head - 8 : 22;
+    flat = !sm && room < 366, // a low screen: the bands are as low as their words allow
+    lie = flat ? 3 : 6,
+    low = sm ? 0 : flat ? 10 : Math.max(22, clamp(room / 5.4 - 6, 64, 100) * 0.83 - head - 8);
   g.font = "600 13px system-ui,sans-serif";
   const named = ROOM.map((x) => g.measureText(x[1]).width + 4);
-  for (let c = 22; c > 3; c *= 0.98) {
+  for (let c = 22; c > 2.6; c *= 0.98) {
     const ch = c * 1.5,
       band = [],
       at = [];
@@ -266,9 +270,9 @@ function fitRooms(P) {
       while (!sm && (r + 1) * ch <= low && r < 4) r++;
       const h = Math.max(r * ch, low);
       band[k] = { r, h: h + head + below + 8, ph: h };
-      need += band[k].h + 6;
+      need += band[k].h + lie;
     }
-    if ((ok && need <= room) || c < 3.2) {
+    if ((ok && need <= room) || c < 2.7) {
       const free = Math.max(0, room - need) / 5;
       let y = top0;
       for (const k of [4, 3, 2, 1, 0]) {
@@ -282,7 +286,7 @@ function fitRooms(P) {
           at[i] = { x, y: y + head + free * 0.4, w, r: b.r, h: b.ph };
           x += w + gap;
         });
-        y += b.h + 6;
+        y += b.h + lie;
       }
       return { at, band, c, ch, sm, mw, x0, ax, px, left: zone - co, co, top0 };
     }
@@ -384,13 +388,14 @@ function drawRooms(f) {
   {
     let t1 = (sm ? "Ut " : "Tjenester ") + sum1(now.kr);
     const t2 = " + pensjon " + sum1(add(now.pen)) + unit1;
-    // The unit is never left out: where the line is too long, the letters are smaller
-    const wide = (z) => ((g.font = "600 " + z + "px system-ui,sans-serif"), g.measureText(t1 + t2).width + 8 <= co + 12),
-      z = [hd, 13, 12].find((q) => q <= hd && wide(q)) || 12;
-    if (!wide(z)) t1 = "Ut " + sum1(now.kr);
-    g.font = "600 " + z + "px system-ui,sans-serif";
-    write(t1, xo + 8, hy, { b: 1, z, c: "out", halo: C.stage });
-    write(t2, xo + 8 + g.measureText(t1).width, hy, { b: 1, z, c: "sol", halo: C.stage });
+    // The unit is never left out: where the line is too long, the letters are smaller, and then it is two lines
+    const long = () => g.measureText(asShown(t1)).width + g.measureText(asShown(t2)).width,
+      fits = (z) => ((g.font = "600 " + z + "px system-ui,sans-serif"), xo + 8 + long() <= W - 4),
+      z = [hd, 13, 12].find((q) => q <= hd && fits(q)) || 12;
+    if (!fits(z)) t1 = "Ut " + sum1(now.kr);
+    const one = fits(z);
+    write(t1, xo + 8, one ? hy : hy - 14, { b: 1, z, c: "out", halo: C.stage });
+    write(one ? t2 : t2.trim(), one ? xo + 8 + g.measureText(asShown(t1)).width : xo + 8, hy, { b: 1, z, c: "sol", halo: C.stage });
   }
   LAGS.forEach(([n, ages, , , cc], k) => {
     const b = band[k],
@@ -447,7 +452,8 @@ function drawRooms(f) {
     write(tw, xi - 5, ly, { ...o, al: "right", b: 1, z });
     if (!sm) {
       const t1 = g.measureText(tw).width;
-      if (e1) write(e1, xi - t1 - 15, ly, { ...o, al: "right", z: 13, soft: 1 });
+      g.font = "400 13px system-ui,sans-serif";
+      if (e1 && t1 + 15 + g.measureText(asShown(e1)).width < left) write(e1, xi - t1 - 15, ly, { ...o, al: "right", z: 13, soft: 1 });
     }
     write(money(KG), xo + 5, ly, { ...o, b: 1, z });
     if (!sm) {
@@ -862,6 +868,7 @@ function layout(jump) {
     const every = groups(),
       gs = every.slice(0, Math.max(3, Math.floor((H - top - 10) / 22))),
       mx = Math.max(...gs.map((x) => x.w), 1),
+      said = (q) => nf(q.w) + (A.unit || ""),
       lw = sm ? 130 : A.id === "feil" && W > 900 ? 316 : 250;
     if (A.id === "feil")
       $("say").append(
@@ -879,9 +886,11 @@ function layout(jump) {
       $("say").lastChild.textContent = words + " Bildet viser de " + gs.length + " største av " + every.length + ".";
     const tp = A.id === "feil" ? Math.max(top, $("say").offsetTop + $("say").offsetHeight + 10) : top,
       bh = Math.min(34, (H - tp - 10) / gs.length);
+    g.font = "600 13px system-ui,sans-serif";
+    const nw = Math.max(70, ...gs.map((q) => g.measureText(asShown(said(q))).width));
     gs.forEach((q, i) => {
       const y = tp + i * bh,
-        w = ((W - lw - 90) * q.w) / mx,
+        w = ((W - lw - 20 - nw) * q.w) / mx,
         v = [...q.v].sort((a, b) => lit(b) - lit(a) || weight(b) - weight(a)),
         lines = Math.max(1, Math.round((bh * 0.72) / Math.max(3, Math.sqrt((w * bh * 0.72) / v.length)))),
         per = Math.ceil(v.length / lines);
@@ -889,7 +898,8 @@ function layout(jump) {
         let x = lw;
         v.forEach((r) => {
           const ww = (w * weight(r)) / q.w;
-          put(r, x + ww / 2, y + bh * 0.4, clamp(ww / 2, 0.6, bh * 0.36));
+          put(r, x + ww / 2, y + bh * 0.44, clamp(ww / 2, 0.6, bh * 0.36));
+          pos.get(r.id).bar = [ww, bh * 0.72];
           x += ww;
         });
       } else
@@ -903,7 +913,7 @@ function layout(jump) {
         );
       labels.push(
         { t: q.k, x: lw - 10, y: y + bh * 0.55, al: "right", z: 13, w: lw - 20 },
-        { t: nf(q.w) + (A.unit || ""), x: lw + w + 10, y: y + bh * 0.55, al: "left", z: 13, b: 1 },
+        { t: said(q), x: lw + w + 10, y: y + bh * 0.55, al: "left", z: 13, b: 1 },
       );
     });
   } else if (mode === "map") {
@@ -911,16 +921,7 @@ function layout(jump) {
       KS.m = S.gm || A.geo[0];
       if (KS.m === "own") own();
     }
-    const x = GEO().measure(),
-      none = x.id === "own" && !sel?.places && !vis.some((r) => r.places);
-    $("say").replaceChildren(
-      el("b", {}, x.name + (x.id === "own" ? "" : ", " + GEO().yr(S.t))),
-      none
-        ? "Ingenting i utvalget hører til en bestemt kommune."
-        : A.id === "losninger" && x.id === "own"
-          ? "Fargen er hvor mange av løsningene i utvalget kommunen har oppgitt til KS."
-          : x.note || "Tall fra " + x.src[0] + ".",
-    );
+    mapSay();
     frameTo(jump);
   } else if (mode === "years") {
     const Y = A.id === "olje" ? Object.keys(OIL.tot).sort() : [],
@@ -992,6 +993,29 @@ function layout(jump) {
     }
   anim = jump || calm ? 1 : 0;
   wake();
+}
+/* The heading over the map names what the colours show: a layer of the smallest areas takes the place of the figure, and on Min kommune so do the hazards */
+function mapSay() {
+  const x = GEO().measure(),
+    kr = krOn(),
+    none = x.id === "own" && !sel?.places && !vis.some((r) => r.places);
+  $("say").replaceChildren(
+    ...(kr
+      ? [el("b", {}, (kr === "kpop" ? "" : "Andel som er ") + krName(kr)), "Tall fra " + SSBG[0] + "."]
+      : hazOnly()
+        ? [
+            el("b", {}, [...S.layers].map((k, i) => (i ? asShown(ov(k)[1]).toLowerCase() : ov(k)[1])).join(", ")),
+            "Tall fra " + [...new Set([...S.layers].map((k) => ov(k)[2][0]))].join(", ") + ".",
+          ]
+        : [
+            el("b", {}, x.name + (x.id === "own" ? "" : ", " + GEO().yr(S.t))),
+            none
+              ? "Ingenting i utvalget hører til en bestemt kommune."
+              : A.id === "losninger" && x.id === "own"
+                ? "Fargen er hvor mange av løsningene i utvalget kommunen har oppgitt til KS."
+                : x.note || "Tall fra " + x.src[0] + ".",
+          ]),
+  );
 }
 let stackRows = [],
   years = null;
@@ -1302,7 +1326,7 @@ function draw(now) {
       dep = !p.cone ? 1 : p.z < -0.12 ? 0.09 : p.z < 0.12 ? 0.3 + (0.45 * (p.z + 0.12)) / 0.24 : 0.8 + 0.2 * p.z,
       key = r.color + "|" + (p.a * q * dep).toFixed(1);
     (by.get(key) || by.set(key, []).get(key)).push(p);
-    if (!r.still && p.z > -0.2 && p.a > 0.6 && p.r > 0.8 && (p.cone ? fresh2(r) : timedLit(r)))
+    if (!p.bar && !r.still && p.z > -0.2 && p.a > 0.6 && p.r > 0.8 && (p.cone ? fresh2(r) : timedLit(r)))
       (glow.get(r.color) || glow.set(r.color, []).get(r.color)).push(p);
   }
   for (const [c, L] of glow) {
@@ -1325,8 +1349,9 @@ function draw(now) {
     g.globalAlpha = +a;
     g.beginPath();
     for (const p of L) {
-      const q = signOf(p.row);
-      if (q === 1) parSign(p.x, p.y, p.r * 3.5, C[c]);
+      const q = p.bar ? 0 : signOf(p.row);
+      if (p.bar) edge(p, p.bar[0] > 3 ? -0.5 : 0);
+      else if (q === 1) parSign(p.x, p.y, p.r * 3.5, C[c]);
       else if (q === 2) coinSign(p.x, p.y, p.r * 1.25);
       else {
         g.moveTo(p.x + p.r, p.y);
@@ -1342,7 +1367,7 @@ function draw(now) {
         g.strokeStyle = C.ink;
         g.lineWidth = 1.5;
         g.beginPath();
-        g.arc(p.x, p.y, p.r + 2, 0, 7);
+        edge(p, 2);
         g.stroke();
       }
     }
@@ -1371,7 +1396,7 @@ function draw(now) {
     g.strokeStyle = C.ink;
     g.lineWidth = 2;
     g.beginPath();
-    g.arc(p.x, p.y, p.r + 4, 0, 7);
+    edge(p, 4);
     g.stroke();
   }
   if (
@@ -1385,6 +1410,9 @@ function draw(now) {
   )
     wake();
 }
+/* The line round a row, d points outside it: a rectangle where the row is a part of a bar, else a circle */
+const edge = (p, d) =>
+  p.bar ? g.rect(p.x - p.bar[0] / 2 - d, p.y - p.bar[1] / 2 - d, Math.max(0.6, p.bar[0] + 2 * d), p.bar[1] + 2 * d) : g.arc(p.x, p.y, p.r + d, 0, 7);
 const timedLit = (r) => !A.notime && !A.yearly && !A.only && A.views[S.view][1] !== "calendar" && A.views[S.view][1] !== "stack" && lit(r);
 const wake = () => {
   if (!raf) raf = requestAnimationFrame(draw);

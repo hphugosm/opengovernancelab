@@ -259,6 +259,10 @@ const krV = (q, k) => (!q[2] ? null : k === "kpop" ? q[2][0] : q[2][0] < 30 ? nu
       ? r.code.slice(0, 4)
       : store.lock || (A.id === "min" && A.codes?.every((c) => c.slice(0, 2) === A.codes[0].slice(0, 2)) ? A.codes[0] : "");
   };
+// The layer of the smallest areas that colours the map now, and whether the hazards stand there without any colour of a figure under them
+const krOn = () => Object.keys(KR).find((k) => S.over.has(k) && mapCode()),
+  krName = (k) => ov(k)[1],
+  hazOnly = () => S.haz && A.id === "min";
 OVER.unshift(
   [
     "Steder folk bruker",
@@ -317,6 +321,7 @@ const overOn = (k, on) => {
   lagMenu();
   frameTo();
   mapBar();
+  if (far()) mapSay();
   keep();
   wake();
 };

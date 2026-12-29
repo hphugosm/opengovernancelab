@@ -472,6 +472,7 @@ function kommuneSurface() {
         ["Folketall", "bubbles", "Størrelsen er innbyggere i " + now + ", samlet etter fylke. Fargen er tallet du har valgt."],
         ["Tusen mennesker", "rooms", ""],
         ["Landskapet", "land", ""],
+        ["Fordeling", "bars", "Lengden er innbyggere i hvert fylke. Fargen er tallet du har valgt."],
       ],
       group: (r) => r.fylke,
       weight: (r) => r.people,
