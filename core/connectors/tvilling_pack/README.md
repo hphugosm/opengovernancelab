@@ -32,6 +32,7 @@ Give the folder (not committed) to `python -m ogl_publish export … --tvilling-
 | Statnett, `driftsdata.statnett.no` | The same for each of the nine borders since January 2024, when Energy-Charts does not answer. |
 | NVE-RME's reports, Store norske leksikon | What each link is and can carry (`LINKS` in `energy.py`). |
 | KS Digital | Its services, and the case systems each kommune has told it that it uses. |
+| Digdir: Altinn's resource registry, and its list of common solutions; Enhetsregisteret | The solutions and data interfaces the state's agencies have in use, with the ministry above each agency (`losninger.json`). |
 
 None of them needs a key.
 

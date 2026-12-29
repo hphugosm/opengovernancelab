@@ -19,6 +19,7 @@ FILES = {
     "krets-*.json": ("Nabolagene: hvor mange som bor i hver grunnkrets", "Kartverket og SSB"),
     "bydel2.json": ("Inntekt, gjeld og formue i bydelene", "SSB"),
     "oil.json": ("Olje- og gassfeltene", "Sokkeldirektoratet"),
+    "losninger.json": ("Statens egne løsninger og de nasjonale fellesløsningene", "Digitaliseringsdirektoratet"),
     "lag-kabel.json": ("Strømmen mellom Norge og andre land", "Energy-Charts, Fraunhofer ISE"),
     "lag-ref.json": ("Olje, strøm og oppdrett år for år", "SSB og Sokkeldirektoratet"),
     "lag-hydro.json": ("Vannkraftverkene", "NVE"),
@@ -54,7 +55,7 @@ JOB_OF = {name: job for job, names in {
     "ages": ("ages",), "money": ("money_by_age",), "administration": ("administration",), "groups": ("kostra_groups",), "names": ("earlier_names",), "kretser": ("krets-*.json", "bydel2.json", "bydeler"),
     "base": ("base.json",), "places": ("lag-skole.json", "lag-bhg.json", "lag-brann.json", "lag-tilf.json"), "nve": ("lag-hydro.json", "lag-wind.json", "lag-grid.json"), "series": ("lag-ref.json",),
     "areas": ("lag-zone.json",), "fish": ("lag-farm.json", "lag-area.json", "lag-fish.json", "lag-spawn.json"), "gear": ("lag-gear.json",), "rights": ("lag-right.json",), "critical": ("lag-min.json",),
-    "deposits": ("lag-dep.json",), "oil": ("oil.json",), "cables": ("lag-kabel.json",), "ks": ("ks",)}.items() for name in names}
+    "deposits": ("lag-dep.json",), "oil": ("oil.json",), "cables": ("lag-kabel.json",), "ks": ("ks",), "solutions": ("losninger.json",)}.items() for name in names}
 
 
 def _with_income(oil: dict[str, Any], source: Source) -> dict[str, Any]:
