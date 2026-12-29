@@ -136,7 +136,9 @@ function evFlow(i) {
     for (const x of q.law) if (docOf(x[0]) != null) law.add(docOf(x[0]));
     for (const d of surf("tjenester").rows[k].base) law.add(d);
   }
-  for (const d of law) for (const x of RG.err.get(d) || []) err.add(x);
+  // Only a fault in the very paragraph a service rests on: one elsewhere in the same law says nothing of the service
+  for (const k of K)
+    for (const x of WD.tj[k].law) for (const n of RG.err.get(docOf(x[0])) || []) if (RG.err0[n].name.endsWith(parN(x[1]))) err.add(n);
   const f = {
     K,
     who: [...who].sort((a, b) => b[1].length - a[1].length),
