@@ -43,7 +43,7 @@ if (EN) {
       "p",
       { id: "unoff", role: "note" },
       el("b", {}, "Unofficial translation by AI."),
-      " There may be errors, and some texts are still in Norwegian. The Norwegian text applies.",
+      " There may be errors. Laws and some other texts may still be in Norwegian. The Norwegian text applies.",
     ),
   );
   // What comes from the data is changed when it is put on the page. A text that is not in the list stands as it is.
