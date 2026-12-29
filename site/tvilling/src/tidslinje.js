@@ -418,7 +418,7 @@ function mark() {
             ? A.measure().name
             : A.yearly
               ? A.sim
-                ? "Framskriving fra modellen vår. Ikke en prognose"
+                ? "Framskriving, ikke en prognose"
                 : nf(vis.length) + " yrker"
               : vis.length && vis.every((r) => r.still)
                 ? ""

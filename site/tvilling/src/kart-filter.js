@@ -229,7 +229,7 @@ const fltPills = () =>
     ),
   );
 /* ---- The width of every column, the names too, is the reader's to drag. What is left over stays empty at the right. ---- */
-const nameW = () => S.w?.Navn || (innerWidth < 761 ? 190 : Math.round(clamp($("rows").clientWidth * 0.23, 230, 380)));
+const nameW = () => S.w?.Navn || (innerWidth < 761 ? 150 : Math.round(clamp($("rows").clientWidth * 0.23, 230, 380)));
 /* ---- More on the map: places people use, and the smallest areas SSB counts people in. And every figure we have for the kommuner can colour it. ---- */
 const KR = {
     kold: [2, "80 år og eldre", [2, 4, 6, 10], 4],

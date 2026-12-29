@@ -125,8 +125,8 @@ def test_no_day_of_today_is_written_into_the_code():
 
 def test_what_is_kept_in_the_browser_can_be_deleted_from_the_privacy_page():
     """The button there takes every name that begins with "lovgraf"."""
+    constants = dict(re.findall(r'\b([A-Z]+) ?= ?"(lovgraf[^"]*)"', "\n".join(PARTS.values())))
     for name, text in PARTS.items():
-        constants = dict(re.findall(r'\b([A-Za-z_]+) ?= ?"([^"]*)"', text))
         for word, constant in re.findall(r'(?:local|session)Storage\.setItem\(\s*(?:"([^"]+)"|(\w+))', text):
             assert (word or constants[constant]).startswith("lovgraf."), name
 

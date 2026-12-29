@@ -201,7 +201,7 @@ function drawLines() {
       lo = k === "gap" || k === "bal" ? Math.min(0, lo0) : Math.max(0, lo0 - (hi - lo0) * 0.4),
       X = (j) => x + (j / simModel.YEARS) * (w - 8) + 2,
       y1 = y + 56,
-      y2 = y + ch - 16,
+      y2 = y + ch - 26,
       Y = (v) => y2 - ((v - lo) / (hi - lo || 1)) * (y2 - y1),
       v = toward("l" + k, f(path[yi])),
       gap = k === "gap",
@@ -240,6 +240,8 @@ function drawLines() {
     ln2(path, simModel.YEARS, C.accent);
     g.globalAlpha = 1;
     ln2(path, yi, C.accent);
+    write(String(simModel.START), X(0), y2 + 14, { z: 12, soft: 1 });
+    write(String(simModel.START + simModel.YEARS), X(simModel.YEARS), y2 + 14, { al: "right", z: 12, soft: 1 });
     g.fillStyle = C.accent;
     g.beginPath();
     g.arc(X(yi), Y(v), 4, 0, 7);
@@ -484,9 +486,11 @@ function drawLab() {
                   {},
                   nf(c) +
                     " " +
-                    { Lov: "lover", Forskrift: "forskrifter", Veiledning: "veiledninger", Tjeneste: "tjenester", Skjema: "skjemaer" }[n] +
+                    asShown(
+                      { Lov: "lover", Forskrift: "forskrifter", Veiledning: "veiledninger", Tjeneste: "tjenester", Skjema: "skjemaer" }[n],
+                    ) +
                     " bygger på " +
-                    r.doc.name,
+                    asShown(r.doc.name),
                 ),
               ),
             )

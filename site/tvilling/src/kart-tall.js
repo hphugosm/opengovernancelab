@@ -48,7 +48,7 @@ const makeMeas = () =>
     ],
     [
       "fh-living-alone-75",
-      "Eldre som bor alene",
+      "Eldre som bor alene, 75 år og over",
       "%",
       1,
       "75 år og over. Å bo alene er ikke det samme som å være ensom.",

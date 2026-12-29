@@ -44,6 +44,12 @@ const DEPG = {
   prIf: (r) => r.guess,
   tip: "For EU-regler er departementet gjettet av et program, ut fra norske regler EU-regelen berører. Hører de til flere departementer, står det «Uten departement».",
 };
+/* The rules behind a service that change at the new year */
+const changedNY = (r) =>
+  r.base
+    .filter((j) => docRow(j).hits.includes(NY))
+    .map((j) => docRow(j).name)
+    .join(", ");
 /* A law or regulation that is adopted and not in force: its row in "coming", where the day may be missing */
 const notYet = (i) => DATA.coming.find((c) => c[1] === i && c[3].includes("starts") && (c[0] == null || c[0] > TODAY)),
   // A newer law with the same name that is not in force: [document, day]. The data does not say that it replaces this one, so the page says "samme navn".
@@ -301,7 +307,7 @@ function surfaces() {
         return [
           [
             nf(inCount(rows, s)),
-            "er endret siden " + say(s.from) + ", av " + nf(rows.length),
+            (s.from >= TODAY - 1 ? "endres fram til " + say(s.t) : "er endret siden " + say(s.from)) + ", av " + nf(rows.length),
             py.slice(Math.max(0, yi(year(s.from + 3)))),
             "law",
             Math.max(0, k - Math.max(0, yi(year(s.from + 3)))),
@@ -430,6 +436,7 @@ function surfaces() {
           fact: (L) =>
             nf(L.length) + " lover er endret de siste tolv månedene og har minst 100 forskrifter, veiledere eller skjemaer under seg.",
           read: "Når loven øverst endres, kan det som står under, bli feil uten at noen merker det.",
+          why: (r) => "Loven er endret de siste tolv månedene, og " + nf(r.size) + " dokumenter hører til den.",
           ask: "Velg en lov, og gå gjennom veiledere og skjemaer som bygger på den.",
         },
         {
@@ -640,6 +647,7 @@ function surfaces() {
         { h: "Departement", v: (r) => depName(r.dep) },
         { h: "Regelendringer i perioden", n: 1, off: 1, v: (r) => inPeriod(r) },
         SOURCE,
+        { h: "Endres 1. januar", off: 1, wd: 240, v: (r) => changedNY(r) || "–" },
       ],
       sort: 3,
       geo: [...COSTS(), "adm", "old", "people", "rt"],
@@ -671,6 +679,7 @@ function surfaces() {
           span: [YA, NY + 30],
           fact: (L) => nf(L.length) + " tjenester bygger på minst én lov eller forskrift som endres " + NYW() + ".",
           read: "Endringen kan gjelde en annen del av regelen enn den tjenesten bruker. Men her er sjansen størst for at nettsider, skjemaer og vedtaksmaler er utdaterte etter nyttår.",
+          why: (r) => "Endres " + say(NY) + ": " + changedNY(r) + ".",
           ask: "Velg tjenestene dere har ansvar for, og sjekk tekst og skjemaer før endringen gjelder.",
         },
         {

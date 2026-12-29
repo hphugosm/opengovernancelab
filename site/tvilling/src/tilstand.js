@@ -381,6 +381,23 @@ function open(id, clean) {
     $("lead").replaceChildren(
       kib("KI har lest budsjettet, tallene og rapportene fra Riksrevisjonen og skrevet dette.", A.when),
       el("span", {}, A.lead),
+      A.dept?.m
+        ? el(
+            "button",
+            {
+              type: "button",
+              class: "lnk2",
+              onclick: () => {
+                sel = null;
+                $("app").classList.remove("nodet");
+                $("app").classList.add("det");
+                detail();
+                if (innerWidth < 761) $("det").scrollIntoView({ block: "start" });
+              },
+            },
+            "Riksrevisjonen, roller og hva pengene går til",
+          )
+        : null,
     );
   $("app").classList.toggle("notime", !!A.notime);
   $("app").classList.toggle("yr", !!A.yearly);
@@ -392,6 +409,7 @@ function open(id, clean) {
       : b.removeAttribute("aria-current"),
   );
   navMark();
+  $("top").scrollLeft = ($("top").querySelector("[aria-current]")?.offsetLeft || 0) - 14; // on a phone the menu is wider than the screen
   !navKeep && $("navp").matches(":popover-open") && $("navp").hidePopover();
   if (popN) {
     popN = 0;
@@ -507,6 +525,7 @@ function rail() {
                   {
                     class: "f",
                     id: "home",
+                    onkeydown: askFirst,
                     onchange: (e) => {
                       lockTo(e.target.value.slice(1));
                     },

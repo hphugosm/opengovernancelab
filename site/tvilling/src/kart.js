@@ -483,7 +483,7 @@ function layer(key, c, rect, paint) {
     L = LAY[key] = { sig, v };
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.drawImage(L.v, 0, 0);
+  if (L.v.width && L.v.height) g.drawImage(L.v, 0, 0);
 }
 const under = (q, s, px) => {
     const G = MAP.g;

@@ -1152,7 +1152,7 @@ function moreViews() {
         if (!u.views.some((v) => v[1] === k)) u.views.push(u.measures || u.sim ? (k === "work" ? V[k].slice() : own(k)) : V[k].slice());
     },
     all = ["weave", "rooms", "land", "calc", "cross"];
-  V.calendar = ["Kalender", "calendar", "Hver prikk er en endring, på måneden den begynte å gjelde."];
+  V.calendar = ["Kalender", "calendar", "Hvert tegn er en rad som er endret. Det står på måneden for den siste endringen."];
   V.who = ["Hvem gjør hva", "who", ""];
   V.groups = ["Grupper", "groups", "Hver prikk er en rad i tabellen."];
   V.bars = ["Fordeling", "bars", "Hvor mange det er i hver gruppe."];

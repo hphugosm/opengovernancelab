@@ -301,7 +301,15 @@ function pills() {
         "span",
         { class: "fp" },
         el("button", { type: "button", onclick: (e) => menu(c, e.currentTarget) }, el("b", {}, h + ": "), w),
-        el("button", { type: "button", "aria-label": "Fjern filteret på " + asShown(h), onclick: f }, ico("x", 14)),
+        el(
+          "button",
+          {
+            type: "button",
+            "aria-label": "Fjern filteret på " + asShown(h),
+            onclick: () => (f(), document.activeElement === document.body && $("rows").focus({ preventScroll: true })),
+          },
+          ico("x", 14),
+        ),
       ),
     ),
     ...(P2.length ||
@@ -396,7 +404,7 @@ function headCell(c, i) {
             onclick: () => sortBy(i, on ? !S.desc : !!n),
           },
           c?.ki ? kim() : null,
-          el("span", {}, name),
+          el("span", {}, c?.hw ? c.hw() : name),
           on ? ico(S.desc ? "down" : "up", 15) : el("i", {}, ico("sort", 15)),
         ),
         c
@@ -621,7 +629,12 @@ function table() {
             "div",
             {},
             kc ? el("i", { class: "dt", style: "--c:var(--" + (A.kinds[r.kind]?.[1] || "mute") + ")" }) : null,
-            el("button", { type: "button", class: "lnk", onclick: () => choose(r) }, r.ai && !A.mark ? kim() : "", r.name),
+            el(
+              "button",
+              { type: "button", class: "lnk", onclick: (e) => (choose(r), !e.detail && sel === r && $("dx").focus()) },
+              r.ai && !A.mark ? kim() : "",
+              r.name,
+            ),
           ),
         ),
         I.map((i) => cell(A.cols[i], r, i === S.sort ? top : 0)),
@@ -723,6 +736,25 @@ function table() {
             "div",
             { class: "empty" },
             el("b", {}, "Ingen rader passer med filtrene"),
+            ...(S.q
+              ? [A.rows.filter(finder(S.q)).length].filter(Boolean).map((n) =>
+                  el(
+                    "button",
+                    {
+                      type: "button",
+                      class: "btn",
+                      onclick: () => {
+                        const q = S.q;
+                        clearAll();
+                        S.q = q;
+                        bar();
+                        narrow();
+                      },
+                    },
+                    nf(n) + " treff uten filtrene. Vis dem",
+                  ),
+                )
+              : []),
             el("button", { type: "button", class: "btn", onclick: clearAll }, "Nullstill"),
           ),
         ]),
@@ -1052,7 +1084,10 @@ function menu(c, at) {
   p.querySelectorAll(".ft .mi")[1].setAttribute("aria-label", "Flytt til høyre");
   const again = $("rows").querySelector('th[data-h="' + CSS.escape(c.h) + '"] .hm');
   if (!at.isConnected) at = again || $("bar");
-  if (!p.matches(":popover-open")) p.showPopover();
+  if (!p.matches(":popover-open")) {
+    p.showPopover();
+    p.querySelector("button")?.focus();
+  }
   near2(p, at);
 }
 /* ---- which columns to show, and in what order ---- */

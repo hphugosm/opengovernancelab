@@ -42,6 +42,9 @@
     height: auto;
     padding: 4px 12px;
     white-space: normal;
+    position: sticky;
+    top: 0;
+    z-index: 4;
   }
   #unoff ~ #app {
     height: auto;

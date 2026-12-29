@@ -139,11 +139,11 @@ const QS = {
         "Område",
         "Regler",
         "Viktigste lov",
+        "Klage til",
         "Regler sist endret",
         "Området koster",
         "Kommuner med skjema",
         "Hvem er den for",
-        "Klage til",
         "Tilsyn",
       ],
       act: ["nyttar", "uro"],
@@ -157,7 +157,7 @@ const QS = {
       view: "Hvem gjør hva",
       sort: "Område",
       asc: 1,
-      cols: ["Område", "Hvem er den for", "Hva den gir", "Hvem gir den", "Utfører", "Klage til", "Tilsyn", "Viktigste lov"],
+      cols: ["Område", "Klage til", "Hvem er den for", "Hvem gir den", "Utfører", "Tilsyn", "Viktigste lov", "Hva den gir"],
       act: ["egenklage", "videre"],
     },
     {
@@ -174,7 +174,7 @@ const QS = {
         return [iso(YA), iso(NY + 30)];
       },
       sort: "Regler",
-      cols: ["Område", "Hvem gir den", "Regler", "Regler sist endret", "Viktigste lov", "Kommuner med skjema", "Utfører", "Departement"],
+      cols: ["Område", "Endres 1. januar", "Hvem gir den", "Regler", "Viktigste lov", "Kommuner med skjema", "Utfører", "Departement"],
     },
     {
       id: "kost",
@@ -289,7 +289,17 @@ const QS = {
         return [iso(TODAY), iso(NY + 59)];
       },
       sort: "Dag",
-      cols: ["Hva skjer", "Departement", "Type", "Dag", "Tjenester", "Skjemaer", "Største brukergruppe", "Kommuner som bruker den"],
+      cols: [
+        "Hva skjer",
+        "Endret av",
+        "Departement",
+        "Type",
+        "Dag",
+        "Tjenester",
+        "Skjemaer",
+        "Største brukergruppe",
+        "Kommuner som bruker den",
+      ],
       act: ["nyttar"],
     },
     {
@@ -311,7 +321,7 @@ const QS = {
       n: "EU som venter",
       t: "Hvilke EU-regler venter på Norge?",
       who: "Regelutvikling",
-      a: "EU-regler fra {EU} til nå som ingen norsk regel viser til ennå. Noen kan være uten betydning for Norge.",
+      a: "EU-regler fra {EU} til nå som ingen norsk regel viser til ennå. Noen kan være uten betydning for Norge. Titlene er på engelsk, så søk med engelske ord eller nummeret.",
       view: "Departement",
       kinds: ["Nye EU-regler"],
       sort: "Vedtatt i EU",

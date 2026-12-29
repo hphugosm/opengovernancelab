@@ -284,9 +284,15 @@ const WT2 = {
   },
   async svc(x) {
     WD ||= await getF("win.json");
+    try {
+      KLINK ||= await getF("kom-lenker.json");
+    } catch {}
     const V = surf("tjenester"),
       r = V.rows[x.k],
       t = WD.tj[x.k],
+      kid = KOM.stid.indexOf(t.id),
+      // where a kommune has both a page and a form, the address may be to either, so the link says only whose it is
+      withForm = kid < 0 ? [] : DATA.kom.rows.flatMap((q, i) => (KOM.form[i].includes(kid) ? [[komName(q[0]), KLINK?.[q[0]]?.[kid]]] : [])),
       ro = { duty: "Plikt", right: "Rett", may: "Kan gis", procedure: "Slik skal saken behandles", fee: "Gebyr", control: "Kontroll" },
       sols = [
         t.demo ? { n: "Prototype: " + WD.demo[t.demo].t, s: { t: "sol", ref: "demo", v: t.demo } } : null,
@@ -334,7 +340,14 @@ const WT2 = {
       name: r.name,
       ai: V.mark,
       src: t.src[0]
-        ? [t.src[0][1], /brreg/.test(t.src[0][1]) ? "Åpne hos Brønnøysund" : "Åpne tjenestens side"]
+        ? [
+            t.src[0][1],
+            /brreg/.test(t.src[0][1])
+              ? "Åpne hos Brønnøysund"
+              : /regel-ide\/kommunetjenester\/$/.test(t.src[0][1])
+                ? "Åpne Regel-IDEs liste over kommunetjenester"
+                : "Åpne tjenestens side",
+          ]
         : t.pg[0]
           ? [t.pg[0][2], "Se den hos " + t.pg[0][0]]
           : null,
@@ -433,10 +446,12 @@ const WT2 = {
         [
           "hvem",
           "Kommuner og kilder",
-          t.pg.length + t.src.length,
+          t.pg.length + t.src.length + withForm.length,
           [
             t.pg.length ? el("h3", {}, "Slik beskriver kommunene den") : null,
             t.pg.length ? ulist(t.pg, (p) => [out(p[2], p[0]), el("span", { class: "soft" }, " " + p[1])]) : null,
+            withForm.length ? el("h3", {}, "Kommuner der vi har funnet et skjema") : null,
+            withForm.length ? ulist(withForm, ([n, u]) => (u ? out(u, n) : n)) : null,
             el("h3", {}, "Kilder"),
             ulist(t.src, (s) => out(s[1], s[0])),
           ],

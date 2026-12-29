@@ -1826,6 +1826,14 @@ addEventListener("fullscreenchange", () => {
     wake();
   }
 });
+/* By the keys: the details take the focus when they open, Escape shuts them and goes back to the row */
+for (const id of ["det", "rows"])
+  $(id).addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !sel || e.defaultPrevented) return;
+    const k = sel.id;
+    $("dx").click();
+    ($("rows").querySelector('tr[data-id="' + CSS.escape(k) + '"] .nm button') || $("rows")).focus({ preventScroll: true });
+  });
 $("dx").onclick = () => (osel ? pickLag(osel.k === "oil" ? { oil: OS.rows.find((r) => r.name === osel.name) } : osel) : sel && choose(sel));
 sign2($("full"), "full", "Fullskjerm");
 function paint() {
@@ -1923,6 +1931,7 @@ const fit = new ResizeObserver((E) => {
     if (A) hist();
   }
   if (a !== W || b !== H || was !== DPR) {
+    if (A && a !== W) mini(); // fewer years where there is less room
     W = a;
     H = b;
     [pic.width, pic.height] = dots(pic);

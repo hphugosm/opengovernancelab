@@ -151,7 +151,7 @@ console.log(JSON.stringify([sharesOf([332, 630, 277, 1494, 1935, 675, 285], 25),
     assert sum(people) == round(5628 / 25) and all(abs(n - v / 25) < 1 for n, v in zip(people, [332, 630, 277, 1494, 1935, 675, 285]))
     assert sum(few) == 1 and none == [0, 2]
     house = (SRC / "reise-hus.js").read_text("utf-8")
-    assert 'figuresAt(yNow(), "", FIGURE)' in house and 'about(segN(k, yNow(), ""))' in house
+    assert 'figuresAt(yNow(), "", FIGURE)' in house and 'many = segN(k, yNow(), "")' in house and "about(many)" in house
 
 
 def test_every_service_of_a_life_says_what_it_asks_and_every_event_has_a_way_out():
@@ -408,7 +408,7 @@ console.log(JSON.stringify([at(false, false, 'Reise'), at(false, true, 'Reise'),
 
 def test_an_event_has_every_body_that_gives_its_services_and_says_where_the_appeal_is_not_known():
     """A service may name its body in another way than the list of bodies does. What is not known of one service is never covered by what is known of another."""
-    code = """const times = (n, a, b) => n + ' ' + (n === 1 ? a : b), ORG = {o: [['Nav'], ['Helsedirektoratet'], ['Departementet']], s: [[[0, 'u']], [[2, 'a'], [1, 'u']]]}, orgAt = (n) => ORG.o.findIndex((o) => o[0] === n);
+    code = """const asShown = (t) => t, times = (n, a, b) => n + ' ' + (n === 1 ? a : b), ORG = {o: [['Nav'], ['Helsedirektoratet'], ['Departementet']], s: [[[0, 'u']], [[2, 'a'], [1, 'u']]]}, orgAt = (n) => ORG.o.findIndex((o) => o[0] === n);
 const RG = {slug: new Map([['a', 0], ['b', 1]]), err: new Map()}, LIV = [{s: ['a', 'b']}], docOf = () => null, surf = () => ({rows: [{base: []}, {base: []}]});
 const WD = {tj: [{law: [], ro: {u: ['Nav'], kn: ['Statsforvalteren']}}, {law: [], ro: {u: ['Helsenorge (Helsedirektoratet)'], kn: ['Vet ikke']}}]};
 """ + _part("liv.js", "const EVB", "  /* From one body to the next").rstrip().rstrip(",") + ";\nconst f = evFlow(0);\nconsole.log(JSON.stringify([[...orgsOf(f)].map(([o, K]) => [o, [...K]]), klSay(f), appealOf(1)]));"

@@ -488,7 +488,7 @@ function deskDraw() {
 const lockSel = (id) =>
   el(
     "select",
-    { class: "f", id, "aria-label": "Lås til en kommune", onchange: (e) => lockTo(e.target.value) },
+    { class: "f", id, "aria-label": "Lås til en kommune", onkeydown: askFirst, onchange: (e) => lockTo(e.target.value) },
     el("option", { value: "" }, id === "lock" ? "Alle kommuner" : "Velg kommune"),
     KS.rows
       .filter((r) => r.level === "k")
@@ -530,6 +530,7 @@ const figBox = (id, M, T, code, plain) => {
                 f[7] +
                 ". ",
           m?.[3] ? "Tallet kan være feil rapportert. " : "",
+          id === "hjemmebesok" && v > 100 ? "Tallet er over 100 prosent hos SSB. Vi har ikke funnet forklaringen. " : "",
           out(KMD.f[id].u.replace("{code}", code), "SSB, tabell " + f[8]),
         ),
       ),

@@ -204,7 +204,7 @@ function protoDraw() {
             ),
           ),
         ),
-        later.length ? el("p", {}, el("b", {}, "Venter til du trenger det: "), later.map(name2).join(", ") + ".") : null,
+        later.length ? el("p", {}, el("b", {}, "Venter til du trenger det: "), later.map((s) => asShown(name2(s))).join(", ") + ".") : null,
         f.err.length ? el("p", {}, el("b", {}, times(f.err.length, "mulig feil", "mulige feil") + " i reglene bør avklares først.")) : null,
         // Service by service: who decides the appeal of one is not who decides it for another
         on.length ? el("h4", {}, "Klagen går til") : null,

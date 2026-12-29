@@ -63,7 +63,7 @@ async function buildMin(c) {
         s = KMD.f[id].s[M.z],
         w = q?.[2] || [],
         a = q?.[0] >= 3 ? KMD.f[id].h : q?.[0] >= 0 && q[0] <= 1 ? KMD.f[id].l : null;
-      row("a-t-" + id, 0, f[1], {
+      row("a-t-" + id, 0, id === "enslige-eldre" ? "Eldre som bor alene, 75 år og over" : f[1], {
         temas: id.startsWith("brukt-") && T.n !== ECON ? [T.n, ECON] : [T.n], // what a service costs is about the economy too
         k,
         fid: id,

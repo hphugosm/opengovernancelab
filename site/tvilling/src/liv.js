@@ -163,7 +163,7 @@ function evFlow(i) {
 }
 const klSay = (f) =>
     [
-      f.kl.length ? f.kl.join(", ") + "." : "",
+      f.kl.length ? f.kl.map(asShown).join(", ") + "." : "",
       f.kl0.length ? "Vi har ikke funnet hvem det er for " + f.kl0.length + " av " + times(f.K.length, "tjeneste", "tjenester") + "." : "",
     ]
       .filter(Boolean)

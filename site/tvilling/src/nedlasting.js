@@ -6,18 +6,18 @@ const LES = "https://forvaltningstvilling.no/les/dokument/",
   tokensOf = (chars) => Math.round(chars / 3),
   // Our own limits, in tokens. A chat needs room for the questions and the answers as well as the file.
   FITS = [
-    [5e4, "g", "Liten", "Passer i en chat", "Last den opp som vedlegg i chatten, eller kopier den rett inn."],
+    [5e4, "g", "Liten fil", "Passer i en chat", "Last den opp som vedlegg i chatten, eller kopier den rett inn."],
     [
       15e4,
       "y",
-      "Middels",
+      "Middels fil",
       "Kan bli for stor",
       "Noen chatter tar imot alt, andre leser bare deler av den. Spør KI-en om den har lest hele filen, eller ta ut noe under.",
     ],
     [
       1 / 0,
       "r",
-      "Stor",
+      "Stor fil",
       "Trolig for stor for en vanlig chat",
       "Du kan laste den ned likevel. Da trenger du en KI som leser filer på din egen maskin, litt om gangen. Det er litt mer å sette opp.",
     ],

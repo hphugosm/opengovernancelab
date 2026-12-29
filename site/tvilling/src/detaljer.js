@@ -112,7 +112,7 @@ function body2(r, whole, A, A1) {
     el(
       "ul",
       {},
-      A.facts(r).map(([a, b]) => el("li", {}, el("span", { class: "soft" }, a + ": "), b)),
+      A.facts(r).map(([a, b]) => el("li", {}, el("span", { class: "soft" }, asShown(a) + ": "), b)),
     ),
   );
   const why = A.actions.filter((a) => actOf(a).includes(r));
@@ -125,7 +125,7 @@ function body2(r, whole, A, A1) {
         el(
           "ul",
           {},
-          why.map((a) => el("li", {}, a.ask)),
+          why.map((a) => el("li", {}, a.why ? asShown(a.why(r)) + " " : "", a.ask)),
         ),
       ),
     );
@@ -165,7 +165,7 @@ function body2(r, whole, A, A1) {
     el(
       "div",
       { class: "acts" },
-      whole || r.lever
+      whole || r.lever || r.to || r.chap
         ? null
         : el(
             "button",
@@ -251,6 +251,7 @@ function body2(r, whole, A, A1) {
                   rail();
                   layout();
                   mark();
+                  wake();
                 },
               },
               "Vis på kartet",

@@ -242,7 +242,7 @@ async function readLaw(i) {
   if (!RDOC.has(i)) RDOC.set(i, await lawFile(WK(0, DATA.docs[i])).catch(() => null));
   return RDOC.get(i);
 }
-const times = (n, one, many) => nf(n) + " " + (n === 1 ? one : many);
+const times = (n, one, many) => nf(n) + " " + asShown(n === 1 ? one : many);
 /* The paragraphs a paragraph names in its own words: "§ 10" in the same law, and "opplæringslova § 4-7" in one that has that short name. Read by a program: a name that
    more than one law answers to is left out, and so is a "§" that says it stands in another act. */
 let RNAME = null;

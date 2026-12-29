@@ -738,10 +738,12 @@ function sixSurfaces() {
               {
                 id: "feil",
                 idea: 1,
-                name: () => "KI har funnet " + nf(d.faults) + " feil i reglene",
-                fact: () =>
-                  nf(d.faults) + " steder i departementets regler er det en feil, for eksempel en henvisning til en opphevet lov.",
-                read: "Noen kan gi feil svar.",
+                name: () => "KI har funnet " + nf(d.faults) + " mulige feil i reglene",
+                fact: () => null,
+                read:
+                  "KI har pekt ut " +
+                  nf(d.faults) +
+                  " mulige feil i departementets regler, for eksempel en henvisning til en opphevet lov. Ingen jurist har sett på dem. Noen kan gi feil svar.",
                 go: [
                   "Se feilene",
                   () => {
@@ -848,7 +850,10 @@ function simRun() {
 }
 function simName() {
   const { s, P, ev } = simRun();
-  return (s.plan === "mine" ? "Din vei" : P ? P.title : "Dagens kurs") + (ev ? ", med «" + ev.title.toLowerCase() + "»" : "");
+  return (
+    (s.plan === "mine" ? "Din vei" : P ? asShown(P.title) : "Dagens kurs") +
+    (ev ? ", med «" + (EN ? asShown(ev.title) : ev.title.toLowerCase()) + "»" : "")
+  );
 }
 function simSet(k, v) {
   const { plan } = simRun(),
@@ -928,7 +933,7 @@ function simSurface() {
     noDep: 1,
     yearly: ys,
     from: D31(START),
-    to: D31(START + 20),
+    to: D31(END),
     min: D31(START),
     max: D31(END),
     sim: 1,
@@ -1119,7 +1124,7 @@ function simRail() {
       "Hva om det skjer",
       [
         opt("", "Ingenting stort", !s.event),
-        ...SIX.sim.events.map((e) => opt(e.event, e.title + " (" + e.year + ")", s.event === e.event)),
+        ...SIX.sim.events.map((e) => opt(e.event, asShown(e.title) + " (" + e.year + ")", s.event === e.event)),
       ],
       0,
       (v) => (s.event = v),

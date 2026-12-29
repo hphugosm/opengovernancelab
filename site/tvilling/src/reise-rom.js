@@ -498,7 +498,7 @@ function place() {
   if (!RV.id) return r_placeOut(top, bot, nW);
   if (small() && RV.walk) return []; // on a phone the one who is followed has the room of the cards
   if (small()) {
-    const y0 = RV.lev > 2 ? bot - rh + 4 : top + (bot - top) * 0.5 + 22,
+    const y0 = RV.lev > 2 ? bot - rh + 4 : top + (bot - top) * 0.6 + 22,
       rows = Math.max(1, Math.floor((bot - y0 + 6) / (rh + 4))),
       M2 = mixT(L, rows * 2, 2);
     return M2.map((x, i) => ({ ...x, sx: 10 + nW / 2 + (i % 2) * (nW + 8), sy: y0 + rh / 2 + Math.floor(i / 2) * (rh + 4), d: 6 }));
@@ -526,13 +526,13 @@ function place() {
         a0 = Math.atan((sx - w / 2 - rW / 2) / f),
         a1 = Math.atan((sx + w / 2 - rW / 2) / f),
         m = (a0 + a1) / 2,
-        y0 = Math.max(top + 32, hallY(HA - 1.2, m)),
+        y0 = Math.max(top + 52, hallY(HA - 1.2, m)),
         y1 = Math.min(bot, hallY(0.4, m)),
         dn = Math.max(1, Math.min(7, Math.floor((y1 - y0) / 64))),
         gap = Math.min(74, (y1 - y0) / dn),
         skip = (RV.tpage?.[t] || 0) * dn,
         Z = M2.slice(skip, skip + dn);
-      RV.doors.push({ t, a0, a1, sx, y: Math.max(top, y0 - 32), all: M2.length, dn });
+      RV.doors.push({ t, a0, a1, sx, y: Math.max(top, y0 - 52), all: M2.length, dn });
       Z.forEach((x, k) => O.push({ ...x, sx, sy: y0 + gap * (k + 0.5), d: 8, bw: w - 12, g: t, side: s }));
     });
     ports(O);
@@ -1154,7 +1154,7 @@ function around() {
   why();
   const M2 = $("rmore");
   M2.hidden = RV.pages < 2;
-  M2.textContent = RV.style === "liv" && !RV.id ? "Flere hendelser" : "Flere veier";
+  M2.textContent = RV.style === "liv" && !RV.id ? "Flere hendelser (" + (RV.all.length - RV.nb.length) + ")" : "Flere veier";
   measure();
 }
 function hotN(i) {
@@ -1211,7 +1211,8 @@ const wayN = (t) =>
 function rtypes() {
   const n = new Map(RTK.map((t) => [t, 0]));
   for (const x of RV.direct || []) n.set(nodeT(x.id), n.get(nodeT(x.id)) + 1);
-  const all = RV.on.size === RTK.length;
+  const all = RV.on.size === RTK.length,
+    held = [...$("rty").children].indexOf(document.activeElement);
   $("rty").replaceChildren(
     el("button", { type: "button", "aria-pressed": all, onclick: () => setOn(new Set(RTK)) }, "Alle veier"),
     ...RTK.map((t, i) =>
@@ -1235,6 +1236,7 @@ function rtypes() {
       ),
     ),
   );
+  if (held >= 0) ($("rty").children[held] || R0()).focus({ preventScroll: true });
 }
 function setOn(o) {
   RV.on = o;
@@ -1309,7 +1311,7 @@ async function load(stay) {
   );
   // Going back, the node one came from is the one that is chosen
   const back = RV.came && L.findIndex((x) => x.id === RV.came);
-  if (!stay) RV.hot = 0;
+  if (!stay) RV.hot = RV.id?.[0] === "h" ? -1 : 0; // a life event has no law picked out: what one can get comes first
   around();
   if (back > 0) {
     const i = RV.nb.findIndex((x) => x.id === RV.came);
@@ -1409,7 +1411,7 @@ const RKEY = {
 function r_turn(k) {
   const n = RV.nb.length;
   if (!n) return;
-  const i = RV.hot + k;
+  const i = RV.hot < 0 && k < 0 ? -1 : RV.hot + k; // -1: nothing is chosen yet
   if (i >= n || i < 0) {
     if (RV.pages > 1) {
       pageN(k);
@@ -1436,6 +1438,8 @@ function rbuild() {
   B.append(
     el("canvas", { id: "rc", "aria-hidden": "true" }),
     el("canvas", { id: "rtl", "aria-hidden": "true" }),
+    // What is opened is read first, before all the ways on from it
+    el("article", { id: "rcard", "aria-labelledby": "rh", "aria-live": "polite", hidden: true }),
     el("div", { id: "rpo", role: "group", "aria-label": "Slag av koblinger" }),
     el("div", { id: "rpp", role: "group", "aria-label": "Menneskene", hidden: true }),
     el(
@@ -1460,7 +1464,6 @@ function rbuild() {
     el("div", { id: "rwk", role: "group", "aria-label": "Følg ett menneske", hidden: true }),
     el("button", { type: "button", id: "rlb", hidden: true, onclick: () => (location.hash = "borgerreisen") }, "Alle hendelser i tabell"),
     el("div", { id: "rnb", role: "group", "aria-label": "Veier videre" }),
-    el("article", { id: "rcard", "aria-labelledby": "rh", "aria-live": "polite", hidden: true }),
     el("nav", { id: "rtr", "aria-label": "Veien du har gått" }),
     el("div", { id: "rtp" }, el("button", { type: "button", id: "rfs", onclick: () => ($("full").click(), rsay()) }, "Fullskjerm")),
     el("div", { id: "rlv", role: "group", "aria-label": "Oppløsning" }),
@@ -1591,7 +1594,7 @@ function reiseDraw() {
       rtrail();
     }
     rcardNow();
-    if (/^(vb|pic)?$/.test(document.activeElement?.id || "")) setTimeout(() => B.focus({ preventScroll: true }));
+    if (/^(vb|pic)$/.test(document.activeElement?.id || "")) setTimeout(() => B.focus({ preventScroll: true }));
     graph().then(() => {
       newClock();
       const id = sel && nodeId(sel);

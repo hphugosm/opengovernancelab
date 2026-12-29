@@ -636,7 +636,8 @@ def test_the_mark_beside_a_picture_is_there_on_a_small_screen():
         for names, rule in re.findall(r"([^{}]*)\{([^{}]*)\}", re.sub(r"/\*.*?\*/|\s+", " ", sheet.read_text("utf-8"), flags=re.S)):
             if re.search(r"\.(?:kib|kig|kiw|saym|kim)\b|#kip\b", names) and hides.search(rule):
                 found.add(re.sub(r"\s+", " ", names).strip())
-    assert found == {".saym .how", "#say:has(.saym) > :not(.saym)", "td .kiw, .omk .kiw", "#say:has(.saym), .folk #say:has(.saym)"}
+    # And one rule that hides a button so that the mark beside the picture can stand there.
+    assert found - {"#stage:has(#say .saym) #hva:not([hidden])"} == {".saym .how", "#say:has(.saym) > :not(.saym)", "td .kiw, .omk .kiw", "#say:has(.saym), .folk #say:has(.saym)"}
     assert "#lead, .omd footer { flex-wrap: wrap;" in style, "the summary over a ministry stands beside its sign, with the words under both"
 
 
