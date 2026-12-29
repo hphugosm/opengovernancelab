@@ -57,8 +57,8 @@ PARTS = {
 JOB_OF = {name: job for job, names in {
     "ages": ("ages",), "money": ("money_by_age",), "administration": ("administration",), "groups": ("kostra_groups",), "names": ("earlier_names",), "kretser": ("krets-*.json", "bydel2.json", "bydeler"),
     "base": ("base.json",), "places": ("lag-skole.json", "lag-bhg.json", "lag-brann.json", "lag-tilf.json"), "nve": ("lag-hydro.json", "lag-wind.json", "lag-grid.json"), "series": ("lag-ref.json",),
-    "areas": ("lag-zone.json",), "fish": ("lag-farm.json", "lag-area.json", "lag-fish.json", "lag-spawn.json"), "gear": ("lag-gear.json",), "rights": ("lag-right.json",), "critical": ("lag-min.json",),
-    "deposits": ("lag-dep.json",), "oil": ("oil.json",), "cables": ("lag-kabel.json",), "life": ("life.json", "folk30.json", "qol.json"), "ks": ("ks",), "solutions": ("losninger.json",)}.items() for name in names}
+    "areas": ("lag-zone.json",), "fish": ("lag-farm.json", "lag-area.json", "lag-fish.json", "lag-spawn.json"), "gear": ("lag-gear.json",), "rights": ("lag-right.json",), 
+    "minerals": ("lag-dep.json", "lag-min.json"), "oil": ("oil.json",), "cables": ("lag-kabel.json",), "life": ("life.json", "folk30.json", "qol.json"), "ks": ("ks",), "solutions": ("losninger.json",)}.items() for name in names}
 
 
 def _with_income(oil: dict[str, Any], source: Source) -> dict[str, Any]:
@@ -97,6 +97,7 @@ class Pack:
         jobs = content.get("jobs", {}).values()
         self.read_on: str | None = min((job["read_on"] for job in jobs), default=content.get("read_on"))
         self.file_days: dict[str, str] = {file: job["read_on"] for job in jobs for file in job["files"]}
+        self.editions: dict[str, str] = {file: day for job in jobs for file, day in job.get("editions", {}).items()}
         self.names = sorted(p.name for p in folder.iterdir() if p.is_file() and p.name != "pack.json") if folder else []
         strange = [name for name in self.names if not any(fnmatch.fnmatch(name, known) for known in FILES)] + sorted(self.parts.keys() - PARTS.keys())
         if strange:
