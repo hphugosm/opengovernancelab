@@ -2804,9 +2804,11 @@ td .kib {
 }
 @media (max-width: 560px) {
   #top .brand.brand {
-    font-size: 0;
-    gap: 0;
     margin-right: 2px;
+  }
+  /* No room for the name; the button "Tvillingen" beside it leads to the same place. */
+  #top .brand .name {
+    display: none;
   }
   #top .brand .kim.kim {
     width: 40px;
@@ -2877,6 +2879,15 @@ td .kiw,
 .gone ul {
   margin: 6px 0;
   padding-left: 18px;
+}
+/* What this page is, on every surface */
+#beta {
+  margin: 6px 0 0;
+  font-size: var(--t2);
+  color: var(--soft);
+}
+#say .ck3 b {
+  font-weight: inherit;
 }
 #abt .kiw {
   display: block;

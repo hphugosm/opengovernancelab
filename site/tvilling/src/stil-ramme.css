@@ -184,15 +184,22 @@ p {
   --claude-color: #fff;
   --claude-background: transparent;
 }
+/* The drawing leads to the code on GitHub and the name to the Twin (the owner, 29 Dec 2026). */
 .brand {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #fff;
   font-weight: 600;
-  text-decoration: none;
   margin-right: 10px;
   white-space: nowrap;
+}
+.brand a {
+  color: #fff;
+  text-decoration: none;
+}
+.brand .code {
+  display: flex;
+  padding: 5px 0;
 }
 .brand .kim {
   --l1: #fff;
@@ -1582,6 +1589,24 @@ dialog::backdrop {
   right: 0;
   padding: 0 8px;
   background: var(--rw2, light-dark(#fff, #11233e));
+}
+/* What lies under it fades out, so that half a number is not read as a whole one */
+#rows.more .ac::before {
+  content: "";
+  position: absolute;
+  inset: 0 100% 0 auto;
+  width: 30px;
+  background: linear-gradient(to left, var(--rw2, light-dark(#fff, #11233e)) 35%, transparent);
+  pointer-events: none;
+}
+#rows.more thead .ac::before {
+  background: linear-gradient(to left, light-dark(#f4f7fc, #15294a) 35%, transparent);
+}
+#rows tbody .cut {
+  color: transparent;
+}
+#rows tbody .cut * {
+  visibility: hidden;
 }
 #rows thead .ac {
   z-index: 3;

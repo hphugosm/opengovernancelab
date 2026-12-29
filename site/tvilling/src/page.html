@@ -65,15 +65,24 @@
     <div id="load" role="main"><h1>Forvaltningstvilling Norge</h1><p id="lt">Henter dataene …</p></div>
     <div id="app" class="nodet">
       <nav id="top" aria-label="Arbeidsflater">
-        <a class="brand" href="#tvillingen"
-          ><svg class="kim" aria-hidden="true"><use href="#kimn" /></svg>Forvaltningstvilling</a
-        >
+        <div class="brand">
+          <a
+            class="code"
+            href="https://github.com/yazzamanz/opengovernancelab"
+            target="_blank"
+            rel="noopener"
+            title="Åpen kildekode: se koden på GitHub"
+            aria-label="Åpen kildekode: se koden på GitHub (åpnes i nytt vindu)"
+            ><svg class="kim" aria-hidden="true"><use href="#kimn" /></svg></a
+          ><a class="name" href="#tvillingen">Forvaltningstvilling</a>
+        </div>
       </nav>
       <aside id="rail" aria-label="Om siden og valg for hele arbeidsflaten">
         <div id="sub" hidden></div>
         <div id="qs" class="chips" role="group" aria-label="Nøkkelspørsmål" hidden></div>
         <h1 id="ttl"></h1>
         <p id="abt"></p>
+        <p id="beta">Betaversjon. Privat initiativ, ikke en offentlig tjeneste. <button type="button" class="lnk" id="betam">Om siden</button></p>
         <div id="lead" hidden></div>
         <div id="ain" hidden></div>
         <div id="asp" role="group" aria-label="Utvalget"></div>

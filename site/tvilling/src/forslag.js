@@ -255,6 +255,7 @@ function follow(list) {
     S.cf = {};
     S.dep = S.area = S.q = S.only = "";
     CTX = ctx0();
+    playOut();
     carry();
     const sp = list.map((a) => a.span).filter(Boolean);
     if (list[0].m) {
@@ -275,4 +276,6 @@ function follow(list) {
   bar();
   shown = 60;
   apply();
+  // On a phone the table stands below the screen
+  if (list.length && innerWidth < 761) $("foc").scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
 }
