@@ -9,7 +9,7 @@ each address once, finds the whole sentence or the whole line of a table round e
 
 **How a site is asked.** Through ``scripts/kommune_briefs/asking.py``: robots.txt first, lovdata.no and regjeringen.no never, and a site that
 refuses programs is left alone. One address at a time is asked for per site, with a pause
-as long as its robots.txt asks for. When the site resets the connection, the address is asked for once more after that pause; no other failure is.
+as long as its robots.txt asks for. When the site resets the connection, the address or robots.txt is asked for once more after a pause; no other failure is.
 
 **A source that does not answer stops nothing.** With ``OGL_KEPT_DIR`` (the build's cache) what was read is kept. It is used for
 ``KEPT_DAYS`` days without asking again, and for ``MOST_DAYS`` when the source does not answer, always with the day it was read. After that the fact stands
@@ -23,7 +23,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import html
-import http.client
 import json
 import os
 import re
@@ -137,12 +136,6 @@ def reader() -> str:
     return hashlib.sha256(b"".join(Path(f).read_bytes() for f in (__file__, factwords.__file__, framsikt.__file__))).hexdigest()
 
 
-def _reset(error: BaseException) -> bool:
-    """Whether the connection was reset, while connecting or while reading. A site that closes it without a word (``RemoteDisconnected``) has not reset it."""
-    cause = getattr(error, "reason", error)   # urllib wraps what happens before the answer in a URLError
-    return isinstance(cause, ConnectionResetError) and not isinstance(cause, http.client.RemoteDisconnected)
-
-
 def run(wanted: Mapping[str, tuple[str, Mapping[str, Any]]], today: date, folder: str | None = None, get: Callable[[str], bytes] = asking.get, pause: float = PAUSE) -> list[dict[str, Any]]:
     held = _kept(folder, today)
     young = {k for k, r in held.items() if today - date.fromisoformat(r["read_on"]) < timedelta(days=KEPT_DAYS)}
@@ -160,15 +153,7 @@ def run(wanted: Mapping[str, tuple[str, Mapping[str, Any]]], today: date, folder
             if n:
                 wait(url)
             try:
-                try:
-                    text = text_of(url, get)
-                except OSError as error:
-                    if not _reset(error):
-                        raise
-                    print(f"[words] {url} reset the connection, asking once more: {error}")
-                    wait(url)
-                    text = text_of(url, get)
-                why = factwords.NOT_FOUND
+                text, why = asking.once_more(lambda: text_of(url, get), lambda: wait(url), url), factwords.NOT_FOUND
             except (OSError, ValueError) as error:   # refused, no answer, or no file this program can read
                 text, why = None, factwords.NOT_READ
                 print(f"[words] {url} was not read: {error}")
