@@ -268,11 +268,12 @@ function bar() {
   aspBar();
 }
 function pills() {
+  solLine();
   const P2 = [];
   for (const c of A.cols) {
     const f = fOf(c);
     if (f && !(c.role === "kind" && (A.id === "min" || A.alt || A.dept || A.id === "tvillingen" || A.id === "borgerreisen")))
-      P2.push([c.h, fWords(c, f), () => setF(c, null), c]);
+      if (c.h !== SOLH) P2.push([c.h, fWords(c, f), () => setF(c, null), c]);
   }
   if ($("whol")) {
     $("whol").textContent = whoLab();
@@ -300,6 +301,7 @@ function pills() {
       ),
     ),
     ...(P2.length ||
+    S.cf?.[SOLH] ||
     pkNow()?.ids ||
     ((A.id === "min" || A.alt || A.id === "borgerreisen") && S.kinds.size < A.kinds.length) ||
     S.only === "lit" ||

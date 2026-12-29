@@ -38,6 +38,7 @@ function addAlts() {
   const bn3 = (n) => bn2(n),
     sum = (n, a, b) => nf(n) + " " + (n === 1 ? a : b);
   T.rows.forEach((o) => {
+    if (o.sol) put(o, "tvillingen", 5, { src: o.src, by: o.by, note: o.note, sol: o.sol, say3: solClass(o) + (o.by ? ", " + o.by : "") });
     if (o.i == null || o.kind === 3) return;
     const f = o.kind === 4 ? one.get(o.name) : null;
     put(o, "tvillingen", o.kind, {
@@ -127,6 +128,10 @@ function addAlts() {
       }
   const cols = [
       { h: "Slags", g: G, role: "kind", v: (r) => AK[r.kind][0] },
+      { h: SOLH, g: G, off: 1, wd: 210, v: (r) => solClass(r) },
+      { h: "Status", g: G, off: 1, v: (r) => (r.kind === 4 ? "I bruk" : r.kind === 5 ? solState(r) : null) },
+      { h: "Hvem står bak", g: G, off: 1, v: (r) => (r.kind === 4 ? r.o.by : r.kind === 5 ? r.by : null) || null },
+      { h: "Hva den er til", g: G, off: 1, t: "text", wd: 300, v: (r) => (r.kind === 5 ? r.note : null) || null },
       { h: "Kort fortalt", g: G, sv: 1, t: "text", wd: 260, star: 1, v: (r) => r.say3 || "–" },
       {
         h: "Tema",
@@ -416,7 +421,13 @@ function kindCols(k, SET, SRT) {
   S.kinds = new Set(L);
   if (SET) {
     const H = [
-      ...(all ? SET[""] : L.length === 1 ? SET[L[0]] : ["Slags", ...new Set(L.flatMap((i) => SET[i]).filter((h) => h !== "Slags"))]),
+      ...(all
+        ? SET[""]
+        : isSol()
+          ? SET[5]
+          : L.length === 1
+            ? SET[L[0]]
+            : ["Slags", ...new Set(L.flatMap((i) => SET[i]).filter((h) => h !== "Slags"))]),
     ];
     if (S.org) H.unshift(OCOL);
     if (S.place) H.unshift(PCOL);
@@ -439,6 +450,7 @@ function kindCols(k, SET, SRT) {
     }
     S.sort = F.sort;
     S.desc = F.desc;
+    if (hasSol() && isSol()) solCols();
   }
   shown = 60;
   $("rows").scrollTop = $("rows").scrollLeft = 0;
@@ -464,36 +476,42 @@ const PLUR = {
 function kindChips(b) {
   b.className = "mk";
   const N = A.kinds.map(() => 0),
-    any = { role: "kind" };
+    any = { role: "kind" },
+    pair = hasSol(); // the forms are a class of solutions, and stand under them
+  if (!isSol() && S.cf?.[SOLH]) delete S.cf[SOLH];
   for (const r of A.rows) if (through(r, any)) for (const k of r.kk || [r.kind]) if (N[k] != null) N[k]++;
   const all = A.kinds.every((_, i) => S.kinds.has(i)),
     on = (i) => !all && S.kinds.has(i),
     go = (k) => (A.alt ? kindCols(k, ASET, ASRT) : kindCols(k)),
     tog = (i) => {
-      if (all) return go(i);
+      if (all) return go(pair && i === 5 ? [4, 5] : i);
       const L = [...S.kinds],
-        Q = on(i) ? L.filter((x) => x !== i) : [...L, i];
+        mine = pair && i === 5 ? [4, 5] : [i],
+        Q = on(i) ? L.filter((x) => !mine.includes(x)) : [...new Set([...L, ...mine])];
       go(!Q.length || Q.length === A.kinds.length ? "" : Q);
     };
   b.replaceChildren(
     el("button", { type: "button", class: "chip", "aria-pressed": all, style: "--c:var(--accent)", onclick: () => go("") }, "Alt"),
     ...A.kinds
       .map((k, i) =>
-        N[i] || on(i)
-          ? el(
-              "button",
-              {
-                type: "button",
-                class: "chip",
-                "aria-pressed": on(i),
-                style: "--c:var(--" + k[1] + ")",
-                title: { 7: "Feil KI har funnet i reglene", 8: "Vedtatte endringer, lovforslag og nye EU-regler" }[A.alt ? i : -1] || null,
-                onclick: () => tog(i),
-              },
-              (A.alt ? AK[i][2] : PLUR[k[0]] || k[0]) + " ",
-              el("small", {}, nf(N[i])),
-            )
-          : null,
+        pair && i === 4
+          ? null
+          : N[i] || on(i)
+            ? el(
+                "button",
+                {
+                  type: "button",
+                  class: "chip",
+                  "aria-pressed": on(i),
+                  style: "--c:var(--" + k[1] + ")",
+                  title:
+                    { 7: "Feil KI har funnet i reglene", 8: "Vedtatte endringer, lovforslag og nye EU-regler" }[A.alt ? i : -1] || null,
+                  onclick: () => tog(i),
+                },
+                (A.alt ? AK[i][2] : PLUR[k[0]] || k[0]) + " ",
+                el("small", {}, nf(pair && i === 5 ? N[4] + N[5] : N[i])),
+              )
+            : null,
       )
       .filter(Boolean),
   );
@@ -513,7 +531,7 @@ function altChips(b) {
   b.replaceChildren(
     el("button", { type: "button", class: "chip", "aria-pressed": "true", style: "--c:var(--accent)" }, (PARTI[A.id] || [A.name])[0]),
     ...AK.map((k, i) =>
-      PARTI[A.id]?.[0] === k[2]
+      PARTI[A.id]?.[0] === k[2] || i === 4
         ? null
         : el(
             "button",
@@ -523,7 +541,7 @@ function altChips(b) {
               "aria-pressed": "false",
               style: "--c:var(--" + k[1] + ")",
               title: "Se hver rad som hører til filteret",
-              onclick: () => goAlt(i),
+              onclick: () => goAlt(i === 5 ? [4, 5] : i),
             },
             k[2],
           ),

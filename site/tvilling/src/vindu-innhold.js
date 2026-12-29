@@ -730,6 +730,8 @@ const WT2 = {
     if (x.ref === undefined) {
       const q = Z.rows[x.k].sol;
       x = { ...x, ...q };
+      const o = Z.rows[x.k];
+      if (/^(stat|felles|liv)$/.test(o.sol.ref)) return solWin(o, Z);
     }
     const r = (Z && Z.rows.find((o) => o.sol.ref === x.ref && o.sol.v === x.v)) || null,
       T = WD.tj

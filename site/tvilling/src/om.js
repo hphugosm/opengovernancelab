@@ -892,9 +892,10 @@ function setDay() {
   } catch {}
   try {
     SIX = await sixFile;
-    addSolutions();
+    await Promise.all([readLife(), readSol()]);
+    await addSolutions();
     U.push(...sixSurfaces());
-    await readLife();
+    addForms();
     if (LIFE) U.push(lifeSurface());
     else
       NAV.splice(

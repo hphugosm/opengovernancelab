@@ -105,7 +105,7 @@ const folkRows = (p) => (A.folkOnly ? p.rows.filter((q) => A.folkOnly.includes(q
     q.addColorStop(1, rgba(c, a * 0.68));
     g.fillStyle = q;
     g.beginPath();
-    g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
+    g.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2)));
     g.fill();
   },
   SHORT = {

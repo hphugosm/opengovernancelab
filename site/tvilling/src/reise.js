@@ -100,7 +100,7 @@ async function graph() {
   G2.err0 = surf("feil").rows;
   G2.err0.forEach((r, k) => r.doc && put(G2.err, r.doc.i, k));
   G2.sol0 = surf("losninger").rows;
-  G2.sol0.forEach((r, k) => (r.base2 || []).forEach((i) => put(G2.sol, i, k)));
+  G2.sol0.forEach((r, k) => r.sol.ref !== "liv" && (r.base2 || []).forEach((i) => put(G2.sol, i, k))); // a prototype of an event is a node of its own
   G2.bill0 = surf("lovendringer").rows.filter((r) => r.bill);
   G2.bill0.forEach((r, k) => (r.base || []).forEach((i) => put(G2.bill, i, k)));
   G2.dep0 = surf("departement").rows;
@@ -208,6 +208,7 @@ function nodeN(id) {
 function nodeId(r) {
   if (!r) return null;
   if (r.liv != null) return "h" + r.liv;
+  if (r.sol?.ref === "liv") return "w" + r.sol.v;
   if (r.side && r.a) return "o" + r.id;
   if (r.bill) return "v" + RG.bill0.indexOf(r);
   if (r.level === "k") return r.id;
