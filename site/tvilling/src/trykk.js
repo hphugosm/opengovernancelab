@@ -92,7 +92,8 @@ Object.assign(WT2, {
       T = surf("tvillingen"),
       g = BUDL.g[r.id] || [[], []],
       n = r.a.length - 1,
-      y = DATA.money.years;
+      y = DATA.money.years,
+      n0 = Math.max(0, y.indexOf(r.cut?.[0])); // from the first year that holds the same thing
     return {
       r,
       A: T,
@@ -116,7 +117,7 @@ Object.assign(WT2, {
         [String(y[n]), nf(r.a[n], 1) + " mrd. kr"],
         [String(y[n - 1]), nf(r.a[n - 1], 1) + " mrd. kr"],
         ["Endring", sg((r.a[n] / r.a[n - 1] - 1) * 100, 1) + " %"],
-        ["Siden " + y[0], sg((r.a[n] / r.a[0] - 1) * 100, 0) + " %"],
+        ["Siden " + y[n0], sg((r.a[n] / r.a[n0] - 1) * 100, 0) + " %"],
         ["Kapitler", nf(g[0].length)],
       ],
       raw: {
@@ -203,7 +204,8 @@ Object.assign(WT2, {
                     {},
                     y[i] + ": ",
                     el("b", {}, nf(v, 1) + " mrd. kr"),
-                    i && r.a[i - 1] ? el("span", { class: "soft" }, " " + sg((v / r.a[i - 1] - 1) * 100, 1) + " %") : null,
+                    before(r, i) ? el("span", { class: "soft" }, " " + sg((v / before(r, i) - 1) * 100, 1) + " %") : null,
+                    r.cut?.[0] === y[i] ? el("span", { class: "soft" }, " " + r.cut[1]) : null,
                   ),
                 )
                 .reverse(),
