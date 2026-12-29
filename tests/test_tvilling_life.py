@@ -56,7 +56,7 @@ class Ssb(Web):
                 continue
             variable = name[11:-1]
             if variable == "Tid" and not value[0].isdigit():
-                axes[variable] = self.years.get(table) or {"top(2)": ["2024", "2025"], "top(4)": ["2025K4", "2026K1", "2026K2", "2026K3"], "*": ["2022", "2023"] if table in life.GROUPS[4][2] else ["2020", "2021", "2022", "2023"]}[value]
+                axes[variable] = self.years.get(table) or {"top(2)": ["2024", "2025"], "*": ["2022", "2023"] if table in life.GROUPS[4][2] else ["2020", "2021", "2022", "2023"]}[value]
             else:
                 axes[variable] = EVERY.get((table, variable), GROUPS) if value == "*" else value.split(",")
         values = [self.figure(table, dict(zip(axes, codes))) for codes in itertools.product(*axes.values())]
@@ -69,7 +69,7 @@ def test_every_field_says_its_table_and_its_year_and_every_table_is_a_named_sour
     said = made["life.json"]
     assert set(made) == {"life.json", "folk30.json", "qol.json"} and web.asked == set(life.TABLES)
     assert set(said["src"]) == {*said, *said["n"]} - {"y", "pop", "born", "negy", "n", "src"} - {"dod", "student", "ufor", "ut", "flytt"} | {"live"} and {row[2] for row in said["src"].values()} >= {"2024", "2025"}
-    assert said["src"]["foretak"] == ["SSB, tabell 13702", "https://www.ssb.no/statbank/table/13702", "2024"] and said["src"]["bolig"][2] == "2025K4–2026K3"
+    assert said["src"]["foretak"] == ["SSB, tabell 13702", "https://www.ssb.no/statbank/table/13702", "2024"] and said["src"]["bolig"][1:] == ["https://www.ssb.no/statbank/table/06726", "2025"]
 
 
 def test_the_figures_stand_where_the_page_reads_them():
@@ -78,7 +78,7 @@ def test_the_figures_stand_where_the_page_reads_them():
     assert said["pop"][0][0] == 20 and said["inn"] == [["00-04", 20, 20], ["80+", 20, 20]] and said["move"] == [["00-04", 20], ["80+", 20]] and said["birth"] == [[15, 10], [49, 10]]
     assert said["uf"] == said["aap"] == [[18, 10]] and said["vold"] == [["0-9", 10], ["80+", 10]] and said["psyk"] == [["18-29", 10]] and said["eier"][1] == ["16-24", 10, 10, 10] and said["syk"][0] == ["navn 00", 10]
     assert said["bor"] == {"00-04": [20, 20], "80+": [20, 20]} and said["born"] == ["navn 001", "navn 000"]
-    assert said["n"]["ledig"] == [10_000] * 4 and said["n"]["bolig"] == 40 and said["n"]["adopt"] == 20 and said["n"]["fodt"] == 10 and said["n"]["dod"] == 1060
+    assert said["n"]["ledig"] == [10_000] * 4 and said["n"]["bolig"] == 10 and said["n"]["adopt"] == 20 and said["n"]["fodt"] == 10 and said["n"]["dod"] == 1060
 
 
 def test_a_year_ssb_has_only_opened_is_not_the_newest():
@@ -89,7 +89,7 @@ def test_a_year_ssb_has_only_opened_is_not_the_newest():
     assert said["src"]["dead"][2] == "2024" and set(said["dead"]) == {10} and said["src"]["birth"][2] == "2025"
 
 
-@pytest.mark.parametrize(("table", "of"), [("10325", {"Alder": "050"}), ("06990", {"AlderMorFodsel1": "049"}), ("09203", {"Alder": "80+"}), ("14740", {"Alder": "105+"}), ("08948", {"Tid": "2026K3"}), ("06683", {"Adopsjonstype": "01"}),
+@pytest.mark.parametrize(("table", "of"), [("10325", {"Alder": "050"}), ("06990", {"AlderMorFodsel1": "049"}), ("09203", {"Alder": "80+"}), ("14740", {"Alder": "105+"}), ("06726", {}), ("06683", {"Adopsjonstype": "01"}),
                                               ("13586", {}), ("07902", {"AlderX": "100"}), ("08145", {"Alder": "999A"})])
 def test_a_figure_that_is_not_there_is_never_a_nought_in_a_sum(table: str, of: dict[str, str]):
     with pytest.raises(SourceError):

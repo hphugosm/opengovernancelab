@@ -21,7 +21,7 @@ ASKED = {"Blitt arbeidsledig": "ledig", "Samlivsbrudd": "brudd", "Økonomiske pr
          "Barn m/funksjonshemning": "syktbarn", "Pleietrengende nær fam.": "parorende", "Vold eller trusler": "vold"}  # SSB's words, and the page's life event: a tie AI made
 ASKED_OF = ["I alt", "18-24 år", "25-44 år", "45-66 år", "67+ år"]
 # Every table read here, for the list of sources
-TABLES = ("14740", "06913", "07902", "10325", "06990", "09203", "05540", "03781", "08145", "11828", "13086", "11742", "11730", "14787", "14070", "13826", "06071", "05854", "10914", "11628", "14821", "05742", "13702", "08948",
+TABLES = ("14740", "06913", "07902", "10325", "06990", "09203", "05540", "03781", "08145", "11828", "13086", "11742", "11730", "14787", "14070", "13826", "06071", "05854", "10914", "11628", "14821", "05742", "13702", "06726",
           "14454", "09659", "09660", "05703", "06683", "13586", "13762", "13790", "14597", "13765", "13793", "14616", "13768", "13796", "14619", "13767", "13795", "14618", "13766", "13794", "14617")
 FEW = 0.9  # a year with fewer figures than this share of the year before is one SSB has not finished
 
@@ -135,18 +135,13 @@ def life(web: Web, people: dict[str, Any]) -> dict[str, Any]:
     wed = newest("giftalder", "05742", Kjonn=["2", "1"], Observasjoner1=["01", "02", "03"], ContentsCode=["GjsnittAlder"])
     firms = newest("foretak", "13702", Alder=["000"], ForetakVer=["reg"], OrgFormer=["0", "ENK"], Sektor=["ALLE"], Overleving=["00"], ContentsCode=["Foretak"])
     read.src["enk"] = read.src["foretak"]
-    sold = web.ssb("08948", EiendomType=["B1"], ContentsCode=["FrittSalg"], Tid="top(4)")
-    if len(sold) != 4 or None in sold.values():
-        raise SourceError("SSB table 08948 lacks a quarter of the last year")
-    quarters = sorted(key[-1] for key in sold)
-    read.src["bolig"] = ["SSB, tabell 08948", STATBANK + "08948", f"{quarters[0]}–{quarters[-1]}"]
     looking = newest("ledig", "14454", **both, Alder=["15-74"], ArbSokNAV=["_T", "01", "02", "03"], ContentsCode=["Arbeidsledige"])
     said = happened(web)
     read.src["neg"] = ["SSB, «Negative livshendelser: hvem rammes mest?», tabell 1", ARTICLE, "2020 og 2021"]
     numbers = {
         "fodt": one("fodt", "06913", Region=["0"], ContentsCode=["Levende"]),  # not the sum by the mother's age, which leaves out some
         "dod": sum(dead.values()), "gift": one("gift", "09659", BostedMann=["0"], ContentsCode=["Ekteskap"]), "skilt": one("skilt", "09660", BostedMann=["0"], ContentsCode=["Skillsmisser"]),
-        "skiltbarn": one("skiltbarn", "05703", ContentsCode=["BarnU18"]), "student": student["999A"], "ufor": disabled["18-67"], "aap": aap["18-67"], "foretak": firms["0"], "enk": firms["ENK"], "bolig": sum(sold.values()),
+        "skiltbarn": one("skiltbarn", "05703", ContentsCode=["BarnU18"]), "student": student["999A"], "ufor": disabled["18-67"], "aap": aap["18-67"], "foretak": firms["0"], "enk": firms["ENK"], "bolig": one("bolig", "06726", Region=["0"], ContentsCode=["Oms"]),
         "ledig": [None if looking[code] is None else looking[code] * 1000 for code in ("_T", "01", "02", "03")], "styre": board["999", "Personer"] * 1000, "inn": sum(row[1] for row in inn), "ut": sum(row[2] for row in inn),
         "flytt": sum(move.values()), "skade": hurt["Ialt"], "vold": victim["0-151"], "adopt": one("adopt", "06683", Adopsjonstype="*", ContentsCode=["Adopsjoner"]),
         "voksen": one("voksen", "13586", KOKfylkesregion0000=["EAFK"], ContentsCode=["KOSelevlaerlvgo20000"]), "psyk": patient["Ialt"]}
