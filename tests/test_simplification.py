@@ -266,7 +266,8 @@ def test_a_repeal_of_a_rule_that_gives_a_right_is_only_ever_a_question(tmp_path,
     """Whatever kind the proposal says it is."""
     name = "simplification: what asks for a repeal is a question where a rule gives a right, is part of the constitution or is leaned on"
     monkeypatch.setattr(simple.Corpus, "guards", lambda *_: ["right"])
-    assert failed(built(tmp_path / "a", proposal(sign_here, what="Opphev begge."))) == [name]
+    for n, what in enumerate(("Opphev begge.", "Fjern begge.", "Begge kan slettes.", "Rydd bort begge.", "Avvikle ordningen.")):
+        assert failed(built(tmp_path / f"a{n}", proposal(sign_here, what=what))) == [name], what
     assert failed(built(tmp_path / "b", proposal(sign_here, what="Opphev begge.", lane="ask"))) == failed(built(tmp_path / "c", proposal(sign_here))) == []
     line = {"id": "simplification-sign-x", "kind": step.SIGN_KIND, "sign": "basis_repealed", "what": "Skriv det inn, eller opphev den.", "pro": "Kort.", "con": "Stille.", **MADE}
     assert failed(built(tmp_path / "d", line)) == [name]
@@ -388,7 +389,7 @@ def test_every_word_from_ai_has_its_mark_on_the_page_and_in_the_text_a_reader_ta
     program = """const S = {t: {what: "Spør.", pro: "Kort.", con: "Stille."}}, ez = () => ({a: {p: {}, r: {}}}), ezAnswer = () => "ja", depName = (d) => d, ezOwner = () => "Dep", ezLov = () => "https://lovdata.no/x",
   madeBy = () => ["29. desember 2026", "Claude Opus 5.6"], ROW = {id: "r", sign: "t", name: "Regel", dep: "Dep", why: "Papir.", links: [1, "https://lovdata.no/x"]},
   EZ = {signs: S, rows: [ROW], props: [{id: "p", title: "Forslag", rows: [ROW], fact: "Fakta.", what: "Gjør.", pro: "For.", con: "Mot.", loses: "Noe.", d: [1], q: [], src: []}]};
-""" + page[page.index("function ezText("):page.index("function ezTake(")] + "console.log(ezText());"
+""" + page[page.index("const ezWhat ="):page.index("function ezCase(")] + page[page.index("function ezText("):page.index("function ezTake(")] + "console.log(ezText());"
     done = run_node(program, timeout=30)
     assert done.returncode == 0, done.stderr[-800:]
     text = done.stdout
@@ -410,3 +411,19 @@ def test_a_proposal_shows_the_guards_of_everything_it_rests_on():
     assert done.returncode == 0, done.stderr[-800:]
     many, one, none = json.loads(done.stdout)
     assert many == "Gir rettigheter (2 av 9 funn). A" and one == "Gir rettigheter. A" and none.startswith("Programmet fant ingen")
+
+
+def test_a_finding_that_is_only_a_question_never_shows_a_repeal():
+    """The general text of the signs "year is over" and "end date passed" asks for a repeal. With a guard the finding is a question, on the page and in the text a reader takes away."""
+    page = (ROOT / "site/tvilling/src/forenkling.js").read_text("utf-8")
+    assert "s.what" not in page and page.count("ezWhat(c)") == 2 and re.search(r'"Forslag fra KI", sign\("[^"]+"\), el\("p", \{ class: "ezw" \}, ezWhat\(c\)\)', page)
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    said = {d["sign"]: {"what": d["what"]} for d in DRAFTS if d["kind"] == step.SIGN_KIND}
+    program = f"const EZ = {{signs: {json.dumps(said)}}};\n" + page[page.index("const ezWhat ="):page.index("function ezCase(")] + """
+console.log(JSON.stringify(Object.keys(EZ.signs).map((sign) => [sign, ezWhat({sign, lane: "ask"}), ezWhat({sign, lane: "clear"})])));"""
+    done = run_node(program, timeout=30)
+    assert done.returncode == 0, done.stderr[-800:]
+    rows = json.loads(done.stdout)
+    assert {r[0] for r in rows} == set(simple.SIGNS) and all(r[1].startswith("Spør departementet") and not step._REPEALS.search(r[1]) for r in rows)
+    assert all(r[2] == said[r[0]]["what"] for r in rows) and step._REPEALS.search(said["year_over"]["what"])

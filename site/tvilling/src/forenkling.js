@@ -338,6 +338,8 @@ function ezFacts(r) {
   ];
 }
 /* One case: what the source says, what AI makes of it, and what AI proposes, each with its own heading and its own look */
+/* What AI proposes. A finding a guard has made a question never shows what its sign says in general, since that can be a repeal. */
+const ezWhat = (c) => (c.rows ? c.what : c.lane === "ask" ? "Spør departementet om regelen fortsatt trengs, og hva som må tas vare på." : EZ.signs[c.sign].what);
 function ezCase(c) {
   const p = c.rows ? c : null,
     r = p ? p.rows[0] : c,
@@ -384,7 +386,7 @@ function ezCase(c) {
           ]
         : ezFacts(r)),
     ),
-    ezPart("pro", "Forslag fra KI", sign("KI foreslår. Du bestemmer."), el("p", { class: "ezw" }, p ? p.what : s.what)),
+    ezPart("pro", "Forslag fra KI", sign("KI foreslår. Du bestemmer."), el("p", { class: "ezw" }, ezWhat(c))),
     ezPart(
       "ana",
       "Analyse fra KI",
@@ -468,7 +470,7 @@ function ezText() {
       "### " + (p ? p.title : r.name),
       "",
       "- Funnet i kilden (av et program, ikke validert): " + (p ? p.fact : r.why),
-      "- Forslag fra KI (ikke validert): " + (p ? p.what : s.what),
+      "- Forslag fra KI (ikke validert): " + ezWhat(c),
       "- Taler for, skrevet av KI: " + (p ? p.pro : s.pro),
       "- Taler imot, skrevet av KI: " + (p ? p.con : s.con),
       ...(p ? ["- Hva kan gå tapt, skrevet av KI: " + p.loses] : []),
@@ -599,7 +601,7 @@ function ezHow() {
       {},
       ezOwn()
         ? el("p", {}, "Dine vekter: " + Object.entries(LANE).map(([k, [name]]) => name.toLowerCase() + " " + ezWeight(k)).join(", ") + ". Typene med høyest vekt står først. De med 0 er ikke med. Ved lik vekt teller " + what + ".")
-        : el("p", {}, "Det er en ren telling, og ved likt antall følger listen regelens id. Alle typer teller likt til du bruker + og −. Hvor gammel regelen er, og hva KI-leserne mente, teller ikke."),
+        : el("p", {}, "Det er en ren telling, og ved likt antall følger listen id-en. Alle typer teller likt til du bruker + og −. Hvor gammel regelen er, og hva KI-leserne mente, teller ikke."),
       el("b", {}, "Sett regler som gjelder dette, etter de andre"),
       el(
         "div",
