@@ -1251,6 +1251,13 @@ dialog::backdrop {
   font-size: 14px;
   max-width: 340px;
 }
+.fp.pk > span {
+  padding: 0 2px 0 13px;
+  line-height: 32px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .fp button {
   min-height: 32px;
   padding: 0 4px 0 13px;

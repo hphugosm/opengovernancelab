@@ -2362,6 +2362,9 @@ td .kib {
   scrollbar-width: none;
   padding: 3px 0;
 }
+#bar#bar #fl:has(.pk) {
+  flex-shrink: 0;
+}
 #fl > * {
   flex: none;
 }
