@@ -2867,6 +2867,14 @@ td .kiw,
   border-radius: 6px;
   font-size: 13.5px;
 }
+.gone summary {
+  display: list-item; /* with the arrow, so that it is seen to open */
+  min-height: 0;
+}
+.gone ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}
 #abt .kiw {
   display: block;
   margin-top: 5px;
