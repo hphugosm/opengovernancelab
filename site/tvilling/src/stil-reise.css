@@ -1691,7 +1691,8 @@
 .sca .hd b {
   display: block;
 }
-.sca .hd {
+.sca > .hd {
+  display: block;
   padding-top: 9px;
 }
 .sca li {

@@ -549,7 +549,7 @@ function sykBack(R) {
       { class: "ppn" },
       [
         ["Skjemaer", nf(b.forms), "0"],
-        ["Må vite om helsen", nf(used) + " tjenester", "1 erklæring"],
+        ["Ganger helsen må forklares", nf(used), "1"],
         ["Oppgis på nytt", nf(b.again), "0"],
         ["Kontakter for familien", nf(b.co + 1), "1"],
       ].map(([w, a, z]) => el("div", {}, el("b", {}, a, el("i", {}, " → "), el("em", {}, z)), el("small", {}, w))),
