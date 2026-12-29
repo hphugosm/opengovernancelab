@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sqlite3
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -173,6 +174,23 @@ def change(site: Path) -> Callable[[str, str], str]:
         return script(text, words)
 
     return part
+
+
+LAW_KIND = "law_in_english"  # a line of drafts given with --model-drafts, and the table of a build
+BEGINS = '{"kind": "law_in_english", '  # how such a line begins in the file
+
+
+def laws_of(db: sqlite3.Connection) -> dict[str, Any] | None:
+    """What ``write_laws`` takes, out of a served build. None when the build has no such drafts."""
+    if not db.execute("select 1 from sqlite_master where type = 'table' and name = ?", (LAW_KIND,)).fetchone():
+        return None
+    held: dict[str, Any] = {"generated_by": "", "review_status": "unreviewed", "law": {}, "beside": {}}
+    for about, norwegian, title, text, made, status in db.execute(f"select about, norwegian, title, text, generated_by, review_status from {LAW_KIND} order by id"):
+        if status != "unreviewed" or not made:
+            raise ValueError("a law in English does not say that AI made it and that nobody has checked it")
+        held["generated_by"] = made
+        held[about][norwegian] = [title, text] if about == "law" else text
+    return held if held["generated_by"] else None
 
 
 def mark_of(title: str | None, text: str | None) -> str:
