@@ -682,7 +682,7 @@ function coneLights() {
 let held = !!window.__hold;
 function autoplay() {
   if (calm || held || (A.notime && !A.clk) || (A.yearly && A.yearly.length < 2) || S.to <= S.from) return;
-  if (A.id !== "tvillingen") return;
+  if (A.id !== "tvillingen" || A.clk === "life") return; // the years ahead run when the reader starts them
   S.t = S.tf = S.from;
   playing = true;
   last = 0;

@@ -91,7 +91,9 @@ const hasFolk = () => !!RP,
   costN = (k, y, code) => FOLK.s.reduce((n, v) => n + useN(v, y, code, k) * v.one, 0),
   /* About so many: a number that is reckoned is not written to the last person */
   about = (n) => nf(n < 1000 ? n : Math.round(n / (n < 1e5 ? 100 : 1000)) * (n < 1e5 ? 100 : 1000)),
-  yNow = () => (hasFolk() ? yearAt(RV.yr) : 0),
+  yNow = () => (hasFolk() ? Math.min(RP.y + RV.yr, lastY(folkCode())) : 0),
+  /* The year the timeline stands at, with its part of a year while it runs */
+  yExact = () => (A?.clk === "life" ? clamp(RP.y + ((S.tf ?? S.t) - num(RP.y + "-12-31")) / 365.25, RP.y, lastY("")) : RP.y),
   HOWF = "KI har valgt regnemåten: hver alder bruker, betaler og får det samme som i dag. Tallene er SSBs.";
 /* Four columns, one for each of the years. The one that is chosen is lit, and a press chooses another. */
 function fourYears(f, w, code = folkCode(), fmt = about) {
@@ -461,20 +463,8 @@ function rpeople() {
   B.hidden = !hasFolk();
   if (!hasFolk()) return;
   const c = folkCode(),
-    y = yNow(),
-    Y = RYEARS(c);
+    y = yNow();
   B.replaceChildren(
-    el(
-      "span",
-      { class: "yrs", role: "group", "aria-label": "Året menneskene er fra" },
-      Y.map((q, i) =>
-        el(
-          "button",
-          { type: "button", "aria-pressed": q === y, onclick: () => setYr(i), title: i ? "Om " + (q - RP.y) + " år" : "I dag" },
-          i ? String(q) : "I dag",
-        ),
-      ),
-    ),
     ...SEG.map(([n, w, , , col], k) =>
       el(
         "button",
@@ -493,12 +483,50 @@ function rpeople() {
     ),
   );
 }
+/* To one of the four years, by a key or by a column. The timeline goes with it. */
 function setYr(i) {
-  if (!hasFolk() || i < 0 || i >= RYEARS(folkCode()).length) return;
-  RV.yr = i;
+  if (!hasFolk() || A.clk !== "life" || i < 0 || i >= RYEARS(folkCode()).length) return;
+  playing = false;
+  S.tf = null;
+  S.t = clamp(num(RYEARS(folkCode())[i] + "-12-31"), S.from, S.to);
+  hist();
+  mark();
+  lifeYear();
+}
+/* The year is another one: the numbers under the top, in the card and on the events are of that year */
+function lifeYear() {
+  if (!hasFolk() || RV.seen === RV.yr) return;
+  RV.seen = RV.yr;
   rsay();
   rpeople();
   if (RV.id) rcardNow(1);
-  load(1);
+  if (!RV.id || !playing) load(1);
   rwake();
+}
+/* The years run: about twenty seconds from today to the last one, faster or slower as the reader has set it */
+function lifeTick(now) {
+  if (!playing || A.clk !== "life") {
+    lifeTick.last = 0;
+    return lifeYear();
+  }
+  const dt = Math.min(0.1, (now - (lifeTick.last || now)) / 1000),
+    was = yearOf(S.t);
+  lifeTick.last = now;
+  S.tf = Math.min(S.to, (S.tf ?? S.t) + ((dt * (S.to - S.from)) / 20) * S.speed);
+  S.t = Math.floor(S.tf);
+  if (S.tf >= S.to) {
+    if (S.loop) S.tf = S.t = S.from;
+    else {
+      playing = false;
+      S.tf = null;
+      S.t = S.to;
+    }
+  }
+  runner();
+  if (yearOf(S.t) !== was || !playing) {
+    mini();
+    mark();
+    lifeYear();
+  }
+  if (playing) wake();
 }

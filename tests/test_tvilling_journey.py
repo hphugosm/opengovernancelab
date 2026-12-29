@@ -55,7 +55,7 @@ console.log(JSON.stringify([a.length, [..."lsk"].map((t) => a.some((x) => x[0] =
 
 def test_the_journey_is_a_choice_on_every_surface_with_rows_and_marks_what_ai_tied():
     pictures = (SRC / "flere-bilder.js").read_text("utf-8")
-    assert 'if (u.id !== "simnorge" && u.id !== "borgerreisen") u.views.push(["Reisen", "reise", ""]);' in pictures
+    assert 'if (u.id !== "simnorge" && u.id !== "borgerreisen") u.views.push(...RSTYLE.map(([k, w]) => [w, "reise", "", "life", k]));' in pictures
     rooms = (SRC / "reise-rom.js").read_text("utf-8")
     assert 'L.push("Stiplet: KI har koblet dem");' in rooms and "x.way ? [2, 7] : x.ki ? [9, 6] : []" in rooms and "hot.ki || hot.way ? [10, 6] : []" in rooms.replace("(hot.ki || hot.way)", "hot.ki || hot.way")
     assert '" KI har koblet dem. Ikke validert."' in rooms
@@ -77,10 +77,35 @@ def test_a_life_has_the_seven_events_of_digdir_and_more_and_each_says_what_one_n
     """Every event has three needs, a question and services by their own names, and stands once. Digdir's seven are marked as theirs."""
     events = _run((SRC / "liv-data.js").read_text("utf-8") + "\nconsole.log(JSON.stringify(LIV));")
     assert {e["id"] for e in events if e.get("d")} == {"syktbarn", "ny", "barn", "ledig", "firma", "lag", "dod"}
-    assert len(events) == len({e["id"] for e in events}) == 28
+    assert len(events) == len({e["id"] for e in events}) == 40
     assert [e["a"] for e in events] == sorted(e["a"] for e in events)
     for e in events:
         assert len(e["b"]) == 3 and e["q"].endswith("?") and e["s"] and len(set(e["s"])) == len(e["s"]), e["id"]
+
+
+def test_the_twelve_hard_events_ssb_asks_people_about_each_have_an_event_here():
+    """SSB's list in "Negative livshendelser - hvem rammes mest?" (2022). What a life here leaves out of it must be a choice, not an oversight."""
+    asked = {
+        "samlivsbrudd": "brudd", "mistet noen nære": "dod", "økonomiske problemer": "gjeld", "egen sykdom eller skade": "syk", "sykdom hos de nærmeste": "narmest",
+        "eget barn med varig sykdom": "syktbarn", "omsorg for pleietrengende": "parorende", "fysisk vold": "vold", "trussel om vold": "vold",
+        "seksuelle overgrep": "vold", "fornedret eller ydmyket": "vold", "arbeidsledig": "ledig",
+    }
+    assert len(asked) == 12
+    events = {e["id"]: e for e in _run((SRC / "liv-data.js").read_text("utf-8") + "\nconsole.log(JSON.stringify(LIV));")}
+    assert set(asked.values()) <= set(events)
+    assert {"krisesenter", "overgrepsmottak"} <= set(events["vold"]["s"])
+
+
+def test_the_parts_of_life_can_be_chosen_and_an_event_is_found_in_each_part_it_belongs_to():
+    events = _run((SRC / "liv-data.js").read_text("utf-8") + _part("reise-folk.js", "const SEG = [", "  RAHEAD").rstrip().rstrip(",") + """;
+const phaseOf = (e) => SEG.findIndex((s) => e.a >= s[2] && e.a < s[3] + 1);
+console.log(JSON.stringify([SEG.length, LIV.map((e) => [e.id, phaseOf(e), e.f || [phaseOf(e)]])]));""")
+    n, rows = events
+    assert n == 7
+    for name, stands, parts in rows:
+        assert stands in parts and parts == sorted(set(parts)) and set(parts) <= set(range(7)), name
+    assert {p for _, _, parts in rows for p in parts} == set(range(7))
+    assert "(r.kk || [r.kind]).some((k) => S.kinds.has(k))" in (SRC / "tabell.js").read_text("utf-8")
 
 
 def test_what_happens_in_a_life_is_counted_from_the_people_and_the_unknown_is_not_filled():

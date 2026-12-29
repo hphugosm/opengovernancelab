@@ -34,54 +34,59 @@ const lit = (r) =>
 /* What the reader has set is kept in this browser: for each surface its choices, picture, columns and ticked rows, and which surface was open. A period with a name is kept by its name, so "the last 12 months" stays the last 12. */
 const STORE = "lovgraf.tvilling-valg",
   periods = () =>
-    A.clk
+    A.clk === "life"
       ? [
-          ...(A.clk === "folk"
-            ? [["20 år", num("2026-12-31"), num("2046-12-31")]]
-            : A.clk
-              ? [["2016–2026", num("2016-12-31"), num("2026-12-31")]]
-              : []),
+          ["30 år", A.min, num(+A.yearly[0] + 30 + "-12-31")],
           [A.yearly[0] + "–" + A.yearly.at(-1), A.min, A.max],
-          ...(A.clk === "folk"
-            ? [["Fram til 2040", A.min, num("2040-12-31")]]
-            : A.clk === "work"
-              ? [
-                  ["Målt, til 2025", A.min, num("2025-12-31")],
-                  ["Fra 2026", num("2026-12-31"), A.max],
-                ]
-              : []),
         ]
-      : A.sim
+      : A.clk
         ? [
-            ["20 år", A.min, num("2046-12-31")],
-            ["2026–2060", A.min, A.max],
-            ["Fram til 2040", A.min, num("2040-12-31")],
+            ...(A.clk === "folk"
+              ? [["20 år", num("2026-12-31"), num("2046-12-31")]]
+              : A.clk
+                ? [["2016–2026", num("2016-12-31"), num("2026-12-31")]]
+                : []),
+            [A.yearly[0] + "–" + A.yearly.at(-1), A.min, A.max],
+            ...(A.clk === "folk"
+              ? [["Fram til 2040", A.min, num("2040-12-31")]]
+              : A.clk === "work"
+                ? [
+                    ["Målt, til 2025", A.min, num("2025-12-31")],
+                    ["Fra 2026", num("2026-12-31"), A.max],
+                  ]
+                : []),
           ]
-        : A.id === "stortinget"
+        : A.sim
           ? [
-              ["Hele sesjonen", A.from, A.to],
-              ["Fra i dag", TODAY, A.max],
+              ["20 år", A.min, num("2046-12-31")],
+              ["2026–2060", A.min, A.max],
+              ["Fram til 2040", A.min, num("2040-12-31")],
             ]
-          : A.measures
-            ? A.yearly.length > 1
-              ? [
-                  [A.yearly[0] + "–" + A.yearly.at(-1), A.min, A.max],
-                  ...(A.id === "olje" && A.m === "prod" ? [["Fra 2000", num("2000-12-31"), A.max]] : []),
-                  ...(A.yearly.includes("2040") ? [["Fram til 2040", A.min, num("2040-12-31")]] : []),
-                ]
-              : []
-            : A.yearly
-              ? [
-                  ["2023–2025", A.min, A.max],
-                  ["2024–2025", num("2024-12-31"), A.max],
-                ]
-              : [
-                  ["Siste 10 år", Y10, TODAY],
-                  ["Siste 20 år", Y20, TODAY],
-                  ["Siste 12 måneder", YA, TODAY],
-                  ["Siste 5 år", Y5, TODAY],
-                  ["Det som kommer", TODAY, endOf(1)],
-                ],
+          : A.id === "stortinget"
+            ? [
+                ["Hele sesjonen", A.from, A.to],
+                ["Fra i dag", TODAY, A.max],
+              ]
+            : A.measures
+              ? A.yearly.length > 1
+                ? [
+                    [A.yearly[0] + "–" + A.yearly.at(-1), A.min, A.max],
+                    ...(A.id === "olje" && A.m === "prod" ? [["Fra 2000", num("2000-12-31"), A.max]] : []),
+                    ...(A.yearly.includes("2040") ? [["Fram til 2040", A.min, num("2040-12-31")]] : []),
+                  ]
+                : []
+              : A.yearly
+                ? [
+                    ["2023–2025", A.min, A.max],
+                    ["2024–2025", num("2024-12-31"), A.max],
+                  ]
+                : [
+                    ["Siste 10 år", Y10, TODAY],
+                    ["Siste 20 år", Y20, TODAY],
+                    ["Siste 12 måneder", YA, TODAY],
+                    ["Siste 5 år", Y5, TODAY],
+                    ["Det som kommer", TODAY, endOf(1)],
+                  ],
   shownCols = () =>
     !moneyOnly() && S.ord
       ? [...S.ord.filter((i) => S.cols.has(i)), ...A.cols.map((c, i) => i).filter((i) => S.cols.has(i) && !S.ord.includes(i))]
@@ -593,6 +598,7 @@ function narrow(jump) {
   table();
   hist();
   mark();
+  if (isReise()) wake();
 }
 function sorted() {
   const c =
@@ -617,7 +623,12 @@ function sorted() {
 function figures() {
   figures.t = S.t;
   $("kpis").replaceChildren(
-    ...(isFolk() || isFM() ? folkKpis() : A.id === "min" && !A.codes ? deskKpis() : A.kpis(base, S))
+    ...(isFolk() || isFM()
+      ? folkKpis()
+      : A.id === "min" && !A.codes
+        ? deskKpis()
+        : A.kpis(base, A.clk === "life" ? { ...S, ...S.own, t: Math.min(S.own.to, TODAY) } : S)
+    )
       .filter((x) => x[0] !== "0")
       .map(([v, w, a, c, at]) => {
         const row = el("div", { class: "kpi" }, el("div", {}, el("strong", {}, v), el("span", {}, w)));

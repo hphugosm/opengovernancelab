@@ -465,7 +465,7 @@ function kindChips(b) {
   b.className = "mk";
   const N = A.kinds.map(() => 0),
     any = { role: "kind" };
-  for (const r of A.rows) if (N[r.kind] != null && through(r, any)) N[r.kind]++;
+  for (const r of A.rows) if (through(r, any)) for (const k of r.kk || [r.kind]) if (N[k] != null) N[k]++;
   const all = A.kinds.every((_, i) => S.kinds.has(i)),
     on = (i) => !all && S.kinds.has(i),
     go = (k) => (A.alt ? kindCols(k, ASET, ASRT) : kindCols(k)),

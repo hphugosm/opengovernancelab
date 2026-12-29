@@ -195,6 +195,15 @@ function drawLiv(now, dt) {
     rg.stroke();
   });
   rg.globalAlpha = 1;
+  // The parts of life that are not chosen lie in the dark
+  if (A.id === "borgerreisen" && S.kinds.size < SEG.length)
+    SEG.forEach((s, k) => {
+      if (S.kinds.has(k)) return;
+      const x0 = X(s[2]),
+        x1 = X(Math.min(LAMAX, s[3] + 1));
+      rg.fillStyle = "rgba(5,12,26,.74)";
+      rg.fillRect(x0 - (k ? 0 : 20), LG.y - LG.h * 0.5 - 2, x1 - x0 + (k ? 0 : 20), LG.h + 4);
+    });
   // The gate of the one that is chosen, and of the one that stands in front
   const hot = RV.nb[RV.hot],
     at = RV.id?.[0] === "h" ? LIV[+RV.id.slice(1)].a : RV.id?.[0] === "q" ? PERS[+RV.id.slice(1)][1] : null;
@@ -335,27 +344,38 @@ function placeLiv(top, bot) {
   RV.ports = [];
   RV.pages = 1;
   if (!hasLife()) return [];
-  const big = rH > 700,
-    per = big ? 3 : rH > 580 ? 2 : 1;
-  LG.room = [top + per * 50, bot - per * 50];
+  const low = !small() && rH <= 700, // little height: cards of one line, and as many rows
+    h = low ? 32 : 44,
+    gap = low ? 4 : 6,
+    per = rH > 480 ? 3 : rH > 400 ? 2 : 1;
+  R0().dataset.low = low ? "1" : "";
+  LG.room = [top + per * (h + gap), bot - per * (h + gap)];
   riverShape();
-  const w = small() ? (rW - 28) / 2 : clamp(rW / 8.2, 118, 190),
-    h = 44,
-    gap = 6;
+  const w = small() ? (rW - 28) / 2 : clamp(rW / (low ? 7.7 : 8.4), 112, 190);
   RV.nw = w;
   if (small()) {
     const y0 = LG.y + LG.h * 0.62 + 34,
       n = Math.max(2, Math.floor((bot - y0) / 50) * 2);
-    RV.pages = Math.ceil(LORD.length / n);
+    RV.pages = Math.max(1, Math.ceil(RV.all.length / n));
     const pg = ((RV.page % RV.pages) + RV.pages) % RV.pages;
     return RV.all
       .slice(pg * n, pg * n + n)
       .map((x, i) => ({ ...x, sx: 10 + w / 2 + (i % 2) * (w + 8), sy: y0 + 22 + Math.floor(i / 2) * 50, d: 9 }));
   }
+  // When there is not room for all, each page still goes from the cradle to the grave: every second or third event
+  for (let n = 1; ; n++) {
+    const L = RV.all.filter((_, i) => i % n === RV.page % n),
+      O = seatLiv(L, top, bot, per, w, h, gap);
+    if (O.length < L.length && n < 6) continue;
+    RV.pages = n;
+    return O;
+  }
+}
+function seatLiv(L, top, bot, per, w, h, gap) {
   const rows = [];
   for (let i = 0; i < per; i++) rows.push([top + h / 2 + i * (h + gap), []], [bot - h / 2 - i * (h + gap), []]);
   const O = [];
-  RV.all.forEach((x, i) => {
+  L.forEach((x, i) => {
     const e = LIV[+x.id.slice(1)],
       want = clamp(lifeX(e.a), w / 2 + 8, rW - w / 2 - 8);
     let best = null;

@@ -10,7 +10,7 @@ const BKIND = {
     fane: ["Samfunn", "in"],
     lys: ["Dødsfall", "mute"],
   },
-  BKEY = Object.keys(BKIND);
+  PHC = ["reg", "sol", "form", "guide", "in", "law", "svc"]; // a colour for each part of life
 function lifeSurface() {
   const ev = (r) => evFlow(r.liv),
     one = (r) => burden(r.liv),
@@ -25,7 +25,8 @@ function lifeSurface() {
     id: "borgerreisen",
     name: "Borgerreisen",
     title: "Hva går vi gjennom fra vugge til grav?",
-    about: "28 livshendelser, hvem man møter når de skjer, og hva som kan bli enklere. De sju Digdir arbeider med, er merket.",
+    about:
+      nf(LIV.length) + " livshendelser, hvem man møter når de skjer, og hva som kan bli enklere. De sju Digdir arbeider med, er merket.",
     src: "SSB for hvor mange, Digdir for de sju prioriterte livshendelsene, og lovene og tjenestene i tvillingen.",
     cats: 1,
     notime: 1,
@@ -35,26 +36,29 @@ function lifeSurface() {
     min: YA,
     max: TODAY,
     rows: LIV.map((e, i) => {
-      const k = evKind(e);
+      const k = evKind(e),
+        kk = phasesOf(e);
       return {
         id: "liv" + i,
         name: e.w,
         liv: i,
         e,
-        kind: BKEY.indexOf(k),
-        color: BKIND[k][1],
+        theme: BKIND[k][0],
+        kind: phaseOf(e),
+        kk,
+        color: PHC[phaseOf(e)],
         dep: -1,
         hits: [],
         changed: null,
         still: 1,
         size: e.s.length,
         ai: 1,
-        links: [null, null],
+        links: [null, LIFE?.neg?.[e.id] ? NEGU : null],
       };
     }),
-    kinds: BKEY.map((k) => BKIND[k]),
-    kindLabel: "Tema",
-    group: (r) => BKIND[BKEY[r.kind]][0],
+    kinds: SEG.map((s, i) => [s[0], PHC[i]]),
+    kindLabel: "Livsfase",
+    group: (r) => r.theme,
     area: () => "",
     kpis: (rows) => {
       const L = rows.filter((r) => n(r)),
@@ -63,14 +67,36 @@ function lifeSurface() {
         G = rows.filter((r) => evGrow(r.e) != null).toSorted((a, b) => evGrow(b.e) - evGrow(a.e))[0];
       return [
         [nf(rows.length), "livshendelser i utvalget", null, "sol"],
-        T ? [about(yr("sum")(T)), "steg i året når man " + low(T.name) + ". Det er den tyngste", null, "form"] : null,
+        T
+          ? [
+              about(yr("sum")(T)),
+              "steg i året " + (T.e.id === "dod" ? "ved " : "når man ") + low(T.name) + ". Det er den tyngste",
+              null,
+              "form",
+            ]
+          : null,
         G ? [sg(evGrow(G.e)) + " %", low(G.name) + ", fram til " + inTime() + ". Det vokser mest", null, "guide"] : null,
       ].filter(Boolean);
     },
     cols: [
       num("Alder", "Demografi", (r) => Math.round(r.e.a), { tip: "Der hendelsen står i bildet.", wd: 88 }),
-      { h: "Tema", v: (r) => BKIND[BKEY[r.kind]][0], wd: 158 },
+      {
+        h: "Livsfase",
+        g: "Demografi",
+        role: "kind",
+        ki: 1,
+        v: (r) => SEG[r.kind][0],
+        tip: "Fasen der hendelsen står i bildet. Filteret tar også med de andre fasene der den er vanlig. KI har valgt fasene.",
+        wd: 158,
+      },
+      { h: "Tema", v: (r) => r.theme, wd: 158 },
       many("I året", "Demografi", n, { tip: "Hvor mange det gjelder. SSBs tall. Strek betyr at vi ikke har funnet tall.", wd: 104 }),
+      {
+        ...num("Opplevd siste år", "Demografi", (r) => negOf(r.e)?.[0] ?? null),
+        f: (r) => (negOf(r.e) ? nf(negOf(r.e)[0]) + " %" : "–"),
+        tip: "Andelen voksne som sier at det skjedde dem siste 12 måneder. SSB spurte om tolv hendelser i " + LIFE.negy + ".",
+        wd: 138,
+      },
       num("Byrde for én", "Tjenester", (r) => one(r).sum, {
         tip: "Skjemaer, koordineringer, det man oppgir på nytt og det som sjekkes dobbelt, lagt sammen. På det meste.",
         wd: 146,
@@ -126,15 +152,25 @@ function lifeSurface() {
       num("Feil funnet av KI", "Lover", (r) => ev(r).err.length, { off: 1, wd: 150 }),
       { h: "Digdir", g: "Forenkling", off: 1, v: (r) => (r.e.d ? "Prioritert av Digdir" : null), wd: 160 },
     ],
-    sort: 3,
+    sort: 5,
     views: [
-      ["Livsreisen", "reise", ""],
+      ...["liv", "pyr", "rom", "sky"].map((k) => [RSTYLE.find((x) => x[0] === k)[1], "reise", "", "life", k]),
       ["Fordeling", "bars", "Hvor mange hendelser det er i hvert tema."],
       ["Grupper", "groups", "Hver prikk er en livshendelse."],
     ],
     facts: (r) =>
       [
         ["Det jeg trenger", r.e.b.join(". ")],
+        negOf(r.e)
+          ? [
+              "Skjedde siste år",
+              NEGA.map((a, i) => (negOf(r.e)[i + 1] == null ? null : a + ": " + nf(negOf(r.e)[i + 1]) + " %"))
+                .filter(Boolean)
+                .join(", ") +
+                ". SSB, " +
+                LIFE.negy,
+            ]
+          : [],
         ["Forslaget", fixAt(r.liv)[0] + ". " + fixAt(r.liv)[1]],
         [
           "Organer",

@@ -1,5 +1,5 @@
 /* ---- Life as a flow through the public sector. The people are what flows. What each thing in a life asks of them, how many it happens to, how many bodies they must meet,
-   and where it grows in thirty years. The ages and the numbers are SSB's (life.json); the 28 events and their services stand in liv-data.js. liv-elv.js draws the river. ---- */
+   and where it grows in thirty years. The ages and the numbers are SSB's (life.json); the events and their services stand in liv-data.js. liv-elv.js draws the river. ---- */
 let LIFE = null;
 async function readLife() {
   LIFE ||= await getF("life.json").catch(() => null);
@@ -7,13 +7,13 @@ async function readLife() {
 const hasLife = () => !!LIFE && hasFolk(),
   /* What an event is about, for its sign */
   EVK = {
-    barn: ["fodt", "bhg", "barn", "vern", "tohjem"],
-    skole: ["skole", "vgs", "studier"],
-    helse: ["syktbarn", "syk", "ufor", "parorende", "hjelp"],
-    hus: ["ut", "bolig", "bygge", "sykehjem"],
-    jobb: ["jobb", "ledig", "firma", "pensjon"],
+    barn: ["fodt", "bhg", "barn", "vern", "tohjem", "adopt"],
+    skole: ["skole", "vgs", "studier", "voksen"],
+    helse: ["syktbarn", "syk", "ufor", "parorende", "hjelp", "psyk", "hjelpem", "narmest"],
+    hus: ["ut", "bolig", "bygge", "sykehjem", "mister"],
+    jobb: ["jobb", "ledig", "firma", "pensjon", "skade", "gjeld"],
     par: ["sammen", "brudd", "alene"],
-    fane: ["myndig", "ny", "lag"],
+    fane: ["myndig", "ny", "lag", "vold", "utland", "bil", "klage"],
     lys: ["dod"],
   },
   EVS = {
@@ -26,6 +26,9 @@ const hasLife = () => !!LIFE && hasFolk(),
     fane: '<path d="M9 4h4v40H9zM13 7h26l-7 9 7 9H13z"/>',
     lys: '<path d="M18 22h12v22H18z"/><path d="M24 3c5 6 6 9 6 12a6 6 0 0 1-12 0c0-3 1-6 6-12z"/>',
   },
+  /* The parts of life where one meets it, the one it stands in first */
+  phaseOf = (e) => SEG.findIndex((s) => e.a >= s[2] && e.a < s[3] + 1),
+  phasesOf = (e) => e.f || [phaseOf(e)],
   evKind = (e) => Object.keys(EVK).find((k) => EVK[k].includes(e.id)),
   /* The sign of a node: of its type, and for an event what it is about */
   nsign = (id, s) => {
@@ -282,20 +285,40 @@ function lanes(i, max = 6) {
   );
 }
 /* How many, in words, for the year one looks at. What nobody has projected is said to be today's. */
-const evSays = (e) => {
-  const y = yNow() || LIFE.y,
-    u = e.u || "i året",
-    was = y === LIFE.y ? "" : ", i dag";
-  return evN(e, y)
-    ? about(evN(e, y)) + " " + u
-    : evN(e)
-      ? about(evN(e)) + " " + u + was
-      : evIn(e, y)
-        ? about(evIn(e, y)) + " nå"
-        : evIn(e)
-          ? about(evIn(e)) + (was ? " i dag" : " nå")
-          : "ingen tall funnet";
-};
+const negOf = (e) => LIFE.neg?.[e.id], // the part of grown-ups who say it happened to them in the last twelve months, by age: SSB asked them in 2020 and 2021
+  NEGU = "https://www.ssb.no/sosiale-forhold-og-kriminalitet/levekar/artikler/negative-livshendelser--hvem-rammes-mest",
+  NEGA = ["18–24 år", "25–44 år", "45–66 år", "67 år og eldre"],
+  negSay = (e) => {
+    const L = negOf(e);
+    if (!L) return null;
+    const m = Math.max(...L.slice(1).filter((x) => x != null)),
+      w = NEGA.filter((_, i) => L[i + 1] === m);
+    return el(
+      "p",
+      { class: "rl" },
+      nf(L[0]) +
+        " % av voksne sier at det skjedde siste år" +
+        (w.length === 1 && m > L[0] ? ". Mest blant dem på " + w[0] + ", med " + nf(m) + " %" : "") +
+        ". ",
+      out(NEGU, "SSB, " + LIFE.negy),
+    );
+  },
+  evSays = (e) => {
+    const y = yNow() || LIFE.y,
+      u = e.u || "i året",
+      was = y === LIFE.y ? "" : ", i dag";
+    return evN(e, y)
+      ? about(evN(e, y)) + " " + u
+      : evN(e)
+        ? about(evN(e)) + " " + u + was
+        : evIn(e, y)
+          ? about(evIn(e, y)) + " nå"
+          : evIn(e)
+            ? about(evIn(e)) + (was ? " i dag" : " nå")
+            : negOf(e)
+              ? nf(negOf(e)[0]) + " % av voksne siste år"
+              : "ingen tall funnet";
+  };
 const evFacts = (i, few) => {
   const e = LIV[i],
     f = evFlow(i),
@@ -343,6 +366,7 @@ function tellLiv(id, lev) {
         need,
         chainB(n, "h"),
         evFacts(n, 1),
+        negSay(e),
         el("small", {}, "Dem jeg møter"),
         lanes(n, 5),
         e.id === "syktbarn"

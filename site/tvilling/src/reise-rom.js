@@ -51,7 +51,10 @@ const RV = {
   z: 0,
   grow: 1,
   acc: 0,
-  yr: 0, // which of the four years the people are from
+  // how many years ahead the timeline stands
+  get yr() {
+    return hasFolk() ? Math.floor(yExact() + 0.001) - RP.y : 0;
+  },
   yf: 0, // and the year the figures are at while they move
 };
 let rraf = 0,
@@ -949,7 +952,7 @@ function rdraw(now) {
   to("yaw", RV.yawT || 0, 3.4);
   to("pitch", RV.pitchT || 0, 4);
   to("grow", 1, 5.5);
-  if (hasFolk()) to("yf", yNow(), 1.6);
+  if (hasFolk()) to("yf", yExact(), playing ? 9 : 1.6);
   to("dx", 0, 4.2);
   to("dz", 0, 3.6);
   if (RV.star) {
@@ -1113,7 +1116,7 @@ function around() {
             onpointerenter: () => hotN(i),
             onfocus: () => hotN(i),
           },
-          nsign(x.id, RV.style === "liv" && !RV.id ? 24 : 34),
+          nsign(x.id, RV.style === "liv" && !RV.id ? (R0().dataset.low ? 18 : 24) : 34),
           el(
             "span",
             {},
@@ -1152,6 +1155,7 @@ function around() {
   why();
   const M2 = $("rmore");
   M2.hidden = RV.pages < 2;
+  M2.textContent = RV.style === "liv" && !RV.id ? "Flere hendelser" : "Flere veier";
   measure();
 }
 function hotN(i) {
@@ -1192,7 +1196,7 @@ function rsay() {
   if (RV.style === "pyr" && D?.coins) L.push("Hver mynt er " + COIN + " mrd. kr statlige utgifter");
   if (RV.nb.some((x) => x.ki) && RV.id) L.push("Stiplet: KI har koblet dem");
   $("rfs").textContent = $("app").matches(".full") ? "Avslutt fullskjerm" : "Fullskjerm";
-  $("rsay").hidden = rH < 620 || !!RV.walk;
+  $("rsay").hidden = rH < 620 || !!RV.walk || (RV.id && rW < 1400);
   $("rhl").hidden = rW < (liv2 ? 1380 : 1120);
   R0().classList.toggle("low", rH < 560);
   R0().classList.toggle("nar", rW < 1420);
@@ -1410,8 +1414,6 @@ function pageN(k) {
 }
 function rstyle(k) {
   RV.style = k;
-  if (k === "liv") roomy();
-  for (const b of $("rst").children) b.setAttribute("aria-pressed", b.textContent === RSTYLE.find((x) => x[0] === k)[1]);
   RV.grow = calm ? 1 : 0.3;
   rcardNow();
   RV.id ? around() : load();
@@ -1437,26 +1439,7 @@ function rbuild() {
     el("div", { id: "rnb", role: "group", "aria-label": "Veier videre" }),
     el("article", { id: "rcard", "aria-labelledby": "rh", "aria-live": "polite", hidden: true }),
     el("nav", { id: "rtr", "aria-label": "Veien du har gått" }),
-    el(
-      "div",
-      { id: "rtp" },
-      el(
-        "div",
-        { id: "rst", role: "group", "aria-label": "Rom" },
-        RSTYLE.map(([k, w]) =>
-          el(
-            "button",
-            {
-              type: "button",
-              "aria-pressed": RV.style === k,
-              onclick: () => rstyle(k),
-            },
-            w,
-          ),
-        ),
-      ),
-      el("button", { type: "button", id: "rfs", onclick: () => ($("full").click(), rsay()) }, "Fullskjerm"),
-    ),
+    el("div", { id: "rtp" }, el("button", { type: "button", id: "rfs", onclick: () => ($("full").click(), rsay()) }, "Fullskjerm")),
     el("div", { id: "rlv", role: "group", "aria-label": "Oppløsning" }),
     el("button", { type: "button", id: "rmore", hidden: true, onclick: () => pageN(1) }, "Flere veier"),
     el("div", { id: "rty", role: "group", "aria-label": "Hvor du vil hoppe" }),
@@ -1567,16 +1550,11 @@ function reiseDraw() {
   $("app").classList.toggle("onr", on);
   $("stage").classList.toggle("rei", on);
   if (!on) return $("app").classList.toggle("notime", !!A.notime);
-  // The journey has no clock of its own: what stands there is how it is now
-  if (playing) {
-    playing = false;
-    S.tf = null;
-    S.t = Math.min(S.to, nowT());
-    mark();
-  }
   rbuild();
-  $("app").classList.add("notime");
+  $("app").classList.remove("notime");
   RV.y3 ??= flY(5);
+  const st = A.views[S.view][4];
+  if (RV.style !== st) rstyle(st);
   const key = A.id + "|" + vis.length + "|" + (vis[0]?.id || "") + "|" + (sel?.id || "");
   if (RV.key !== key) {
     const other = RV.key.split("|")[0] !== A.id;
@@ -1587,11 +1565,12 @@ function reiseDraw() {
       RV.trail = [];
       RV.on = new Set(RTK);
       RV.yawT ??= 0.5;
-      if (A.id === "borgerreisen" && RV.style !== "liv") rstyle("liv");
+      rtrail();
     }
     rcardNow();
     if (/^(vb|pic)?$/.test(document.activeElement?.id || "")) setTimeout(() => B.focus({ preventScroll: true }));
     graph().then(() => {
+      newClock();
       const id = sel && nodeId(sel);
       id && id !== RV.id ? ride(id) : load();
     });

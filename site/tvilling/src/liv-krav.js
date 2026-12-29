@@ -52,7 +52,23 @@ kulturelle-spaserstokken t|sorggrupper t|stat-omstillingsstoenad-til-etterlatte 
 helse-og-omsorgstjenester-i-hjemmet sPIH|trygghetsalarm sPIH|velferdsteknologi sPH|tilskudd-til-etablering-og-tilpasning-av-bolig sPIBH|tt-kort sPH|dagaktivitetstilbud-demens sPH|omsorgsbolig sPIBH
 plass-i-sykehjem sPIH|lindrende-behandling sPH|helsehjelp-uten-samtykke k|ombud-for-helse-og-omsorg k|stat-klage-paa-helse-og-omsorgstjenester k|gravferd-og-fri-grav sP|stat-gravferdsstoenad sPIK
 stat-stoenad-ved-baaretransport sPK|stat-skifteattest-ved-privat-skifte s1PI|stat-proklama-i-doedsbo sP|stat-avdoedes-skattemelding-og-skatteoppgjoer sPI|stat-tinglysing-av-arvet-eiendom-eller-borettslagsandel sPB
-stat-sletting-av-studielaan-ved-doedsfall a|stat-barnepensjon sPIK|avgjoerelse-ved-uenighet-om-gravferd k`
+stat-sletting-av-studielaan-ved-doedsfall a|stat-barnepensjon sPIK|avgjoerelse-ved-uenighet-om-gravferd k
+stat-stoenad-til-barnetilsyn-for-enslig-mor-eller-far sPIJ|stat-skolepenger-for-enslig-mor-eller-far sPU|stat-tilleggsstoenader-til-enslig-mor-eller-far sPIU
+tjenester-til-personer-med-rusmiddelproblemer sPH|moeteplass-psykisk-helse-og-rus t|mestringskurs-psykisk-helse t|stat-anmeldelse-av-straffbart-forhold sP|stat-voldserstatning sPIH
+stat-klage-paa-vedtak-om-voldserstatning k|stat-fri-rettshjelp sPI|stat-mekling-i-konflikt t|konsultasjonsteam-vold-og-overgrep t|negativ-sosial-kontroll t|vern-av-risikoutsatte-voksne t
+psykososial-beredskap-og-oppfoelging t|midlertidig-botilbud sPI|stat-flytting-fra-norge sP|stat-medlemskap-i-folketrygden-avklaring-og-attest-a1 sPJ|stat-frivillig-medlemskap-i-folketrygden sPIJ
+stat-utvidet-stoenad-til-helsehjelp-ved-opphold-i-utlandet sPJ|stat-laan-og-stipend-til-hoeyere-utdanning-i-utlandet sPIUK|stat-registrering-av-barn-foedt-i-utlandet sP|stat-registrering-av-ekteskap-inngaatt-i-utlandet sP
+opplaering-for-voksne-forberedende s8PU|videregaaende-opplaering-for-voksne s8PU|tilrettelagt-voksenopplaering sPHU|privatisteksamen sPU|stat-laan-og-stipend-til-videregaaende-for-voksne-og-privatister s9PIUK
+stat-adopsjon-av-barn-foedt-i-norge s1PIHJ|stat-adopsjon-av-barn-fra-utlandet s1PIHJ|stat-stebarnsadopsjon s1PIH|stat-anerkjennelse-av-adopsjon-gjennomfoert-i-utlandet s1P|stat-bli-fosterhjem sPIHJ
+stat-yrkesskade-eller-yrkessykdom-melding-og-godkjenning sPJH|stat-yrkesskadeerstatning sPIJH|stat-menerstatning-ved-yrkesskade sPH
+stat-gjeldsordning sPIBJ|stat-gjeldsordning-behandlet-av-tingretten k|stat-betalingsavtale-for-skatte-og-avgiftskrav sPI|betalingsutsettelse sP|stat-betalingsutsettelse-paa-studielaan sP
+stat-sletting-av-renter-paa-studielaan sPIH|stat-endring-eller-stans-av-trekk-i-loenn-eller-ytelse sPI|stat-utlegg k|stat-tvangsdekning-i-bankkonto-og-andre-pengekrav k|bistand-til-bolig sPI
+stat-utkastelse-fra-bolig-eller-lokale k|stat-tvangssalg-av-fast-eiendom k|stat-salgsmelding-og-omregistrering-av-kjoeretoey sP|stat-fritak-for-eller-tilbakebetaling-av-omregistreringsavgift sP|stat-frist-for-eu-kontroll a
+stat-bilskilt sP|stat-avregistrering-og-paaregistrering-av-kjoeretoey sP|stat-vrakpant sPK|stat-godkjenning-og-registrering-av-importert-kjoeretoey sP|stat-fortolling-av-bil-og-andre-kjoeretoey-ved-import sP
+stat-engangsavgift-for-kjoeretoey sP|beboerparkering sPB|stat-fornyelse-av-foererkort sPH|klage-paa-vedtak s1P|stat-klage-paa-vedtak-fra-kommunen s1P|partsinnsyn sP|stat-klage-paa-avslag-paa-innsyn sP
+stat-klage-paa-sosiale-tjenester-i-nav s1P|stat-mekling-i-tvister-om-kjoep-og-salg s2P|stat-avgjoerelse-i-forbrukerklageutvalget s2P|stat-forliksraadet-behandling-av-tvist sP|stat-klage-til-skatteklagenemnda s1PI
+stat-hoereapparat sPH|stat-briller-og-kontaktlinser-for-synshemmede sPH|stat-rullestol-og-scooter sPH|stat-aktivitetshjelpemidler sPH|stat-foererhund sPH|stat-tolk-for-doeve-doevblinde-og-hoerselshemmede sPH
+stat-tilskudd-til-ombygging-av-bolig sPIBH|stat-arbeids-og-utdanningsreiser sPJH|parkeringstillatelse-for-forflytningshemmede sPH|ledsagerbevis sPH|stoettekontakt sPH|tilrettelagt-fritid sPH|syns-og-hoerselskontakt t|kreftkoordinator t|stat-pleiepenger-for-utviklingshemmet-person-over-18-aar sPIJH`
       .split(/[|\n]/)
       .map((x) => x.trim().split(" ")),
   );
@@ -70,7 +86,12 @@ stat-meldekort stat-registrering-av-enkeltpersonforetak stat-registrering-av-aks
 stat-registrering-av-lag-foreninger-og-sameier stat-registrering-i-frivillighetsregisteret generelle-tilskuddsordninger stat-separasjon stat-skilsmisse byggesaksbehandling stat-registrere-paaroerende
 stat-ufoeretrygd stat-alderspensjon stat-afp-i-privat-sektor stat-livsvarig-afp stat-omstillingsstoenad-til-etterlatte helse-og-omsorgstjenester-i-hjemmet trygghetsalarm
 korttidsutlaan-av-hjelpemidler plass-i-sykehjem gravferd-og-fri-grav stat-skifteattest-ved-privat-skifte stat-offentlig-skifte-av-doedsbo-eller-fellesbo stat-uskiftet-bo
-stat-avdoedes-skattemelding-og-skatteoppgjoer`.split(/\s+/),
+stat-avdoedes-skattemelding-og-skatteoppgjoer
+stat-anmeldelse-av-straffbart-forhold stat-voldserstatning stat-flytting-fra-norge stat-medlemskap-i-folketrygden-avklaring-og-attest-a1
+videregaaende-opplaering-for-voksne stat-laan-og-stipend-til-videregaaende-for-voksne-og-privatister stat-adopsjon-av-barn-foedt-i-norge stat-adopsjon-av-barn-fra-utlandet stat-stebarnsadopsjon
+stat-yrkesskade-eller-yrkessykdom-melding-og-godkjenning stat-gjeldsordning midlertidig-botilbud stat-salgsmelding-og-omregistrering-av-kjoeretoey klage-paa-vedtak psykiske-helse-og-rustjenester`.split(
+    /\s+/,
+  ),
 );
 /* One proposal for each event: [what it is called, what happens instead, the questions that only the person can answer]. An answer names the services it starts; those that
    no question names start by themselves. Written by AI. ---- */
@@ -547,6 +568,263 @@ const FIX = {
         [
           ["Ja", ["stat-tinglysing-av-arvet-eiendom-eller-borettslagsandel"]],
           ["Nei", []],
+        ],
+      ],
+    ],
+  ],
+  psyk: [
+    "Én avtale å holde styr på",
+    "Første samtale gir én plan og én kontaktperson. Sykehus, kommune og Nav skriver i den samme planen, med samtykke.",
+    [
+      [
+        "Når trenger du noen å snakke med?",
+        [
+          ["I dag", ["psykiske-helse-og-rustjenester"]],
+          ["Denne uken", ["moeteplass-psykisk-helse-og-rus", "mestringskurs-psykisk-helse"]],
+          ["Jeg er pårørende", ["stoette-til-paaroerende"]],
+        ],
+      ],
+      [
+        "Klarer du å jobbe nå?",
+        [
+          ["Ja", []],
+          ["Nei", ["stat-sykepenger"]],
+        ],
+      ],
+    ],
+  ],
+  vold: [
+    "Fortell det én gang",
+    "Forklaringen til politiet følger med til erstatning og hjelp, når den som er utsatt, sier ja.",
+    [
+      [
+        "Er du trygg nå?",
+        [
+          ["Nei", ["krisesenter", "midlertidig-botilbud"]],
+          ["Ja", []],
+        ],
+      ],
+      [
+        "Vil du at vi søker om erstatning for deg?",
+        [
+          ["Ja", ["stat-voldserstatning", "stat-fri-rettshjelp"]],
+          ["Ikke nå", []],
+        ],
+      ],
+    ],
+  ],
+  utland: [
+    "Flyttemeldingen svarer på resten",
+    "Den som melder flytting, får med én gang vite hva som skjer med lege, skatt, pensjon og studielån, og velger det som må velges.",
+    [
+      [
+        "Hva skal du gjøre der?",
+        [
+          ["Jobbe", ["stat-medlemskap-i-folketrygden-avklaring-og-attest-a1"]],
+          ["Studere", ["stat-laan-og-stipend-til-hoeyere-utdanning-i-utlandet"]],
+          ["Bo der som pensjonist", ["stat-frivillig-medlemskap-i-folketrygden"]],
+        ],
+      ],
+      [
+        "Trenger noen nytt pass?",
+        [
+          ["Ja", ["stat-pass"]],
+          ["Nei", []],
+        ],
+      ],
+    ],
+  ],
+  voksen: [
+    "Plass og penger i samme svar",
+    "Søknaden om skoleplass viser hva man kan leve av imens. Det man kan fra før, blir vurdert én gang.",
+    [
+      [
+        "Hva vil du ta?",
+        [
+          ["Grunnskole", ["opplaering-for-voksne-forberedende"]],
+          ["Videregående", ["videregaaende-opplaering-for-voksne"]],
+          ["Bare en eksamen", ["privatisteksamen"]],
+        ],
+      ],
+      [
+        "Hva skal du leve av imens?",
+        [
+          ["Jobb", []],
+          ["Lån og stipend", ["stat-laan-og-stipend-til-videregaaende-for-voksne-og-privatister"]],
+          ["Støtte fra Nav", ["stat-tiltakspenger"]],
+        ],
+      ],
+    ],
+  ],
+  adopt: [
+    "Én godkjenning som varer",
+    "Attester, helse og økonomi hentes én gang og brukes både til godkjenningen og til støtten når barnet kommer.",
+    [
+      [
+        "Hva gjelder det?",
+        [
+          ["Barn født i Norge", ["stat-adopsjon-av-barn-foedt-i-norge"]],
+          ["Barn fra utlandet", ["stat-adopsjon-av-barn-fra-utlandet"]],
+          ["Barnet til den jeg bor med", ["stat-stebarnsadopsjon"]],
+          ["Bli fosterhjem", ["stat-bli-fosterhjem"]],
+        ],
+      ],
+    ],
+  ],
+  skade: [
+    "Skademeldingen er søknaden",
+    "Arbeidsgiveren melder skaden én gang. Nav, legen og forsikringen bruker den samme meldingen.",
+    [
+      [
+        "Kan du jobbe nå?",
+        [
+          ["Ja", []],
+          ["Delvis", ["stat-hjelpemidler-og-tilrettelegging-paa-arbeidsplassen", "stat-sykepenger"]],
+          ["Nei", ["stat-sykepenger"]],
+        ],
+      ],
+      [
+        "Tror du at skaden blir varig?",
+        [
+          ["Ja", ["stat-menerstatning-ved-yrkesskade", "stat-yrkesskadeerstatning"]],
+          ["Vet ikke", []],
+        ],
+      ],
+    ],
+  ],
+  gjeld: [
+    "Hele gjelden på én side",
+    "Skatt, studielån, kommunale regninger og andre krav vises samlet. Én plan gjelder for alle det offentlige krever inn for.",
+    [
+      [
+        "Hva trenger du først?",
+        [
+          [
+            "En pause i kravene",
+            ["betalingsutsettelse", "stat-betalingsutsettelse-paa-studielaan", "stat-betalingsavtale-for-skatte-og-avgiftskrav"],
+          ],
+          ["Noen som ser på det med meg", ["opplysning-raad-og-veiledning"]],
+          ["Penger til mat og husleie", ["oekonomisk-stoenad", "stat-bostoette"]],
+        ],
+      ],
+      [
+        "Har det vart lenge?",
+        [
+          ["Nei", []],
+          ["Ja, jeg ser ingen vei ut", ["stat-gjeldsordning"]],
+        ],
+      ],
+    ],
+  ],
+  mister: [
+    "Beskjeden kommer før utkastelsen",
+    "Når noen ber om utkastelse, får kommunen vite det samme dag og tar kontakt med et tilbud.",
+    [
+      [
+        "Har du et sted å være i natt?",
+        [
+          ["Ja", []],
+          ["Nei", ["midlertidig-botilbud"]],
+        ],
+      ],
+      [
+        "Hva kan hjelpe?",
+        [
+          ["Et sted å leie", ["kommunal-utleiebolig", "bistand-til-bolig", "stat-bostoette"]],
+          ["Å beholde det jeg har", ["startlaan", "opplysning-raad-og-veiledning"]],
+        ],
+      ],
+    ],
+  ],
+  bil: [
+    "Betalt er meldt",
+    "Når kjøper og selger bekrefter handelen, bytter bilen eier, forsikring og avgift samtidig.",
+    [
+      [
+        "Hva skal du?",
+        [
+          ["Kjøpe eller selge her i landet", ["stat-salgsmelding-og-omregistrering-av-kjoeretoey"]],
+          [
+            "Hente bil fra utlandet",
+            [
+              "stat-godkjenning-og-registrering-av-importert-kjoeretoey",
+              "stat-fortolling-av-bil-og-andre-kjoeretoey-ved-import",
+              "stat-engangsavgift-for-kjoeretoey",
+            ],
+          ],
+          ["Vrake den", ["stat-vrakpant"]],
+        ],
+      ],
+      [
+        "Trenger du parkering der du bor?",
+        [
+          ["Ja", ["beboerparkering"]],
+          ["Nei", []],
+        ],
+      ],
+    ],
+  ],
+  klage: [
+    "Én dør for klagen",
+    "Klagen kan leveres hvor som helst. Den går til riktig organ, og man ser hvor den er og når svaret kommer.",
+    [
+      [
+        "Hva er du uenig i?",
+        [
+          ["Et vedtak fra kommunen", ["klage-paa-vedtak"]],
+          ["Et vedtak fra Nav", ["stat-klage-paa-sosiale-tjenester-i-nav"]],
+          ["Skatten", ["stat-klage-til-skatteklagenemnda"]],
+          ["Noe jeg har kjøpt", ["stat-mekling-i-tvister-om-kjoep-og-salg"]],
+        ],
+      ],
+      [
+        "Vil du se papirene i saken?",
+        [
+          ["Ja", ["partsinnsyn"]],
+          ["Nei", []],
+        ],
+      ],
+    ],
+  ],
+  hjelpem: [
+    "Varig er varig",
+    "En varig funksjonsnedsettelse dokumenteres én gang. Etterpå sier man bare hva man trenger.",
+    [
+      [
+        "Hva trenger du hjelp til?",
+        [
+          ["Å høre", ["stat-hoereapparat"]],
+          ["Å se", ["stat-briller-og-kontaktlinser-for-synshemmede"]],
+          ["Å komme meg fram", ["stat-rullestol-og-scooter", "parkeringstillatelse-for-forflytningshemmede", "tt-kort"]],
+          ["Å være med på ting", ["stoettekontakt", "ledsagerbevis", "tilrettelagt-fritid"]],
+        ],
+      ],
+      [
+        "Må noe endres i boligen?",
+        [
+          ["Ja", ["stat-tilskudd-til-ombygging-av-bolig"]],
+          ["Nei", []],
+        ],
+      ],
+    ],
+  ],
+  narmest: [
+    "Én beskjed til alle som må vite det",
+    "Den som er syk, sier hvem som er nær. De får vite det samme, og Nav og kommunen tar kontakt med et tilbud.",
+    [
+      [
+        "Må du være borte fra jobb?",
+        [
+          ["Ja, mot slutten av livet", ["stat-pleiepenger-i-livets-sluttfase"]],
+          ["Nei", []],
+        ],
+      ],
+      [
+        "Hva ville hjulpet deg?",
+        [
+          ["Avlastning", ["korttidsopphold-i-institusjon", "stoette-til-paaroerende"]],
+          ["Noen å snakke med", ["psykososial-beredskap-og-oppfoelging"]],
+          ["Hjelp til barna", ["barn-som-paaroerende"]],
         ],
       ],
     ],
