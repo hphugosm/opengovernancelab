@@ -669,7 +669,9 @@ function table() {
           ": " +
             [...kis.map((c) => c.h), ...(air ? ["rader"] : [])].join(", ") +
             ". Laget eller koblet av KI (" +
-            (A.by || [WHEN, MIXED]).slice().reverse().join(", ") +
+            MIXED +
+            ", " +
+            WHEN +
             "). Ikke validert. ",
         ]
       : []),

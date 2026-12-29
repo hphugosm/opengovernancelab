@@ -58,7 +58,7 @@ FINDING = Table(
         Column("also", "json", nullable=False, description="the other rules it is about: document_id, and section_id and words where one section is meant"),
         Column("used_by", "integer", nullable=False, description="how many other laws and regulations point to the document"), Column("forms", "integer", nullable=False, description="how many forms build on it, as the register states"),
         Column("made", "integer", nullable=False, description="the year it was made. A fact, and no reason"), Column("changed", "integer", nullable=False, description="the year of the last change in its header, or the year it was made"),
-        Column("size", "real", nullable=False, description="this project's own measure of how much hangs on it, only to order a list"),
+        Column("signs", "integer", nullable=False, description="how many different signs the rule has. A plain count, and what the page orders the list by"),
         Column("method", nullable=False), Column("method_version", "integer", nullable=False), Column("review_status", nullable=False, description="unreviewed on every row; a hard check holds it there"),
     ))
 SIGN = Table(
@@ -67,7 +67,7 @@ SIGN = Table(
     columns=(
         Column("id", nullable=False), Column("sign", nullable=False), Column("lane", nullable=False), Column("findings", "integer", nullable=False, description="how many this build has"),
         Column("what", nullable=False), Column("pro", nullable=False), Column("con", nullable=False),
-        Column("sample", "json", nullable=False, description="a drawn sample: read, both_yes, both_no, split. The readers were two AI models, and no lawyer has read them"), *_MARK_COLUMNS,
+        Column("sample", "json", nullable=False, description="a drawn sample: read, both_yes, both_no, split; remade when the rule for the sign was changed after the sample was read. The readers were two AI models, and no lawyer has read them"), *_MARK_COLUMNS,
     ))
 PROPOSAL = Table(
     name=PROPOSAL_KIND, sources=(INPUT, "law_graph"),
@@ -210,7 +210,7 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
     lane = {f["id"]: f["lane"] for f in findings}
     build.check_none("simplification: no proposal to clear away rests on a finding a guard has made a question", [(r["id"], i) for r in rows if r["lane"] == "clear" for i in r["findings"] if lane[i] == "ask"])
     build.check_none("simplification: a figure in a proposal is counted by the build or stands in a section it quotes", loose)
-    build.add(replace(SIGN, sources=sources_of(build, SIGN, SIGN_KIND)), [{k: v for k, v in s.items() if k != "kind"} | {"lane": simple.LANE_OF[s["sign"]], "findings": count[s["sign"]], "sample": simple.SAMPLE[s["sign"]], "mark": mark(s)} for s in signs])
+    build.add(replace(SIGN, sources=sources_of(build, SIGN, SIGN_KIND)), [{k: v for k, v in s.items() if k != "kind"} | {"lane": simple.LANE_OF[s["sign"]], "findings": count[s["sign"]], "sample": {**simple.SAMPLE[s["sign"]], "remade": s["sign"] in simple.REMADE}, "mark": mark(s)} for s in signs])
     build.add(replace(PROPOSAL, sources=sources_of(build, PROPOSAL, PROPOSAL_KIND)), rows)
     build.check_none(MARKING, [r["id"] for t in (SIGN, PROPOSAL) for r in build.rows(t.name) if not (r["review_status"] == REVIEW_STATUS and r["mark"] == mark(r))])
     build.notes["simplification"] |= {"proposals": len(rows), "left_out": left_out, "reviewed": 0}

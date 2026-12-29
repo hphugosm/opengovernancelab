@@ -64,17 +64,31 @@ def test_the_year_only_stands_on_a_finding_as_a_fact():
     old, new = (found(rule(f"forskrift:{y}-02-02-9", "Forskrift om prøving"), sections=(section(f"forskrift:{y}-02-02-9", "1", "Søknaden sendes i tre eksemplarer."),)) for y in (1950, 2024))
     papers = [next(r for r in rows if r["sign"] == "asks_for_paper") for rows in (old, new)]
     assert [p["made"] for p in papers] == [1950, 2024]
-    assert len({(p["lane"], p["size"], p["why"], str(p["guards"])) for p in papers}) == 1
+    assert len({(p["lane"], p["signs"], p["why"], str(p["guards"])) for p in papers}) == 1
 
 
-def test_how_long_a_rule_has_stood_unchanged_decides_nothing():
-    """A rule nothing points to, last changed in 2006 or in 2020, gives the same answer. Time counts only against what a rule says of itself."""
+@pytest.mark.parametrize("title, text, signs", [
+    ("Forskrift om prøving", "Kommunen fører et register.", set()), ("Forskrift om prøving", "Søknaden sendes i tre eksemplarer.", {"asks_for_paper"}), ("Midlertidig forskrift om prøving", "Kommunen fører et register.", {"temporary"}),
+    ("Midlertidig forskrift om prøving", "Forskriften gjelder til 1. mars 2021.", {"expired"}), ("Midlertidig forskrift om prøving", "Forskriften gjelder til 1. mars 2031.", set()), ("Forskrift om prøving i 2019", "Kommunen fører et register.", {"year_over"})])
+def test_two_rules_that_differ_only_in_the_year_last_changed_get_the_same_signs(title, text, signs):
+    """QA and the product manager on PR #1275: time counts only against what a rule says of itself."""
     key, said = "forskrift:1998-02-02-9", []
-    for changed in ("", "01.01.2006", "01.01.2020", "01.01.2026"):
-        for text in ("Kommunen fører et register.", "Søknaden sendes i tre eksemplarer."):
-            rows = found(rule(key, "Forskrift om prøving", changed_on=changed), sections=(section(key, "1", text),))
-            said.append((text, [(r["sign"], r["lane"], r["size"], r["why"]) for r in rows]))
-    assert len({str(x) for x in said}) == 2 and all(bool(rows) == ("tre" in text) for text, rows in said)
+    for changed in ("", "01.01.2006", "01.01.2020", "01.12.2026"):
+        rows = found(rule(key, title, changed_on=changed), sections=(section(key, "1", text),))
+        said.append([{**r, "changed": None} for r in rows])
+    assert {r["sign"] for r in said[0]} == signs and all(rows == said[0] for rows in said)
+
+
+def test_a_temporary_rule_is_found_whatever_year_it_was_made():
+    for year in ("1950", "2004", "2026"):
+        key = f"forskrift:{year}-02-02-9"
+        assert [(r["sign"], r["lane"], r["why"]) for r in found(rule(key, "Midlertidig forskrift om prøving"))] == [("temporary", "settle", "Kalles midlertidig, men vi finner ikke at den sier når den slutter.")], year
+
+
+def test_a_finding_carries_how_many_signs_the_rule_has():
+    key = "forskrift:2020-03-03-3"
+    rows = found(rule(key, "Forskrift om prøving i 2019"), sections=(section(key, "1", "Søknaden sendes i tre eksemplarer."),))
+    assert {r["sign"]: r["signs"] for r in rows} == {"year_over": 2, "asks_for_paper": 2}
 
 
 def test_the_guards_the_page_tells_of_are_the_ones_that_were_chosen():
@@ -84,7 +98,7 @@ def test_the_guards_the_page_tells_of_are_the_ones_that_were_chosen():
 @pytest.mark.parametrize("text, lane", [("Kommunen fører et register.", "clear"), ("Alle har rett til prøving.", "ask")])
 def test_a_rule_that_gives_a_right_becomes_a_question(text, lane):
     key = "forskrift:2020-03-03-3"
-    [row] = [r for r in found(rule(key, "Midlertidig forskrift om prøving", changed_on="01.04.2020"), sections=(section(key, "1", text),)) if r["sign"] == "temporary"]
+    [row] = [r for r in found(rule(key, "Forskrift om prøving", in_force="2020-01-01 – 2021-01-01"), sections=(section(key, "1", text),)) if r["sign"] == "expired"]
     assert row["lane"] == lane and ("right" in row["guards"]) == (lane == "ask")
 
 
@@ -92,16 +106,16 @@ def test_a_rule_many_lean_on_is_never_cleared_away():
     key = "forskrift:2020-03-03-3"
     for n, lane in ((simple.LEANED_ON_BY - 1, "clear"), (simple.LEANED_ON_BY, "ask")):
         others, references = leaning(key, n)
-        [row] = [r for r in found(rule(key, "Midlertidig forskrift om prøving"), *others, sections=(section(key, "1", "Kommunen fører et register."),), references=references) if r["sign"] == "temporary"]
+        [row] = [r for r in found(rule(key, "Forskrift om prøving", in_force="2020-01-01 – 2021-01-01"), *others, sections=(section(key, "1", "Kommunen fører et register."),), references=references) if r["sign"] == "expired"]
         assert (row["lane"], row["used_by"]) == (lane, n)
 
 
 def test_none_of_the_laws_the_country_rests_on_is_cleared_away():
-    """The control was chosen before the signs were tried. Each law is given a sign that would clear away any other rule; one is so new that the sign does not take."""
+    """The control was chosen before the signs were tried. Each law is given a sign that would clear away any other rule."""
     assert len(simple.FOUNDATIONS) == 41 and simple.CONSTITUTION <= simple.FOUNDATIONS
-    rows = found(*(rule(key, "Midlertidig lov om prøving") for key in sorted(simple.FOUNDATIONS)))
-    signs = [r for r in rows if r["sign"] == "temporary"]
-    assert len(signs) == 40 and {r["lane"] for r in signs} == {"ask"}
+    rows = found(*(rule(key, "Lov om prøving", in_force="2020-01-01 – 2021-01-01") for key in sorted(simple.FOUNDATIONS)))
+    signs = [r for r in rows if r["sign"] == "expired"]
+    assert len(signs) == 41 and {r["lane"] for r in signs} == {"ask"}
     assert simple.faults({**signs[0], "lane": "clear"}) and simple.faults({**signs[0], "lane": "merge"})
 
 
@@ -183,13 +197,13 @@ def test_a_finding_that_says_it_is_checked_is_a_fault():
 
 def test_a_proposal_to_clear_away_leaves_out_what_a_guard_made_a_question():
     a, b = "forskrift:2020-03-03-3", "forskrift:2020-03-03-4"
-    rows = [r for r in found(rule(a, "Midlertidig forskrift om prøving"), rule(b, "Midlertidig forskrift om lek"), sections=(section(a, "1", "Kommunen fører et register."), section(b, "1", "Alle har rett til prøving."))) if r["sign"] == "temporary"]
-    title = {a: "Midlertidig forskrift om prøving", b: "Midlertidig forskrift om lek"}
+    rows = [r for r in found(rule(a, "Forskrift om prøving", in_force="2020-01-01 – 2021-01-01"), rule(b, "Forskrift om lek", in_force="2020-01-01 – 2021-01-01"), sections=(section(a, "1", "Kommunen fører et register."), section(b, "1", "Alle har rett til prøving."))) if r["sign"] == "expired"]
+    title = {a: "Forskrift om prøving", b: "Forskrift om lek"}
     assert {r["document_id"]: r["lane"] for r in rows} == {a: "clear", b: "ask"}
-    for rests in ({"sign": "temporary"}, {"sign": "temporary", "title_words": ["midlertidig"]}):
+    for rests in ({"sign": "expired"}, {"sign": "expired", "title_words": ["forskrift"]}):
         assert [f["document_id"] for f in step.rests_on({"lane": "clear", "rests_on": rests}, rows, title)] == [a]
         assert len(step.rests_on({"lane": "settle", "rests_on": rests}, rows, title)) == 2
-    assert step.rests_on({"lane": "clear", "rests_on": {"sign": "temporary", "documents": [b]}}, rows, title) == []
+    assert step.rests_on({"lane": "clear", "rests_on": {"sign": "expired", "documents": [b]}}, rows, title) == []
 
 
 # --- the build, the route and the files ----------------------------------------------------------------------------
@@ -307,11 +321,20 @@ def test_the_page_knows_every_lane_sign_and_guard():
         assert f"    {name}: " in page, name
 
 
-def test_the_order_on_the_page_does_not_ask_how_old_a_rule_is():
-    """The reader's weight, how often the sign is right, how much hangs on it and the guards. The years are shown and never counted."""
+def test_the_order_on_the_page_is_a_plain_count_until_the_reader_changes_it():
+    """The number of signs, then the id. No year, no figure from an AI reader and no weight of ours is part of it."""
     page = (ROOT / "site/tvilling/src/forenkling.js").read_text("utf-8")
-    order = page[page.index("function ezSure()"):page.index("const ezDoc =")]
-    assert "r.guards" in order and "r.big" in order and not re.search(r"\.(?:made|last|changed|size)\b", order)
+    order = page[page.index("function ezOrder("):page.index("const ezDoc =")]
+    assert not re.search(r"\.(?:made|last|changed|size|sample|usedBy|forms)\b|Math\.log", order)
+    assert "Rekkefølgen er satt av deg" in page and '"Sortert etter " + what' in page and "Dine vekter: " in page
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    program = ("const STATE = {w: {}, low: []}, ez = () => STATE, EVEN = 3, ezWeight = (l) => STATE.w[l] ?? EVEN;\n" + order + """
+const L = [{id: "b", lane: "clear", count: 1, guards: []}, {id: "a", lane: "plain", count: 1, guards: ["right"]}, {id: "c", lane: "digital", count: 3, guards: ["eea"]}], now = () => [...L].sort(ezOrder).map((x) => x.id).join("");
+const out = [now()]; STATE.low = ["right", "eea"]; out.push(now()); STATE.low = []; STATE.w = {plain: 5}; out.push(now()); console.log(JSON.stringify(out));""")
+    done = run_node(program, timeout=30)
+    assert done.returncode == 0, done.stderr[-800:]
+    assert json.loads(done.stdout) == ["cab", "bca", "acb"]
 
 
 def test_two_texts_side_by_side_have_only_their_own_words_marked():
@@ -330,8 +353,6 @@ def test_every_word_from_ai_has_its_mark_on_the_page_and_in_the_text_a_reader_ta
     case = page[page.index("function ezCase("):page.index("const ezChip =")]
     assert "sign = (w) => kib(w, ...when);" in case
     assert 'ezPart("pro", "Forslag fra KI", sign(' in case and re.search(r'"ana",\s+"Analyse fra KI",\s+sign\(', case)
-    how = page[page.index("function ezHow("):page.index("let ezShown")]
-    assert "KI har foreslått rekkefølgen." in how and re.search(r'kib\("KI har valgt vektene[^"]+", \.\.\.madeBy\(', how) and "ikke et målt tall" in how
     if not shutil.which("node"):
         pytest.skip("no node")
     program = """const S = {t: {what: "Spør.", pro: "Kort.", con: "Stille."}}, ez = () => ({a: {p: {}, r: {}}}), ezAnswer = () => "ja", depName = (d) => d, ezOwner = () => "Dep", ezLov = () => "https://lovdata.no/x",
@@ -353,7 +374,7 @@ def test_a_proposal_shows_the_guards_of_everything_it_rests_on():
     assert "ezCare(p ? p.rows : [r])" in page
     if not shutil.which("node"):
         pytest.skip("no node")
-    program = ("const el = (tag, _, ...kids) => kids.flat().join(''), nf = String, GUARD = {right: ['Gir rettigheter', 1, 'A'], eea: ['EØS', 1, 'B']};\n" + page[page.index("function ezCare("):page.index("/* The same rule in two places")]
+    program = ("const el = (tag, _, ...kids) => kids.flat().join(''), nf = String, GUARD = {right: ['Gir rettigheter', 'A'], eea: ['EØS', 'B']};\n" + page[page.index("function ezCare("):page.index("/* The same rule in two places")]
                + "const L = Array.from({length: 9}, (_, i) => ({guards: i < 2 ? ['right'] : []})); console.log(JSON.stringify([ezCare(L), ezCare([L[0]]), ezCare([L[8]])]))")
     done = run_node(program, timeout=30)
     assert done.returncode == 0, done.stderr[-800:]

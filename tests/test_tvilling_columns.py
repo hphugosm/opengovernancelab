@@ -21,11 +21,10 @@ AI = {
     "roller.js": {"h": 1},   # the four roles
     # PCOL is "Hos valgt kommune" and OCOL "Rollen til valgt organ" (hvem-hvor.js)
     "rader.js": {'"Tema"': 1, "PCOL": 1},
-    "forenkling.js": {'"Rekkefølge"': 1},   # the points the list is sorted by
     "hvem-hvor.js": {"OCOL": 1, '"Offentlige organer"': 1, '"Tema"': 1, "PCOL": 1},
 }
 FOUND = {"strommer.js": {'"Kan angå kommuner"': 1}, "temaer.js": {'"Mulige plikter for kommuner"': 2}, "samme-tid.js": {'"Mulige plikter"': 1},
-         "rader.js": {'"Endrer"': 1, '"Kan angå kommuner"': 1}, "hvem-hvor.js": {'"Brukergrupper"': 1}, "forenkling.js": {'"Hva er funnet"': 1}}
+         "rader.js": {'"Endrer"': 1, '"Kan angå kommuner"': 1}, "hvem-hvor.js": {'"Brukergrupper"': 1}, "forenkling.js": {'"Hva er funnet"': 1, '"Tegn på samme regel"': 1}}
 
 
 def _code(name: str) -> str:
@@ -351,7 +350,7 @@ def test_what_is_copied_out_of_the_table_says_what_ai_and_programs_made():
     for part in (text, sheet):
         assert part.count("V.map(headW)") == 1 and 'r.name + (r.ai && !A.mark ? BYAI : "")' in part and ".map((c) => c.h)" not in part
         assert 'A.mark[1] + " " + kiWords(A.mark[2] || undefined, A.mark[3])' in part, "a surface AI filled whole"
-    assert '["Det som er merket KI: " + kiWords(...(A.by || [WHEN, MIXED]))]' in sheet and '" + (A.by?.[1] || MIXED) + ") og ikke validert av et menneske.' in text
+    assert '["Det som er merket KI: " + kiWords(WHEN, MIXED)]' in sheet and '" + MIXED + ") og ikke validert av et menneske.' in text
     folk = code[code.index("function folkTable()"): code.index("function sheet()")]
     assert '"KI har valgt regnemåten. " + kiWords() +' in folk and '(A.sim ? "Folketallet følger valgene i SIM Norge. " : "Folketallet er SSBs framskriving, hovedalternativet. ")' in folk
 
@@ -551,7 +550,7 @@ SAID = {
     "detaljer.js": 2,
     "flere-bilder.js": 5,
     "flere-valg.js": 3,
-    "forenkling.js": 2,   # one function that makes the mark over the analysis and over the proposal, and the order of the list
+    "forenkling.js": 1,   # one function that makes the mark over the analysis and over the proposal
     "forslag.js": 4,
     "kommune.js": 12,
     "om.js": 3,

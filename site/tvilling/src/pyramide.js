@@ -933,7 +933,7 @@ function context() {
       "\n\n## Kilder og forbehold\n" +
       A.src +
       "\n- Det KI har foreslått eller sortert, er laget av språkmodeller (" +
-      (A.by?.[1] || MIXED) +
+      MIXED +
       ") og ikke validert av et menneske.\n- Tomme felt betyr at kilden ikke sier det, ikke at det er null.\n- Svar bare fra radene under, og oppgi lenken til hver rad du bruker." +
       refText() +
       "\n\n## Rader\n| Navn | " +
@@ -1376,7 +1376,7 @@ function sheet() {
       ...(A.mark
         ? [[A.mark[1] + " " + kiWords(A.mark[2] || undefined, A.mark[3])]]
         : V.some((c) => c.ki) || L.some((r) => r.ai)
-          ? [["Det som er merket KI: " + kiWords(...(A.by || [WHEN, MIXED]))]]
+          ? [["Det som er merket KI: " + kiWords(WHEN, MIXED)]]
           : []),
     ]
       .map((l) => l.map(q).join(";"))

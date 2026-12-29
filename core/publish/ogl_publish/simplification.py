@@ -21,8 +21,8 @@ from typing import Any
 METHOD, METHOD_VERSION = "signs_in_text_header_and_registers", 1
 # What a finding proposes, and the sign that leads to it.
 LANES: dict[str, tuple[str, ...]] = {
-    "clear": ("never_in_force", "expired", "year_over", "temporary", "old_decision"),
-    "settle": ("basis_repealed", "dead_references", "body_renamed"),
+    "clear": ("never_in_force", "expired", "year_over", "old_decision"),
+    "settle": ("temporary", "basis_repealed", "dead_references", "body_renamed"),
     "merge": ("near_copies", "many_small"),
     "align": ("same_rule_other_numbers", "same_word_other_meaning"),
     "digital": ("asks_for_paper", "heavy_form"),
@@ -49,6 +49,8 @@ SAMPLE: dict[str, dict[str, int]] = {
     "heavy_form": {"read": 12, "both_yes": 10, "both_no": 1, "split": 1},
     "heavy_text": {"read": 12, "both_yes": 4, "both_no": 4, "split": 4},
 }
+# The signs whose own rule was changed after the sample was read. The page says so beside the sample.
+REMADE = frozenset({"year_over", "temporary", "heavy_text"})
 GUARDS = ("constitution", "right", "penalty", "safety", "eea", "leaned_on")
 NEVER_CLEARED = frozenset({"constitution", "right", "leaned_on"})
 CONSTITUTION = frozenset({"law:1814-05-17-0", "law:1999-05-21-30", "law:1992-11-27-109"})  # the Constitution, the Human Rights Act, the EEA Act
@@ -60,12 +62,12 @@ FOUNDATIONS = frozenset("law:" + key for key in (
     "2023-06-09-30 1898-12-10-1 1921-05-13-2"
 ).split())
 
-YEARS_NOT_IN_FORCE, YEARS_TEMPORARY, YEARS_OVER = 8, 4, 4
+YEARS_NOT_IN_FORCE, YEARS_OVER = 8, 4
 FEWEST_DEAD, LEANED_ON_BY = 3, 40
 COPY_WORDS, COPY_LONGEST, COPY_LIKENESS = 45, 900, 0.72
 SMALL_WORDS, FEWEST_SMALL, MOST_SMALL = 700, 5, 40
 FEWEST_MEANINGS = 4
-LONG_SENTENCE, MANY_RESERVATIONS, HEAVIEST = 60, 8, 300
+LONG_SENTENCE, HEAVIEST = 60, 300
 FORM_HOURS, PAPER_FORM_HOURS = 2000, 20
 
 _I = re.IGNORECASE
@@ -107,7 +109,7 @@ class Rule:
     changed: int
     decision: bool
     amends: bool
-    spent: bool = False  # a temporary rule that nobody has touched for two years: the only useful proposal is to clear it away
+    spent: bool = False  # its title says that it is temporary: the only useful thing to ask is when it ends
     sections: list[Mapping[str, Any]] = field(default_factory=list)
     used_by: set[str] = field(default_factory=set)
     forms: int = 0
@@ -201,7 +203,7 @@ class Corpus:
             rule = Rule(id=d["id"], kind=d["kind"], title=title, short=d["short_title"] or "", ministry=(d["ministries"] or [None])[0], in_force=head.get("in_force") or "",
                         changed_on=head.get("changed_on") or "", basis=tuple(head.get("basis") or ()), eea=bool(head.get("eea")) or bool(_EEA.search(title)), words=head.get("words") or 0, year=year,
                         changed=int(changed[0]) if changed else year, decision=bool(_DECISION.search(title)), amends=bool(_AMENDS.search(title)))
-            rule.spent = not rule.decision and bool(_TEMPORARY.search(title)) and rule.changed <= self.now - 2
+            rule.spent = not rule.decision and bool(_TEMPORARY.search(title))
             self.rules[d["id"]] = rule
         self.section: dict[str, Mapping[str, Any]] = {}
         for s in sorted(sources.sections, key=lambda s: _place(s["id"])):
@@ -260,7 +262,7 @@ class Corpus:
         return {
             "id": "simpler:" + hashlib.sha256(key.encode()).hexdigest()[:16], "sign": sign, "lane": lane, "document_id": rule.id, "section_ids": [s["id"] for s in sections[:12]], "sections": len(sections),
             "why": why, "quotes": [q for q in quotes if q][:6], "facts": dict(facts or {}), "guards": guards, "also": list(also)[:14], "used_by": len(rule.used_by), "forms": rule.forms,
-            "made": rule.year, "changed": rule.changed, "size": 0.0, "method": METHOD, "method_version": METHOD_VERSION, "review_status": "unreviewed",
+            "made": rule.year, "changed": rule.changed, "signs": 0, "method": METHOD, "method_version": METHOD_VERSION, "review_status": "unreviewed",
         }
 
 
@@ -319,15 +321,22 @@ def year_over(c: Corpus) -> Iterator[dict[str, Any]]:
             continue
         without_dates = re.sub(r"\d{1,2}\. ?\w+ \d{4}|\(E[UØF]+\)[^,;]*|\d{4}/\d+|nr\.? \d+", "", r.title)
         years = [int(y) for y in re.findall(r"(?<![\d.])(?<!nr\. )(20[0-2]\d|19[4-9]\d)(?!/\d{3}|\d)", without_dates)]
-        if years and max(years) <= c.now - YEARS_OVER and r.changed <= max(years) + 2:
+        if years and max(years) <= c.now - YEARS_OVER:
             yield c.whole("year_over", r, f"Tittelen gjelder {max(years)}, og det året er over.", [r.title], {"until": str(max(years))})
 
 
+def _says_when_it_ends(r: Rule, today: str) -> bool:
+    """A day to come, in the header or in a sentence that gives a last day."""
+    days = [m[1] for m in re.finditer(r"[–-]\s*(\d{4}-\d\d-\d\d)", r.in_force)] + [_day(m[2]) for s in r.sections for m in _UNTIL.finditer(s["text"])]
+    return any(day and day >= today for day in days)
+
+
 def temporary(c: Corpus) -> Iterator[dict[str, Any]]:
+    """Its own title says that it is temporary, and it does not say when it ends. How long it has stood is not asked. One whose last day is past is ``expired``."""
     seen = {f["document_id"] for f in (*expired(c), *year_over(c))}
     for r in c.rules.values():
-        if r.spent and r.id not in seen and re.search("midl", r.title, _I) and r.year <= c.now - YEARS_TEMPORARY and not r.amends:
-            yield c.whole("temporary", r, f"Kalles midlertidig, men har stått i {c.now - r.year} år.", [r.title], {"years": c.now - r.year})
+        if r.spent and r.id not in seen and re.search("midl", r.title, _I) and not r.amends and not _says_when_it_ends(r, c.today):
+            yield c.whole("temporary", r, "Kalles midlertidig, men vi finner ikke at den sier når den slutter.", [r.title])
 
 
 # ---- find out or put right ---------------------------------------------------------------------------------------------------------------------------------------
@@ -636,7 +645,7 @@ _NOT_PROSE = re.compile(r"endring|endringar|definitions|overgang|balanse|oppstil
 
 
 def heavy_text(c: Corpus) -> Iterator[dict[str, Any]]:
-    """The heaviest sections by the longest sentence, the reservations, the references and the length. The figures measure words, not how hard a text is to understand."""
+    """The sections with the longest sentence, counted in words. The figure measures words, not how hard a text is to understand."""
     found = []
     for r in c.plain():
         if r.spent or r.eea or r.id in CONSTITUTION or re.search(r"restriktive tiltak|sanksjon|overgangs", r.title, _I):
@@ -650,9 +659,9 @@ def heavy_text(c: Corpus) -> Iterator[dict[str, Any]]:
             if not longest or re.search(r"[;:].*[;:].*;|---|skal lyde|endringar", longest) or len(re.findall(r"\d", longest)) > len(longest) * .06:
                 continue
             n, reservations, references = len(longest.split()), len(_RESERVATION.findall(text)), text.count("§")
-            found.append((-(n / 60 + reservations / 8 + references / 12 + words / 900), s["id"], r, s, longest, n, reservations, references, words))
+            found.append((-n, s["id"], r, s, longest, n, reservations, references, words))
     for _, _, r, s, longest, n, reservations, references, words in sorted(found, key=lambda x: x[:2])[:HEAVIEST]:
-        if n >= LONG_SENTENCE or reservations >= MANY_RESERVATIONS:
+        if n >= LONG_SENTENCE:
             yield c.finding("heavy_text", r, [s], f"Den lengste setningen har {n} ord. Paragrafen har {words} ord, {reservations} forbehold og {references} henvisninger.", [_start(longest, 520)],
                             {"longest": n, "reservations": reservations, "references": references, "words": words})
 
@@ -666,22 +675,14 @@ def say_day(day: str) -> str:
     return f"{date}. {list(_MONTHS)[month - 1]} {year}"
 
 
-def size_of(row: Mapping[str, Any]) -> float:
-    """How much hangs on a finding: hours of a form, sections that are copies, regulations in a heap, or else the rules and forms that lean on it. It only orders the list."""
-    facts = row["facts"]
-    if row["sign"] == "heavy_form":
-        return facts["hours"] / 50
-    if row["sign"] == "near_copies":
-        return facts["copies"] * 3.0
-    if row["sign"] == "many_small":
-        return facts["documents"] * 3.0
-    return row["used_by"] + row["forms"] * 5.0
-
-
 def find(sources: Sources) -> list[dict[str, Any]]:
     """Every finding, by sign and document."""
     corpus = Corpus(sources)
-    rows = [{**row, "size": round(size_of(row), 1)} for finder in FINDERS for row in finder(corpus)]
+    rows = [row for finder in FINDERS for row in finder(corpus)]
+    signs = defaultdict(set)
+    for row in rows:
+        signs[row["document_id"]].add(row["sign"])
+    rows = [{**row, "signs": len(signs[row["document_id"]])} for row in rows]
     return sorted(rows, key=lambda r: (SIGNS.index(r["sign"]), r["document_id"], r["id"]))
 
 

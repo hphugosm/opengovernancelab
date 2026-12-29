@@ -7,21 +7,21 @@ Object.assign(ICO, {
   ask: '<circle cx="12" cy="12" r="8.500"/><path d="M9.700 9.700a2.400 2.400 0 1 1 3.400 2.200c-.8.4-1.100.8-1.100 1.700M12 16.500h.01"/>',
 });
 const EASY = "forenkling",
-  /* by lane: name, colour, icon, how much it counts from the start, and what it means */
+  /* by lane: name, colour, icon and what it means */
   LANE = {
-    clear: ["Rydd bort", "svc", "broom", 2, "Regelen har gjort jobben sin, eller den kom aldri i bruk."],
-    settle: ["Rett eller avklar", "reg", "check", 2, "Noe i regelen peker på det som ikke finnes lenger."],
-    merge: ["Slå sammen", "law", "merge", 4, "Nesten samme regler står flere steder."],
-    align: ["Samordne", "form", "scale", 3, "Samme regel eller ord, men ulike tall eller forklaringer."],
-    digital: ["Gjør digitalt", "guide", "pc", 4, "Papir, brev og tunge skjemaer."],
-    plain: ["Skriv enklere", "sol", "pen", 2, "Lange setninger med mange forbehold."],
-    ask: ["Bare spør", "mute", "ask", 1, "Regelen kunne vært ryddet, men den gir en rettighet eller bærer andre regler. Da spør vi bare."],
+    clear: ["Rydd bort", "svc", "broom", "Regelen har gjort jobben sin, eller den kom aldri i bruk."],
+    settle: ["Rett eller avklar", "reg", "check", "Noe i regelen peker på det som ikke finnes lenger."],
+    merge: ["Slå sammen", "law", "merge", "Nesten samme regler står flere steder."],
+    align: ["Samordne", "form", "scale", "Samme regel eller ord, men ulike tall eller forklaringer."],
+    digital: ["Gjør digitalt", "guide", "pc", "Papir, brev og tunge skjemaer."],
+    plain: ["Skriv enklere", "sol", "pen", "De 300 paragrafene med den lengste setningen, talt i ord."],
+    ask: ["Bare spør", "mute", "ask", "Regelen kunne vært ryddet, men den gir en rettighet eller bærer andre regler. Da spør vi bare."],
   },
   SIGNN = {
     never_in_force: "Aldri satt helt i kraft",
     expired: "Sluttdatoen er passert",
     year_over: "Gjelder et år som er over",
-    temporary: "Midlertidig i mange år",
+    temporary: "Midlertidig uten sluttdato",
     old_decision: "Vedtak etter en opphevet lov",
     basis_repealed: "Loven bak er opphevet",
     dead_references: "Viser til regler som er borte",
@@ -34,14 +34,14 @@ const EASY = "forenkling",
     heavy_form: "Tungt skjema",
     heavy_text: "Tung tekst",
   },
-  /* by guard: name, what a finding with it is multiplied by, and why it calls for care */
+  /* by guard: name, and why it calls for care */
   GUARD = {
-    constitution: ["Grunnloven og menneskerettene", 0.1, "Regelen er blant de tre som bærer alle andre."],
-    right: ["Gir en rettighet", 0.5, "Noen har rett til noe etter denne regelen."],
-    penalty: ["Har straff", 0.8, "Brudd kan straffes. Ordlyden må være helt klar."],
-    safety: ["Liv, helse og sikkerhet", 0.7, "Regelen kan verne liv eller helse."],
-    eea: ["EØS", 0.8, "Regelen kan følge av EU-regler Norge er bundet av."],
-    leaned_on: ["Mange bygger på den", 0.7, "Minst 40 andre regler viser hit."],
+    constitution: ["Grunnloven og menneskerettene", "Regelen er blant de tre som bærer alle andre."],
+    right: ["Gir en rettighet", "Noen har rett til noe etter denne regelen."],
+    penalty: ["Har straff", "Brudd kan straffes. Ordlyden må være helt klar."],
+    safety: ["Liv, helse og sikkerhet", "Regelen kan verne liv eller helse."],
+    eea: ["EØS", "Regelen kan følge av EU-regler Norge er bundet av."],
+    leaned_on: ["Mange bygger på den", "Minst 40 andre regler viser hit."],
   },
   VERD = [
     ["ja", "God idé"],
@@ -53,45 +53,18 @@ let EZ = null; // forenkling.json, and what is made from it
 const ez = () => {
     const o = (store.easy ||= {});
     o.w ||= {};
-    o.off ||= [];
+    o.low ||= [];
     o.a ||= {};
     return o;
   },
-  ezWeight = (lane) => ez().w[lane] ?? LANE[lane][3],
+  EVEN = 3, // every kind counts the same until the reader says otherwise
+  ezWeight = (lane) => ez().w[lane] ?? EVEN,
+  ezOwn = () => ez().low.length > 0 || Object.keys(LANE).some((k) => ezWeight(k) !== EVEN),
   ezAnswer = (id) => ez().a[id]?.v || "";
-/* How sure a kind of finding is: what two AI readers said of a sample, with the reader's own answers on top. It never becomes 0 or 1. */
-function ezSure() {
-  const own = {};
-  for (const r of EZ.rows) {
-    const v = ezAnswer(r.id);
-    if (v === "ja" || v === "nei") {
-      const o = (own[r.sign] ||= [0, 0]);
-      o[0] += v === "ja";
-      o[1]++;
-    }
-  }
-  return Object.fromEntries(
-    Object.entries(EZ.signs).map(([k, s]) => [k, (s.sample[1] + 0.5 + (own[k]?.[0] || 0)) / (s.sample[0] + 1 + (own[k]?.[1] || 0))]),
-  );
-}
-/* The order of the list: the reader's weight × how sure × how much hangs on it × care. Findings of one kind in the same place come further and further down, so the list is mixed. */
-function ezScore() {
-  const sure = ezSure(),
-    off = new Set(ez().off),
-    seen = new Map();
-  for (const r of EZ.rows) {
-    let s = ezWeight(r.lane) * sure[r.sign] * (1 + Math.log10(1 + r.big) / 3);
-    for (const g of r.guards) if (!off.has(g)) s *= GUARD[g][1];
-    if (r.sign === "heavy_form" && !r.x.p) s *= 0.6;
-    r.raw = s;
-  }
-  for (const r of [...EZ.rows].sort((a, b) => b.raw - a.raw || a.id.localeCompare(b.id))) {
-    const k = r.sign + r.d + "|" + (r.sign === "heavy_form" ? "" : r.at[0]?.[1] || ""),
-      n = seen.get(k) || 0;
-    seen.set(k, n + 1);
-    r.score = r.raw * 0.6 ** n;
-  }
-  for (const p of EZ.props) p.score = Math.max(...p.rows.map((r) => r.raw), 0) * (ezWeight(p.lane) ? 1 : 0);
+/* The order of the list: how many different signs the rule has, and then its id. Only the reader can put a kind before another, or some rules last. No score of ours and no answer from an AI reader is part of it. */
+function ezOrder(a, b) {
+  const low = (c) => (c.rows || [c]).every((r) => r.guards.some((g) => ez().low.includes(g)));
+  return ezWeight(b.lane) - ezWeight(a.lane) || low(a) - low(b) || b.count - a.count || a.id.localeCompare(b.id);
 }
 const ezDoc = (i) => (i < 0 ? null : docRow(i)),
   ezName = (i) => (i < 0 ? "Uten navn" : lawN2(DATA.docs[i][0])),
@@ -113,7 +86,7 @@ function easySurface(F) {
     names: F.signs.map((s) => s[0]),
   };
   EZ.rows = F.rows.map((f) => {
-    const [id, d, sign, lane, why, quotes, at, sections, guards, usedBy, forms, made, changed, big, also, x] = f,
+    const [id, d, sign, lane, why, quotes, at, sections, guards, usedBy, forms, made, changed, signs, also, x] = f,
       doc = ezDoc(d),
       n = at[0]?.[1];
     return {
@@ -128,8 +101,8 @@ function easySurface(F) {
       dep: doc ? doc.dep : -1,
       hits: [],
       changed: null,
-      size: big,
-      big,
+      size: signs,
+      count: signs,
       color: LANE[lanes[lane]][1],
       why,
       quotes,
@@ -144,15 +117,13 @@ function easySurface(F) {
       x,
       links: [null, x.u || ezLov(d, sections === 1 ? n : "")],
       prop: null,
-      score: 0,
     };
   });
   EZ.props = F.proposals.map((p) => {
-    const o = { ...p, id: "p-" + p.id, lane: lanes[p.l], sign: EZ.names[p.s], rows: p.f.map((i) => EZ.rows[i]) };
+    const o = { ...p, id: "p-" + p.id, lane: lanes[p.l], sign: EZ.names[p.s], rows: p.f.map((i) => EZ.rows[i]), count: p.f.length };
     o.rows.forEach((r) => (r.prop ||= o));
     return o;
   });
-  ezScore();
   const cat = (h, v, more) => ({ h, v, t: "cat", ...more });
   return {
     notime: 1,
@@ -182,7 +153,7 @@ function easySurface(F) {
       cat("Krever varsomhet", (r) => r.guards.map((g) => GUARD[g][0]).join(", ") || "–", { pr: 1, wd: 190, t: "text", tip: "Grunner til å være forsiktig, funnet av et program i teksten." }),
       { h: "Regler som viser hit", n: 1, t: "num", v: (r) => r.usedBy },
       { h: "Timer i året", n: 1, t: "num", tip: "Oppgaveregisterets anslag for skjemaet. Det er ikke spart tid.", v: (r) => r.x.h || null, f: (r) => (r.x.h ? nf(r.x.h) : "–") },
-      { h: "Rekkefølge", n: 1, t: "num", ki: 1, tip: "KIs poeng for å sortere listen, ikke et målt tall. Vekten du velger, hvor ofte tegnet har rett, omfang og varsomhet ganget sammen.", v: (r) => Math.round(r.score * 10), f: (r) => nf(r.score * 10) },
+      { h: "Tegn på samme regel", n: 1, pr: 1, t: "num", tip: "Hvor mange ulike tegn programmet har funnet på regelen. Listen er sortert etter dette.", v: (r) => r.count },
       cat("Ditt svar", (r) => VERD.find((v) => v[0] === ezAnswer(r.id))?.[1] || "–"),
       { h: "Sist endret", n: 1, t: "num", off: 1, tip: "Året. Det teller ikke i listen.", v: (r) => r.last, f: (r) => String(r.last) },
       SOURCE,
@@ -201,7 +172,6 @@ function easySurface(F) {
       ["Ansvarlig", depName(r.dep)],
     ],
     lists: (r) => (r.doc ? [["Regelen", [r.doc]]] : []),
-    by: madeBy("forenkling.json proposals", "29. desember 2026", "Claude Opus 5.6"), // who chose the order, said under the table
     mark: [
       "KI har skrevet forslagene",
       "Et program har funnet tegnene. KI har skrevet hva som kan gjøres, og hva som taler for og imot.",
@@ -301,7 +271,7 @@ const ezLink = (d, at, n) =>
         { class: "ezq", "aria-hidden": "true" },
         Array.from({ length: n }, (_, i) => el("i", { class: i < y ? "y" : i < y + sp ? "s" : null })),
       ),
-      el("span", {}, "To KI-lesere var enige om at tegnet hadde rett i " + y + " av " + n + " prøver" + (sp ? ", og uenige om " + sp : "") + (no && !sp ? ", og tok feil i " + no : "") + ". Ingen jurist har lest dem."),
+      el("span", {}, "To KI-lesere var enige om at tegnet hadde rett i " + y + " av " + n + " prøver" + (sp ? ", og uenige om " + sp : "") + (no && !sp ? ", og tok feil i " + no : "") + ". Ingen jurist har lest dem." + (s.sample[4] ? " Regelen for tegnet er endret etter prøven." : "")),
     );
   };
 function ezCare(L) {
@@ -312,7 +282,7 @@ function ezCare(L) {
     ? el(
         "ul",
         { class: "ezg" },
-        G.map(([g, n]) => el("li", {}, el("b", {}, GUARD[g][0] + (L.length > 1 ? " (" + nf(n) + " av " + nf(L.length) + " funn)" : "") + ". "), GUARD[g][2])),
+        G.map(([g, n]) => el("li", {}, el("b", {}, GUARD[g][0] + (L.length > 1 ? " (" + nf(n) + " av " + nf(L.length) + " funn)" : "") + ". "), GUARD[g][1])),
       )
     : el("p", { class: "soft" }, "Programmet fant ingen av grunnene vi leter etter. Det kan finnes andre.");
 }
@@ -442,11 +412,10 @@ const ezChip = (lane) => el("span", { class: "ezc", style: "--c:var(--" + LANE[l
 /* What stands in the list now */
 function ezList() {
   const m = ez().mode || "forslag",
-    here = new Set(vis),
-    by = (a, b) => b.score - a.score || a.id.localeCompare(b.id);
-  if (m === "forslag") return EZ.props.filter((p) => p.score > 0 && S.kinds.has(p.l) && p.rows.some((r) => here.has(r) || (r.kind !== p.l && ezPast(r)))).sort(by);
+    here = new Set(vis);
+  if (m === "forslag") return EZ.props.filter((p) => ezWeight(p.lane) && S.kinds.has(p.l) && p.rows.some((r) => here.has(r) || (r.kind !== p.l && ezPast(r)))).sort(ezOrder);
   if (m === "svar") return [...EZ.props, ...EZ.rows].filter((c) => ezAnswer(c.id));
-  return vis.filter((r) => r.score > 0).sort(by);
+  return vis.filter((r) => ezWeight(r.lane)).sort(ezOrder);
 }
 /* A guard can have made a finding a question while the proposal it belongs to is of another kind. It is in the choice when all but its kind is. */
 const ezPast = (r) => {
@@ -477,7 +446,6 @@ function ezSay(c, v) {
     old = a[c.id];
   if (old?.v === v) delete a[c.id];
   else a[c.id] = { ...(old || {}), v };
-  ezScore();
   keep();
   easyDraw();
   figures();
@@ -568,17 +536,14 @@ function ezTiles() {
   const all = S.kinds.size === A.kinds.length,
     set = (k, d) => {
       ez().w[k] = clamp(ezWeight(k) + d, 0, 5);
-      ezScore();
       keep();
-      sorted();
-      table();
       easyDraw();
       $("desk").querySelector(`[data-w="${k}${d}"]`)?.focus();
     };
   return el(
     "div",
     { class: "ezts", role: "group", "aria-label": "Hva kan gjøres" },
-    Object.entries(LANE).map(([k, [name, colour, icon, , says]], i) => {
+    Object.entries(LANE).map(([k, [name, colour, icon, says]], i) => {
       const w = ezWeight(k),
         on = !all && S.kinds.has(i);
       return el(
@@ -605,7 +570,7 @@ function ezTiles() {
         ),
         el(
           "div",
-          { class: "eztw", role: "group", "aria-label": "Hvor mye " + name.toLowerCase() + " skal telle: " + w + " av 5" },
+          { class: "eztw", role: "group", "aria-label": "Hvor mye " + name.toLowerCase() + " skal telle i listen: " + w + " av 5" },
           el("button", { type: "button", "aria-label": "Mindre viktig", "data-w": k + "-1", "aria-disabled": w ? null : "true", onclick: () => w && set(k, -1) }, "−"),
           el(
             "span",
@@ -619,42 +584,39 @@ function ezTiles() {
   );
 }
 function ezHow() {
-  const off = new Set(ez().off);
+  const low = new Set(ez().low),
+    again = () => {
+      keep();
+      easyDraw();
+    },
+    what = (ez().mode || "forslag") === "forslag" ? "hvor mange funn som ligger bak hvert forslag" : "hvor mange ulike tegn regelen har";
   return el(
     "details",
     { class: "ezhow", open: ez().how ? "" : null, ontoggle: (e) => (ez().how = e.currentTarget.open) },
-    el("summary", {}, "KI har foreslått rekkefølgen. Endre den"),
+    el("summary", {}, ezOwn() ? "Rekkefølgen er satt av deg" : "Sortert etter " + what),
     el(
       "div",
       {},
-      el(
-        "p",
-        {},
-        "Vekt × hvor ofte tegnet har rett × hvor mye som henger på regelen × varsomhet. Mange like funn på samme sted rykker nedover. Hvor gammel regelen er, teller ikke.",
-      ),
-      el("div", { class: "aih" }, kib("KI har valgt vektene listen starter med, og hvor mye varsomhet trekker ned. Du kan endre dem.", ...madeBy("forenkling.json proposals", "29. desember 2026", "Claude Opus 5.6"))),
-      el("p", {}, "Rekkefølgen er KIs forslag, ikke et målt tall. KI har valgt vektene du starter med, og to KI-lesere har sagt hvor ofte hvert tegn har rett. Vektene og svarene dine endrer den."),
-      el("b", {}, "Sett ned regler som gjelder dette"),
+      ezOwn()
+        ? el("p", {}, "Dine vekter: " + Object.entries(LANE).map(([k, [name]]) => name.toLowerCase() + " " + ezWeight(k)).join(", ") + ". Typene med høyest vekt står først. De med 0 er ikke med. Ved lik vekt teller " + what + ".")
+        : el("p", {}, "Det er en ren telling. Alle typer teller likt til du bruker + og −. Hvor gammel regelen er, og hva KI-leserne mente, teller ikke."),
+      el("b", {}, "Sett regler som gjelder dette, etter de andre"),
       el(
         "div",
         { class: "chips" },
-        Object.entries(GUARD).map(([k, [name, , why]]) =>
+        Object.entries(GUARD).map(([k, [name, why]]) =>
           el(
             "button",
             {
               type: "button",
               class: "chip",
-              "aria-pressed": !off.has(k),
+              "aria-pressed": low.has(k),
               title: why,
               "data-g": k,
               onclick: () => {
-                off.has(k) ? off.delete(k) : off.add(k);
-                ez().off = [...off];
-                ezScore();
-                keep();
-                sorted();
-                table();
-                easyDraw();
+                low.has(k) ? low.delete(k) : low.add(k);
+                ez().low = [...low];
+                again();
                 $("desk").querySelector(`[data-g="${k}"]`)?.focus();
               },
             },
@@ -663,23 +625,21 @@ function ezHow() {
         ),
       ),
       el("p", { class: "soft" }, "Et forslag om å rydde blir alltid gjort om til et spørsmål når regelen gir en rettighet, er en grunnlov eller bærer mange andre. Det kan ikke slås av."),
-      el(
-        "button",
-        {
-          type: "button",
-          class: "btn",
-          onclick: () => {
-            ez().w = {};
-            ez().off = [];
-            ezScore();
-            keep();
-            sorted();
-            table();
-            easyDraw();
-          },
-        },
-        "Tilbake til start",
-      ),
+      ezOwn()
+        ? el(
+            "button",
+            {
+              type: "button",
+              class: "btn",
+              onclick: () => {
+                ez().w = {};
+                ez().low = [];
+                again();
+              },
+            },
+            "Tilbake til ren telling",
+          )
+        : null,
     ),
   );
 }
