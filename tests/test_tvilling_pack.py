@@ -8,9 +8,12 @@ import os
 import re
 import subprocess
 import tarfile
+import time
 import zipfile
 from datetime import UTC, date, datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Event, Thread
 from typing import Any
 from urllib.error import HTTPError
 
@@ -23,7 +26,8 @@ from ogl_publish.tvilling.common import Files, Source
 from ogl_publish.tvilling.pack import FILES, PARTS, Pack
 from tvilling_pack import __main__ as program
 from tvilling_pack import energy, ks, nature, places, shape, statistics
-from tvilling_pack.web import SourceError, Web, blocks
+from tvilling_pack import web as web_module
+from tvilling_pack.web import Patience, SourceError, Web, blocks
 
 TODAY = date(2026, 12, 28)
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,7 +40,7 @@ class Answers(Web):
         super().__init__(None)
         self.answers = answers
 
-    def bytes(self, address: str, timeout: float = 120.0, headers: dict[str, str] | None = None) -> bytes:
+    def bytes(self, address: str, timeout: float = 120.0, headers: dict[str, str] | None = None, patience: Patience | None = None) -> bytes:
         found = next((answer for part, answer in self.answers.items() if part in address), None)
         if found is None:
             raise SourceError(f"no answer for {address}")
@@ -110,15 +114,23 @@ def test_the_money_of_the_bydeler_says_which_years_it_is_for():
     assert money == {"years": ["2015", "2016"], "of": {"030101a": [[0, 1], [2, 3], [4, 5]]}}
 
 
-def test_the_electricity_says_which_month_it_begins_with_and_which_year_a_share_is_from():
+def test_the_electricity_says_which_month_it_begins_with_and_which_year_a_share_is_from(monkeypatch: pytest.MonkeyPatch):
     start = int(datetime(2026, 1, 1, tzinfo=UTC).timestamp())
     seconds = [start + 900 * i for i in range(2 * energy.QUARTERS_A_WEEK)]
     empty = {"unix_seconds": [], "countries": []}
+    monkeypatch.setattr(energy, "FLOWS", "https://flows.example/cbpf")
     web = Answers({"start=2026-01-01": {"unix_seconds": seconds, "countries": [{"name": link["api"], "data": [-1.0] * len(seconds)} for link in energy.LINKS]}, "cbpf": empty})
     said = energy.cables(web, date(2026, 1, 14))
     months = said["links"][0]["m"]
     assert said["m0"] == "2015-01" and len(months) == 12 * 12 and months.index([1344.0 / 4, 0.0]) == 11 * 12  # January 2026, eleven years after the first month
     assert all((link["av"] is None) == (link["av_y"] is None) for link in said["links"])
+    assert said["by"] == energy.ENERGY_CHARTS
+
+
+@pytest.mark.parametrize(("days", "since"), [(366, None), (300, "2025-01-01")])
+def test_a_share_of_the_time_is_for_a_year_only_when_there_is_a_year(days: int, since: str | None):
+    seconds = [int(datetime(2024, 12, 31, 23, tzinfo=UTC).timestamp()) + 900 * at for at in range(days * 96)]
+    assert energy._layer(energy.STATNETT, seconds, {link["id"]: [0.1] * len(seconds) for link in energy.LINKS}, 2025)["since"] == since
 
 
 def test_a_kostra_grouping_without_its_kommuner_is_passed_over():
@@ -197,6 +209,279 @@ def test_a_layer_that_names_somebody_is_stopped_before_it_is_published(tmp_path:
 def test_the_species_are_read_however_the_field_is_spelled():
     row = {"art_norsk_1": "615 BRISLING", "tidsstart_1": "AUG", "tidsstopp_1": "DES", "art_norsk2": "1022 TORSK", "tidsstart2": "JAN", "tidsslutt2": None}
     assert nature._species(row) == [("Brisling", "AUG", "DES"), ("Torsk", "JAN", None)]
+
+
+# --- a server that does not behave
+
+class Fake:
+    """A web server on this machine. ``answers`` has, by path, what it says each time it is asked; the last is said for ever. A number is a status, ``None`` cuts the line, ``...`` says nothing, b"trickle" says a little all the time, and b"cut" promises more than it says."""
+
+    def __init__(self, answers: dict[str, list[Any]]) -> None:
+        self.asked: list[str] = []
+        self.answers = answers
+        fake = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                path = self.path.partition("?")[0]
+                fake.asked.append(self.path)
+                said = fake.answers.get(path, [404])
+                answer = said.pop(0) if len(said) > 1 else said[0]
+                if answer is None:
+                    return self.connection.shutdown(2)
+                if answer is ...:
+                    return fake.quiet.wait(4) and None
+                self.send_response(answer if isinstance(answer, int) else 200)
+                if answer == b"cut":
+                    self.send_header("Content-Length", "10")
+                self.end_headers()
+                if answer == b"trickle":
+                    for _ in range(80):  # four seconds
+                        if fake.quiet.wait(0.05):
+                            break
+                        self.wfile.write(b" ")
+                        self.wfile.flush()
+                    return
+                if not isinstance(answer, int):
+                    self.wfile.write(answer if isinstance(answer, bytes) else json.dumps(answer).encode())
+
+            def log_message(self, *_: Any) -> None:
+                pass
+        self.quiet = Event()
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.address = f"http://127.0.0.1:{self.server.server_port}"
+        Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def __enter__(self) -> "Fake":
+        return self
+
+    def __exit__(self, *_: Any) -> None:
+        self.quiet.set()
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class Clock:
+    """Time that goes on only while somebody waits. A program that would wait for ever is stopped after three hours of it."""
+
+    def __init__(self) -> None:
+        self.now, self.waits = 1000.0, []
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        if seconds:
+            self.waits.append(seconds)
+            self.now += seconds
+        assert self.now < 1000 + 3 * 3600, f"still asking after {self.waits}"
+
+
+@pytest.fixture(autouse=True)
+def nobody_outside(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test asks a real source: what a test has not put in the place of one is not there."""
+    for name in ("FLOWS", "STATNETT_DATA"):
+        monkeypatch.setattr(energy, name, "http://127.0.0.1:9/nothing")
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
+    clock = Clock()
+    for module in (web_module, energy):
+        monkeypatch.setattr(module, "time", clock)
+    monkeypatch.setattr(web_module.asked.again, "__defaults__", (clock.sleep,))  # the way the other sources take, which this one must not
+    return clock
+
+
+def ask(fake: Fake, clock: Any, seconds: float = 3600, timeout: float = 5) -> Any:
+    """By the way the program takes: ``Web.json``."""
+    return Web().json(f"{fake.address}/a", patience=Patience(until=clock.monotonic() + seconds, timeout=timeout))
+
+
+def test_a_source_that_is_away_is_asked_again_with_growing_waits(clock: Clock):
+    with Fake({"/a": [503, None, 429, 504, 502, 500, 503, {"n": 1}]}) as fake:
+        assert ask(fake, clock) == {"n": 1}
+    assert clock.waits == [30, 60, 120, 300, 600, 600, 600] and len(fake.asked) == 8
+
+
+def test_a_source_that_stays_away_is_given_up_when_the_time_is_out(clock: Clock):
+    with Fake({"/a": [503]}) as fake, pytest.raises(SourceError, match="503"):
+        ask(fake, clock)
+    assert sum(clock.waits) <= 3600 and len(fake.asked) == len(clock.waits) + 1 == 10  # no wait that would end after the time, and nobody else who asks again
+
+
+@pytest.mark.parametrize("status", [403, 404])
+def test_a_refusal_is_not_asked_for_again(clock: Clock, status: int):
+    with Fake({"/a": [status]}) as fake, pytest.raises(SourceError, match=str(status)):
+        ask(fake, clock)
+    assert len(fake.asked) == 1 and clock.waits == []
+
+
+@pytest.mark.parametrize("said", [..., b"trickle"])
+def test_an_answer_that_never_ends_is_given_up(said: Any):
+    """On the real clock: a server that says nothing, and one that says a little all the time."""
+    began = time.monotonic()
+    with Fake({"/a": [said]}) as fake, pytest.raises(SourceError, match="TimeoutError"):
+        ask(fake, time, seconds=1, timeout=0.3)
+    assert time.monotonic() - began < 3 and len(fake.asked) == 1
+
+
+def test_an_answer_that_is_cut_short_is_no_answer(clock: Clock):
+    with Fake({"/a": [b"cut", {"n": 1}]}) as fake:
+        assert ask(fake, clock) == {"n": 1} and clock.waits == [30]
+
+
+def test_a_patient_answer_is_kept_for_work_on_the_program(clock: Clock, tmp_path: Path):
+    with Fake({"/a": [503, {"n": 1}, {"n": 2}]}) as fake:
+        web, patience = Web(tmp_path), Patience(until=clock.now + 3600)
+        assert [web.json(f"{fake.address}/a", patience=patience) for _ in range(2)] == [{"n": 1}, {"n": 1}] and len(fake.asked) == 2
+
+
+def flows() -> dict[str, Any]:
+    start = int(datetime(2026, 1, 1, tzinfo=UTC).timestamp())
+    seconds = [start + 900 * i for i in range(2 * energy.QUARTERS_A_WEEK)]
+    return {"unix_seconds": seconds, "countries": [{"name": link["api"], "data": [-1.0] * len(seconds)} for link in energy.LINKS]}
+
+
+def test_energy_charts_is_waited_for(clock: Clock, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(energy, "FIRST_YEAR", 2026)
+    with Fake({"/cbpf": [None, 504, flows()]}) as fake:
+        monkeypatch.setattr(energy, "FLOWS", f"{fake.address}/cbpf")
+        assert len(energy.cables(Web(), date(2026, 1, 14))["links"]) == len(energy.LINKS)
+    assert clock.waits == [30, 60]
+
+
+def test_the_hour_is_for_all_the_years_together(clock: Clock, monkeypatch: pytest.MonkeyPatch):
+    """A source that fails and comes back every year must not hold the run past the time a workflow has: then there is no pack at all."""
+    with Fake({"/cbpf": [answer for _ in range(12) for answer in (503, 503, 503, 503, flows())]}) as fake:
+        monkeypatch.setattr(energy, "FLOWS", f"{fake.address}/cbpf")
+        with pytest.raises(SourceError):
+            energy._energy_charts(Web(), date(2026, 1, 14))
+    assert sum(clock.waits) <= energy.ENERGY_CHARTS_SECONDS and len({asked for asked in fake.asked}) == 8  # 510 seconds of waiting for each year: the eighth is given up
+
+
+def statnett(days: int = 40, leave_out: tuple[tuple[str, str], int] | None = None) -> list[dict[str, Any]]:
+    """MW for each quarter of an hour since 27 January 2026, as Statnett writes it: out of the first area is positive. Some rows are between other countries, and one border is written the other way."""
+    start, rows = int(datetime(2026, 1, 26, 23, tzinfo=UTC).timestamp()), []
+    pairs = [pair for borders in energy.BORDERS.values() for pair in borders if pair != ("NO2", "DK1")] + [("DK1", "NO2"), ("DK1", "SE3")]
+    for at in range(days * 96):
+        for pair in pairs:
+            if (pair, at) != leave_out:
+                rows.append({"OutAreaElspotId": pair[0], "InAreaElspotId": pair[1], "Value": -100.0 if pair[0] == "DK1" else 100.0, "MeasureDate": 1000.0 * (start + 900 * at), "TimestampUpdated": 0.0})
+    return rows
+
+
+UPDATED = "/restapi/PhysicalFlow/GetTranFlowUpdatedSince"
+
+
+@pytest.mark.parametrize(("said", "times"), [(401, 1), (403, 1), (429, 3), (500, 3), (503, 3), (None, 3), (b"<!DOCTYPE html><title>Just a moment...</title>", 1), (b"User-agent: *\nDisallow: /data", 1)])
+def test_a_robots_txt_that_cannot_be_read_or_says_no_closes_the_site(clock: Clock, monkeypatch: pytest.MonkeyPatch, said: Any, times: int):
+    with Fake({"/robots.txt": [said], UPDATED: [statnett()]}) as fake:
+        monkeypatch.setattr(energy, "STATNETT_DATA", fake.address)
+        with pytest.raises(SourceError):
+            Web().robots(fake.address, "/data")
+        assert fake.asked == ["/robots.txt"] * times
+        if said != b"User-agent: *\nDisallow: /data":
+            with pytest.raises(SourceError):
+                energy._statnett(Web(), date(2026, 3, 8))
+    assert set(fake.asked) == {"/robots.txt"}  # and nothing else was asked for
+
+
+def test_a_robots_txt_that_says_nothing_at_all_closes_the_site(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(web_module, "Patience", lambda until, timeout, waits: Patience(until=time.monotonic() + 0.4, timeout=0.2, waits=(1,)))
+    with Fake({"/robots.txt": [...]}) as fake, pytest.raises(SourceError, match="TimeoutError"):
+        Web().robots(fake.address, "/data")
+    assert fake.asked == ["/robots.txt"]
+
+
+@pytest.mark.parametrize("said", [404, 410, b"", b"User-agent: *\nCrawl-delay: 7\nDisallow: /other"])
+def test_a_site_without_rules_for_the_path_is_open(clock: Clock, said: Any):
+    with Fake({"/robots.txt": [said]}) as fake:
+        web = Web()
+        web.robots(fake.address, "/data")
+    assert fake.asked == ["/robots.txt"] and list(web.pauses.values()) == [7.0 if said and said not in (404, 410) else 0.0]
+
+
+def test_the_pack_says_when_the_first_source_gave_nothing(clock: Clock, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    with Fake({"/cbpf": [403], UPDATED: [statnett(), 403]}) as fake:
+        monkeypatch.setattr(energy, "FLOWS", f"{fake.address}/cbpf")
+        monkeypatch.setattr(energy, "STATNETT_DATA", fake.address)
+        for name in ("a", "b"):
+            program.make(tmp_path / name, tmp_path / "a" / "unpacked", Web(), date(2026, 3, 8), only=["cables"])
+    first, second = (json.loads((tmp_path / name / "unpacked" / "pack.json").read_text("utf-8")) for name in ("a", "b"))
+    assert [row["job"] for row in first["not_read"]] == ["cables, first source"] and "Energy-Charts" in first["not_read"][0]["why"]
+    (both,) = second["not_read"]
+    assert both["job"] == "cables" and "Energy-Charts" in both["why"] and "Statnett" in both["why"] and "?country" not in both["why"]
+    assert "Statnett" in {source["publisher"] for source in second["sources"]}  # what was read the last time, with its own source
+
+
+def test_statnett_is_asked_when_energy_charts_does_not_answer(clock: Clock, monkeypatch: pytest.MonkeyPatch):
+    with Fake({"/cbpf": [503], UPDATED: [None, statnett()]}) as fake:
+        monkeypatch.setattr(energy, "FLOWS", f"{fake.address}/cbpf")
+        monkeypatch.setattr(energy, "STATNETT_DATA", fake.address)
+        said = energy.cables(Web(), date(2026, 3, 8))
+    by = {link["id"]: link for link in said["links"]}
+    assert said["by"] == energy.STATNETT and said["since"] == "2026-01-27" and said["m0"] == "2026-01"
+    assert {name: link["now"] for name, link in by.items()} == {"dk": 100, "nl": 100, "de": 100, "gb": 100, "fi": 100, "se": 400}  # out of Norway, and four borders to Sweden
+    assert by["se"]["m"][:2] == [None, [400 * 24 * 28 / 1000, 0.0]] and len(by["se"]["m"]) == 12  # January was under way when the figures begin
+    assert by["se"]["h"] == [400] * 168 and (by["se"]["ut"], by["se"]["inn"], by["se"]["top"]) == (100, 0, [400, -400])
+    asked = [path for path in fake.asked if "cbpf" not in path]
+    assert asked == ["/robots.txt", *[f"{UPDATED}?UpdatedSince=2024-12-31T23:00:00Z"] * 2]
+
+
+def test_statnett_is_not_asked_when_energy_charts_answers(clock: Clock, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(energy, "FIRST_YEAR", 2026)
+    with Fake({"/cbpf": [flows()], UPDATED: [statnett()]}) as fake:
+        monkeypatch.setattr(energy, "FLOWS", f"{fake.address}/cbpf")
+        monkeypatch.setattr(energy, "STATNETT_DATA", fake.address)
+        assert energy.cables(Web(), date(2026, 1, 14))["by"] == energy.ENERGY_CHARTS
+    assert len(fake.asked) == 1
+
+
+def test_a_country_has_no_figure_when_one_of_its_borders_has_none(clock: Clock, monkeypatch: pytest.MonkeyPatch):
+    """Three of the four lines to Sweden are not the flow to Sweden."""
+    with Fake({UPDATED: [statnett(leave_out=(("NO3", "SE2"), 40 * 96 - 1))]}) as fake:
+        monkeypatch.setattr(energy, "STATNETT_DATA", fake.address)
+        by = {link["id"]: link["now"] for link in energy._statnett(Web(), date(2026, 3, 8))["links"]}
+    assert by["se"] is None and by["fi"] == 100
+
+
+def test_a_figure_for_an_hour_holds_for_the_whole_hour(clock: Clock, monkeypatch: pytest.MonkeyPatch):
+    """Statnett has one figure an hour for Sweden until September 2025. Counted as a quarter it made the flow four times too small."""
+    hourly = [row for row in statnett() if row["InAreaElspotId"][:2] != "SE" or row["MeasureDate"] % 3_600_000 == 0 or row["MeasureDate"] > 1000 * datetime(2026, 3, 1, tzinfo=UTC).timestamp()]
+    with Fake({UPDATED: [hourly]}) as fake:
+        monkeypatch.setattr(energy, "STATNETT_DATA", fake.address)
+        by = {link["id"]: link["m"][1] for link in energy._statnett(Web(), date(2026, 3, 8))["links"]}
+    assert by["se"] == [400 * 24 * 28 / 1000, 0.0] and by["fi"] == [100 * 24 * 28 / 1000, 0.0]
+
+
+def test_a_month_with_a_hole_in_it_has_no_sum(clock: Clock, monkeypatch: pytest.MonkeyPatch):
+    gone = [1000 * datetime(2026, 2, day, tzinfo=UTC).timestamp() for day in (10, 12)]
+    with Fake({UPDATED: [[row for row in statnett() if row["InAreaElspotId"] != "FI" or not gone[0] < row["MeasureDate"] < gone[1]]]}) as fake:
+        monkeypatch.setattr(energy, "STATNETT_DATA", fake.address)
+        by = {link["id"]: link["m"][1] for link in energy._statnett(Web(), date(2026, 3, 8))["links"]}
+    assert by["fi"] is None and by["de"] is not None
+
+
+@pytest.mark.parametrize("said", [403, {"Message": "gone"}, [], statnett(3), b'[{"OutAreaElspotId":"NO2"'])
+def test_an_answer_from_statnett_that_is_no_flow_is_not_used(clock: Clock, monkeypatch: pytest.MonkeyPatch, said: Any):
+    with Fake({UPDATED: [said]}) as fake, pytest.raises(SourceError):
+        monkeypatch.setattr(energy, "STATNETT_DATA", fake.address)
+        energy._statnett(Web(), date(2026, 3, 8))
+
+
+@pytest.mark.parametrize(("by", "named"), [(energy.ENERGY_CHARTS, "Fraunhofer ISE"), (energy.STATNETT, "Statnett"), (None, "Fraunhofer ISE")])  # None: a pack from before the layer said it
+def test_only_the_source_that_gave_the_flow_is_named_as_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, by: list[str] | None, named: str):
+    jobs(monkeypatch, cables=({"lag-kabel.json": {**({"by": by} if by else {}), "links": []}}, {}))
+    assert program.make(tmp_path / "a", None, Web(), TODAY) == 0
+    names = {source["publisher"] for source in json.loads((tmp_path / "a" / "unpacked" / "pack.json").read_text("utf-8"))["sources"]}
+    assert names & {"Fraunhofer ISE", "Statnett"} == {named} and "NVE-RME" in names
+
+
+def test_nothing_is_asked_when_the_time_is_out(clock: Clock):
+    with Fake({"/a": [{"n": 1}]}) as fake, pytest.raises(SourceError, match="time for this source is out"):
+        ask(fake, clock, seconds=0)
+    assert fake.asked == []
 
 
 def test_a_fact_sheet_without_a_place_is_left_out_and_tonnes_are_read():

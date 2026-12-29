@@ -170,7 +170,7 @@ async function buildMin(c) {
   ])
     Q.forEach((q, j) => {
       if (q[3] !== c) return;
-      row("a-p-" + k + q[1] + "-" + q[2] + (q[0] === "Familiebarnehage" ? j : ""), 5, q[0], {
+      row("a-p-" + k + q[1] + "-" + q[2] + (q[0] === q[6] ? j : ""), 5, q[0], {
         temas: [tm],
         pt: [k, q[1], q[2]],
         amt: q[4],
@@ -287,7 +287,7 @@ async function buildMin(c) {
         ...off,
         pr: 1,
         wd: 120,
-        tip: "Mulige plikter for kommuner som et program har funnet. Ikke kontrollert.",
+        tip: "Mulige plikter for kommuner som et program har funnet. Bare den første av to lister er talt opp. Ikke kontrollert.",
       }),
       {
         h: "KI spør",
