@@ -19,7 +19,7 @@ from ogl_publish.build import Build, Input, sha256_of
 from ogl_publish.export import export
 from ogl_publish.kommunebrief import Figure, check, fact_ids, marking_faults
 from ogl_publish.ministry import APART, LINES, MINISTRIES, budget_of, budget_rows, landing_of, line_rows, staff_rows
-from ogl_publish.ministrybrief import MORE, MinistryFigures, grade_faults
+from ogl_publish.ministrybrief import AUDITOR, MORE, MinistryFigures, grade_faults, link_faults, rests_on
 from ogl_publish.steps import ministries, ministrybrief, modeltext
 from ogl_publish.store import load
 from ssb_pxweb import pxweb, state_services
@@ -387,6 +387,55 @@ def test_the_summaries_in_the_repository_keep_to_the_rules_that_need_no_figures(
         assert [r for r in check(b, Every(), "ministry", MORE)[1] if not r.startswith("figures_changed")] == [], b["ministry"]
         assert set(b["facts"]) <= set(fact_ids(b)) and {f["source"] for f in b["facts"].values()} == set(b["sources"]), b["ministry"]
 
+
+
+# --- what a decision links to (issue #1312) --------------------------------------------------------------------------
+
+def shown_briefs() -> list[dict]:
+    """The briefs in the repository as the build shows them, with any figure let through: only their facts and decisions are read here."""
+    class Every:
+        def of(self, name: str, of: str) -> Figure:
+            return Figure(0, "0", "", ":".join(name.split(":")[:2]), "")
+
+    out = []
+    for b in (d for d in map(json.loads, DRAFTS.read_text("utf-8").splitlines()) if d["kind"] == "ministry_brief"):
+        same = next(r for r in check(b, Every(), "ministry", MORE)[1] if r.startswith("figures_changed")).split(": ")[1]
+        out.append(check({**b, "figures_sha256": same}, Every(), "ministry", MORE)[0])
+    return out
+
+
+def test_every_decision_in_the_repository_links_to_a_source_of_its_own_facts():
+    """Issue #1312: 24 of 28 linked to the ministry's newest report from Riksrevisjonen, whatever they rested on."""
+    briefs = shown_briefs()
+    assert len(briefs) == len(MINISTRIES) and all(link_faults(b) == [] for b in briefs)
+    for b in briefs:
+        facts = {f["id"]: f for f in b["facts"]}
+        for d in b["decisions"]:
+            own = {facts[name]["url"] for name in d["why"]["facts"]}
+            first = rests_on(d, b)[0]
+            assert first[2] in own, (b["ministry"], d["title"])
+            if AUDITOR in d["why"]["text"]:
+                assert first[0] == AUDITOR, (b["ministry"], d["title"])
+    forsvar = next(b for b in briefs if b["ministry"] == "Forsvarsdepartementet")
+    assert rests_on(forsvar["decisions"][0], forsvar)[0][1] == "Dokument 3:16 (2023–2024), gjengitt i Stortingets innstilling"   # the issue's example: not Dokument 3:18 (2025–2026)
+
+
+def test_a_decision_whose_why_names_riksrevisjonen_but_rests_on_a_figure_stops_the_build(tmp_path: Path):
+    row = brief()
+    decision = {**row["decisions"][0], "why": a("Riksrevisjonen fant at det blir {line:liggedoegn:percent:2035} prosent flere døgn.", "line:liggedoegn:percent:2035")}
+    check_name = "ministry brief: every decision rests on a source with an address, and on the publisher its why names"
+    assert check_name in failed(built(tmp_path / "a", decisions=[decision]))
+    assert check_name not in failed(built(tmp_path / "b"))
+
+
+def test_the_ministrys_row_in_the_twin_carries_the_source_of_each_decision(served):
+    from ogl_publish.tvilling.common import Source
+    from ogl_publish.tvilling.lists import _ministries
+
+    row = next(m for m in _ministries(Source(served[0])) if m["n"] == HOD)
+    assert [k[4] for k in row["k"]] == [[["Riksrevisjonen", "Prøve", "https://example.no/rapport"]]]
+    page = (ROOT / "site" / "tvilling" / "src" / "strommer.js").read_text("utf-8")
+    assert "q[4][0][2]" in page and "Riksrevisjonens rapporter til Stortinget" not in page   # the link is the decision's own, not the ministry's newest report
 
 # --- the view ----------------------------------------------------------------------------------------------------
 

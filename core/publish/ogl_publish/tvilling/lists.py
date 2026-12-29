@@ -6,6 +6,7 @@ import re
 from collections import defaultdict
 from typing import Any
 
+from ..ministrybrief import rests_on
 from .common import Files, Source, key, tail
 from .rules import short_ministries
 from .texts import FORMS_IN_A_FILE, PORTAL, Documents
@@ -60,7 +61,8 @@ def _ministries(source: Source) -> list[dict[str, Any]]:
                     "c": [_pick(c, "chapter", "chapter_title", "before", "now", "url") for c in budget["chapters"]], "f": (m.get("staff") or {}).get("fte") or {},
                     "a": [[a["title"], a["document_url"], (a["conclusions"] or [{"text": ""}])[0]["text"]] for a in m["audits"]], "h": (brief.get("headline") or {}).get("text"),
                     "on": brief.get("edited_on") or brief.get("written_on"), "by": brief.get("generated_by"),
-                    "k": [[d["title"], d["when"], (d.get("why") or {}).get("text", ""), [_pick(o, "title", "field", "gives", "costs") for o in d["options"]]] for d in brief.get("decisions", [])],
+                    "k": [[d["title"], d["when"], (d.get("why") or {}).get("text", ""), [_pick(o, "title", "field", "gives", "costs") for o in d["options"]], rests_on(d, brief)]
+                          for d in brief.get("decisions", [])],
                     "ap": budget["apart"]})
     return out
 
