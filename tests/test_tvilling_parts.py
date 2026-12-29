@@ -188,7 +188,7 @@ console.log(JSON.stringify([headW(c, [law, eu]), headW(c, [law]), headW({ h: "En
 """ % (_from("flater.js", "const DEPG =", "/* A law or regulation that"), _from("pyramide.js", "const BYAI =", "/* The address of a row")))
     said = " (funnet av et program, ikke validert)"
     assert got == ["Departement" + said, "Departement", "Endrer" + said]
-    assert "filter((c) => prOn(c, T))" in _code("tabell.js"), "the words under the table follow the same rule"
+    assert "filter((c) => prOn(c, T) && !(c.ki && c.kw))" in _code("tabell.js"), "the words under the table follow the same rule"
 
 
 def test_show_all_again_keeps_to_the_kinds_the_question_is_about():
