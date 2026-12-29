@@ -761,11 +761,14 @@ function table() {
   );
   body3.querySelectorAll("tr").forEach((t) => (t.querySelector("input").checked = checked.has(t.dataset.id)));
   // The sign in a heading or a row has no room for words, so the words stand under the table, with the names of the columns.
-  const kis = I.map((i) => A.cols[i]).filter((c) => c.ki === 1),
+  // ki: 1 is AI's, ki: 2 AI's own words on a surface that is AI's. A column with words of its own (kw) says itself who found it and when:
+  // the count of duties, where a program and AI both found rows (issue #1264).
+  const kis = I.map((i) => A.cols[i]).filter((c) => c.ki === 1 && !c.kw),
     own = I.map((i) => A.cols[i]).filter((c) => c.ki === 2), // AI's own words on a surface that is AI's: with the model and the day of the surface
-    prs = I.map((i) => A.cols[i]).filter((c) => prOn(c, T)),
+    kws = I.map((i) => A.cols[i]).filter((c) => c.ki === 1 && c.kw),
+    prs = I.map((i) => A.cols[i]).filter((c) => prOn(c, T) && !(c.ki && c.kw)),
     air = !A.mark && T.some((r) => r.ai);
-  $("kin").hidden = !(kis.length || prs.length || air || own.length);
+  $("kin").hidden = !(kis.length || prs.length || air || own.length || kws.length);
   $("kin").replaceChildren(
     ...(kis.length || air
       ? [
@@ -781,6 +784,7 @@ function table() {
         ]
       : []),
     ...(own.length ? [kim(), " " + own.map((c) => c.h).join(", ") + ": " + kiWords(A.mark[2], A.mark[3]) + ". "] : []),
+    ...kws.flatMap((c) => ["Merket ", kim(), ": " + c.h + ", " + c.kw() + " "]),
     prs.length ? prs.map((c) => c.h).join(", ") + ": funnet av et program. Ikke validert." : "",
     prs
       .filter((c) => c.prIf)

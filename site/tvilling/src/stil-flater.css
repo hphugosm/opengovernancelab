@@ -2909,7 +2909,8 @@ td .kiw,
 #say .ck3 b {
   font-weight: inherit;
 }
-#abt .kiw {
+#abt .kiw,
+#abt .lists {
   display: block;
   margin-top: 5px;
 }

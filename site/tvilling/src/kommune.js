@@ -714,7 +714,7 @@ Object.assign(WT2, {
             el(
               "div",
               { class: "aih" },
-              kib("KI har koblet reglene til tjenestene. Et program har funnet de mulige pliktene.", WHEN, MIXED),
+              kib("KI har koblet reglene til tjenestene. De mulige pliktene er " + dutyBy(), WHEN, MIXED),
               el("h3", {}, "Lover og forskrifter bak (" + nf(q.rules.length) + ")"),
             ),
             ulist(

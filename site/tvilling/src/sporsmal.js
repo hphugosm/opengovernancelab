@@ -219,7 +219,8 @@ const QS = {
       n: "Kommunens plikter",
       t: "Hva må kommunen gjøre etter loven?",
       who: "Juss og internkontroll",
-      a: "Lover og forskrifter der et program har funnet mulige plikter for kommuner. Listen er ikke komplett, og ingen har kontrollert den. Åpne regelen og les ordene.",
+      a: "Lover og forskrifter der et program eller KI har funnet mulige plikter for kommuner. Listen er ikke komplett, og ingen har kontrollert den. Åpne regelen og les ordene.",
+      lists: 1,
       view: "Departement",
       cf: { "Mulige plikter for kommuner": { min: 1 } },
       sort: "Mulige plikter for kommuner",
@@ -396,12 +397,13 @@ const QS = {
       n: "Krav til kommunene",
       t: "Hva krever staten av kommunene, og hva følger det penger med?",
       who: "Statlig styring",
-      a: "Mulige plikter et program har funnet i lovene hvert departement eier, ved siden av pengene det sender til kommunene. Ikke kontrollert.",
+      a: "Mulige plikter et program eller KI har funnet i lovene hvert departement eier, ved siden av pengene det sender til kommunene. Ikke kontrollert.",
+      lists: 1,
       view: "Fordeling",
       w: [
         "Mulige plikter for kommuner",
         " mulige plikter",
-        "Paragrafer der et program har funnet at en kommune skal gjøre noe. Ikke kontrollert.",
+        "Paragrafer der et program eller KI har funnet at en kommune skal gjøre noe. Ikke kontrollert.",
       ],
       sort: "Mulige plikter for kommuner",
       cols: ["Mulige plikter for kommuner", "Til kommunene", "Lover", "Forskrifter", "Veiledere", "Tjenester", "Største brukergruppe"],
@@ -445,6 +447,14 @@ function useQ(q) {
   $("rail").scrollTop = 0;
   keep();
 }
+/* What stands above a question's table. Which lists a count of duties holds is the build's fact, not AI's advice, so it stands after the mark (issue #1264).
+   replaceChildren writes null as the word "null", so a part that is not there is left out of the list. */
+const abtParts = (now) => [
+  el("b", {}, now.who + ". "),
+  now.a,
+  el("small", { class: "kiw" }, kiWords("28. desember 2026")),
+  ...(now.lists && dutyLists() ? [el("span", { class: "lists" }, dutyLists())] : []),
+];
 function qRail() {
   const L = QS[A.id],
     b = $("qs");
@@ -454,7 +464,7 @@ function qRail() {
   $("ttl").textContent = now.t;
   $("abt").hidden = false;
   // The questions and the advice in them are written by AI, so they say so like everything else it wrote.
-  $("abt").replaceChildren(el("b", {}, now.who + ". "), now.a, el("small", { class: "kiw" }, kiWords("28. desember 2026")));
+  $("abt").replaceChildren(...abtParts(now));
   b.className = "qn" + (L.length % 3 ? "" : " odd") + (L.length % 2 ? " odd" : "");
   b.replaceChildren(
     ...L.map((q) => {
