@@ -434,6 +434,14 @@ function useQ(q) {
   $("rail").scrollTop = 0;
   keep();
 }
+/* What stands above a question's table. Which lists a count of duties holds is the build's fact, not AI's advice, so it stands after the mark (issue #1264).
+   replaceChildren writes null as the word "null", so a part that is not there is left out of the list. */
+const abtParts = (now) => [
+  el("b", {}, now.who + ". "),
+  now.a,
+  el("small", { class: "kiw" }, kiWords("28. desember 2026")),
+  ...(now.lists && dutyLists() ? [el("span", { class: "lists" }, dutyLists())] : []),
+];
 function qRail() {
   const L = QS[A.id],
     b = $("qs");
@@ -443,13 +451,7 @@ function qRail() {
   $("ttl").textContent = now.t;
   $("abt").hidden = false;
   // The questions and the advice in them are written by AI, so they say so like everything else it wrote.
-  // Which lists a count of duties holds is the build's fact, not AI's words, so it stands after the mark (issue #1264).
-  $("abt").replaceChildren(
-    el("b", {}, now.who + ". "),
-    now.a,
-    el("small", { class: "kiw" }, kiWords("28. desember 2026")),
-    now.lists && dutyLists() ? el("span", { class: "lists" }, dutyLists()) : null,
-  );
+  $("abt").replaceChildren(...abtParts(now));
   b.className = "qn" + (L.length % 3 ? "" : " odd") + (L.length % 2 ? " odd" : "");
   b.replaceChildren(
     ...L.map((q) => {

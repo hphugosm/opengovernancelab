@@ -123,6 +123,20 @@ def test_a_find_whose_words_are_not_in_the_section_now_is_left_out_and_counted(t
     assert S4 not in rows_of(build) and not failed(build) and build.notes["more_duties"]["lines_left_out"] == {why: 1}
 
 
+def test_words_the_first_list_has_in_a_chapter_inside_or_around_are_not_found_again():
+    """A chapter of a regulation holds the text of the chapters inside it (issue #1264, QA on PR #1277: ten such rows in the release)."""
+    outer, inner, deeper, beside = (f"section:2021-05-28-1666:{tail}" for tail in ("kapittel-6", "kapittel-6-kapittel-1", "kapittel-6-kapittel-1-kapittel-2", "kapittel-7"))
+    sections = {outer: {"text": "Kapittel 6. Planlegging i strandsonen skal ta hensyn til naturmangfold. Kommunen skal kartlegge."},
+                inner: {"text": "Planlegging i strandsonen skal ta  hensyn til naturmangfold."}, deeper: {"text": "Kommunen skal kartlegge."}, beside: {"text": "Kommunen skal kartlegge."}}
+    held = lambda section, words, first: moreduties.held_by_the_first_list(section, words, first, moreduties.first_inside(first), sections)  # noqa: E731
+    assert held(inner, ["Planlegging i strandsonen skal ta hensyn til naturmangfold."], {outer}) == outer      # the first list has the chapter around it
+    assert held(outer, ["Kommunen skal kartlegge."], {deeper}) == deeper                                    # ... or a chapter inside it, at any depth
+    assert held(inner, ["Planlegging i strandsonen", "Kommunen skal kartlegge."], {outer}) == outer
+    assert held(inner, ["Planlegging i strandsonen", "Noe annet."], {outer}) is None                           # not all its words: it stays
+    assert held(beside, ["Kommunen skal kartlegge."], {outer}) is None                                        # a chapter beside it is not around it
+    assert held(inner, ["Planlegging i strandsonen"], {beside}) is None and held(inner, [], {outer}) is None
+
+
 def test_a_find_on_a_section_of_the_first_list_is_left_out_so_the_two_lists_can_be_added(tmp_path: Path, monkeypatch):
     """/tvilling/ adds the two lists by document (issue #1264). That counts no section twice only while no section is on both."""
     made, words = graph(), "Kommunen og fylkeskommunen skal sørge for prøving."

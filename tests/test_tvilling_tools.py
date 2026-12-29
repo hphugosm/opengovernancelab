@@ -92,3 +92,44 @@ def test_the_count_of_possible_duties_says_which_lists_it_holds():
     said = [line for name in ("temaer.js", "samme-tid.js") for line in (SRC / name).read_text("utf-8").splitlines()
             if re.search(r'"Paragrafer.*en kommune skal gjøre noe|"Mulige plikter for kommuner som', line)]
     assert len(said) == 3 and all("dutyLists()" in line and "første av to lister" not in line for line in said)
+
+
+def _duty_page(case: str) -> object:
+    """The page's own functions for the count of duties, run in Node on what the build sends (issue #1264). ``el`` gives what it would draw."""
+    import json
+    import shutil
+
+    from node_script import run_node
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    part = lambda name, start, end: (lambda t: t[t.index(start): t.index(end)])((SRC / name).read_text("utf-8"))  # noqa: E731
+    program = ("const el = (t, a = {}, ...k) => ({ t, k: k.flat(3) }), kiWords = () => 'KIW';\nconst " + part("grunn.js", "nf = (n, d = 0) =>", "calm =").rstrip().rstrip(",") + ";\n"
+               + part("grunn.js", "const T0 =", "// \"Today\"") + part("forslag.js", "const madeBy =", "/* ---- What to look at first")
+               + part("temaer.js", "const dutyAI =", "const aspOf =") + part("sporsmal.js", "const abtParts =", "function qRail()") + case)
+    done = run_node(program, timeout=30)
+    assert done.returncode == 0, done.stderr[-800:]
+    return json.loads(done.stdout)
+
+
+OPUS = "{ai: [{file: 'kom.json', part: 'duty', written_on: '2026-12-24', generated_by: [{model: 'Claude Opus', version: '5.6'}]}]}"
+SAY = "console.log(JSON.stringify([dutyLists(), dutyBy(), dutyKi(), abtParts({ who: 'W', a: 'A', lists: 1 }), abtParts({ who: 'W', a: 'A' })]));"
+
+
+def test_the_count_of_duties_says_which_lists_and_who_found_them():
+    lists, by, ki, box, other = _duty_page(f"let ABOUT = {OPUS}, KOM = {{ dl: [1235, 1833, 1819] }};\n" + SAY)
+    assert lists == ("Tallet teller begge listene over mulige plikter: 1\u00a0235 paragrafer fra den første og 1\u00a0833 fra den andre. "
+                     "1\u00a0819 av dem på den andre listen er funnet av KI (Claude Opus 5.6, 24. desember 2026). Ikke validert. "
+                     "Ingen paragraf er talt to ganger, og ord som står på den første listen, er ikke talt igjen i et kapittel rundt eller inni.")
+    assert by == "funnet av et program og av KI (Claude Opus 5.6, 24. desember 2026). Ikke validert." and ki == 1
+    # The line of lists comes after AI's words and their mark, and a question without it gets nothing in its place: replaceChildren writes null as "null".
+    assert box == [{"t": "b", "k": ["W. "]}, "A", {"t": "small", "k": ["KIW"]}, {"t": "span", "k": [lists]}] and other == box[:3]
+
+
+def test_without_ai_or_without_the_second_list_the_count_says_so():
+    lists, by, ki, box, _ = _duty_page(f"let ABOUT = {OPUS}, KOM = {{ dl: [10, 5, 0] }};\n" + SAY)
+    assert "KI" not in lists and lists.startswith("Tallet teller begge listene") and by == "funnet av et program. Ikke validert." and ki == 0
+    lists, by, ki, box, _ = _duty_page(f"let ABOUT = {OPUS}, KOM = {{ dl: [37, null, null] }};\n" + SAY)
+    assert lists == "Tallet teller bare den første listen over mulige plikter, 37 paragrafer. Den andre listen var ikke med da tallene ble laget." and ki == 0 and box[-1]["k"] == [lists]
+    lists, by, ki, box, _ = _duty_page("let ABOUT = null, KOM = null;\n" + SAY)
+    assert lists == "" and len(box) == 3 and None not in box
+

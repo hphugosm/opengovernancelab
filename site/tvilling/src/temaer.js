@@ -60,8 +60,16 @@ const ASP = ["Tjenester", "Lover", "Økonomi", "Demografi", "Annet"],
 let KOM = null,
   KLINK = null;
 /* Which lists of possible duties KOM.duty holds (issue #1264). The build sends the totals in kom.json as dl: [first list, second list, of the second found by AI].
-   No section is on both lists, so the build adds them; the second is null when the build did not have it. */
-const dutyWho = () => (KOM?.dl?.[2] ? "et program eller KI" : "et program"),
+   No section is on both lists, so the build adds them; the second is null when the build did not have it.
+   AI found most of the second list, so the count is AI's too (rule 4): dutyAI gives [when, models] from om.json, and null when AI found none. */
+const dutyAI = () => (KOM?.dl?.[2] ? madeBy("kom.json duty", null, null) : null),
+  dutyKi = () => (dutyAI() ? 1 : 0),
+  dutyByAI = () => {
+    const [when, model] = dutyAI() || [];
+    return model ? "KI (" + model + ", " + when + ")" : "KI";
+  },
+  dutyBy = () => (dutyAI() ? "funnet av et program og av " + dutyByAI() + ". Ikke validert." : "funnet av et program. Ikke validert."),
+  dutyWho = () => (dutyAI() ? "et program eller KI" : "et program"),
   dutyLists = () => {
     const [a, b, ki] = KOM?.dl || [],
       n = (x) => nf(x).replace(/ /g, "\u00a0"); // a number is not broken across two lines
@@ -72,9 +80,9 @@ const dutyWho = () => (KOM?.dl?.[2] ? "et program eller KI" : "et program"),
           n(a) +
           " paragrafer fra den første og " +
           n(b) +
-          " fra den andre" +
-          (ki ? ", der KI har funnet " + n(ki) + " av dem" : "") +
-          ". Ingen paragraf står på begge listene, så ingen er talt to ganger.";
+          " fra den andre. " +
+          (ki ? n(ki) + " av dem på den andre listen er funnet av " + dutyByAI() + ". Ikke validert. " : "") +
+          "Ingen paragraf er talt to ganger, og ord som står på den første listen, er ikke talt igjen i et kapittel rundt eller inni.";
   };
 const aspOf = (c) => c.g || (c.g = ASP.find((a) => GMAP[a]?.includes(c.h)) || "Annet");
 function addAspects() {
@@ -132,6 +140,8 @@ function addAspects() {
     num1("Mulige plikter for kommuner", "Lover", (r) => (r.i == null ? null : KOM.duty[r.i] || null), 0, {
       wd: 140,
       pr: 1,
+      ki: dutyKi(),
+      kw: dutyBy,
       star: 1,
       tip: "Paragrafer der " + dutyWho() + " har funnet at en kommune skal gjøre noe. " + dutyLists() + " Begge står under «Mulige plikter for kommuner» i detaljene. Ikke komplett, og ikke kontrollert av noen.",
     }),
@@ -316,6 +326,8 @@ function addAspects() {
       {
         star: 1,
         pr: 1,
+        ki: dutyKi(),
+        kw: dutyBy,
         wd: 140,
         tip:
           "Paragrafer i lover og forskrifter departementet eier, der " + dutyWho() + " har funnet at en kommune skal gjøre noe. " + dutyLists() + " Ikke komplett, og ikke kontrollert.",

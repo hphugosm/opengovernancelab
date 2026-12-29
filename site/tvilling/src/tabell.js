@@ -657,10 +657,12 @@ function table() {
   );
   body3.querySelectorAll("tr").forEach((t) => (t.querySelector("input").checked = checked.has(t.dataset.id)));
   // The sign in a heading or a row has no room for words, so the words stand under the table, with the names of the columns.
-  const kis = I.map((i) => A.cols[i]).filter((c) => c.ki),
-    prs = I.map((i) => A.cols[i]).filter((c) => c.pr),
+  // A column with words of its own (kw) says who found it and when itself: the count of duties, where a program and AI both found rows (issue #1264).
+  const own = I.map((i) => A.cols[i]).filter((c) => c.ki && c.kw),
+    kis = I.map((i) => A.cols[i]).filter((c) => c.ki && !c.kw),
+    prs = I.map((i) => A.cols[i]).filter((c) => c.pr && !(c.ki && c.kw)),
     air = !A.mark && vis.some((r) => r.ai);
-  $("kin").hidden = !(kis.length || prs.length || air);
+  $("kin").hidden = !(kis.length || prs.length || own.length || air);
   $("kin").replaceChildren(
     ...(kis.length || air
       ? [
@@ -675,6 +677,7 @@ function table() {
             "). Ikke validert. ",
         ]
       : []),
+    ...own.flatMap((c) => ["Merket ", kim(), ": " + c.h + ", " + c.kw() + " "]),
     prs.length ? prs.map((c) => c.h).join(", ") + ": funnet av et program. Ikke validert." : "",
   );
   head2(all, some);
