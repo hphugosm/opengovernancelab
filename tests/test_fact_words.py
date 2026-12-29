@@ -152,6 +152,8 @@ def test_a_fact_that_is_true_in_force_or_not_stays_when_the_law_comes_into_force
     ({"no_proof": "refused"}, []), ({"no_proof": "not_read"}, ["reason_not_known"]), ({"no_proof": "refused", "find": [PLACE]}, ["more_than_one_proof"]),
     ({"find": [{"words": ["n"]}]}, ["place_not_read"]), ({"find": [{"words": [SAID], "said": SAID}]}, ["place_not_read"]), ({"find": [{"words": [SAID], "url": "https://example.no"}]}, ["place_not_read"]),
     ({"find": [{"section_id": "s1", "words": [SAID]}]}, ["place_not_read"]),
+    ({"no_proof": "refused", "asked_on": "2026-12-29"}, []), ({"no_proof": "refused", "asked_on": "29.12.2026"}, ["asked_on_not_read"]),
+    ({"passages": [SAID], "asked_on": "2026-12-29"}, ["asked_on_not_read"]),
 ])
 def test_a_fact_has_one_proof_or_says_plainly_why_not(fact: dict, wrong: list[str]):
     assert faults({"source": "plan", "statement": "Et bygg.", **fact}) == wrong
@@ -169,6 +171,25 @@ def test_a_fact_without_proof_stops_the_build_and_the_note_counts_the_rest(tmp_p
     build = with_briefs(tmp_path / "said", brief)
     assert [c for c in build.checks if not c["passed"]] == []
     assert build.notes["kommune_brief"]["proof"] == {"facts": 6, "words": 1, "ssb": 3, "worked_out": 1, "without": ["0301 bygg: refused"]}
+
+
+def test_the_day_the_site_said_no_goes_with_the_fact_to_the_page(tmp_path: Path):
+    brief = held()
+    del brief["facts"]["bygg"]["passages"]
+    brief["facts"]["bygg"].update(no_proof="refused", asked_on="2026-12-29")
+    build = with_briefs(tmp_path, brief)
+    build.write(tmp_path / "builds")
+    facts = build.rows("kommune_brief")[0]["facts"]
+    assert next((f["no_proof"], f["asked_on"]) for f in facts if f["id"] == "bygg") == ("refused", "2026-12-29")
+    assert [f["id"] for f in facts if "asked_on" in f] == ["bygg"]
+
+
+def test_no_summary_says_regjeringen_said_no_unless_it_was_asked():
+    """Issue #1134. No program that reads for the summaries asks regjeringen.no, so «refused» needs the day somebody did."""
+    briefs = [d for line in DRAFTS.read_text("utf-8").splitlines() if (d := json.loads(line))["kind"] in ("kommune_brief", "country_brief", "ministry_brief")]
+    said = {f"{b['id']} {n}": f.get("asked_on") for b in briefs for n, f in b["facts"].items()
+            if f.get("no_proof") == "refused" and "regjeringen.no" in str(f.get("url", b["sources"][f["source"]]["url"]))}
+    assert said == {"country_brief-EAK budsjett": "2026-12-29", "kommune_brief-3212 budsjett27": "2026-12-29"}
 
 
 def test_every_fact_in_the_repositorys_summaries_has_its_proof():
@@ -285,6 +306,7 @@ def test_the_ministries_site_and_lovdata_are_never_asked():
 @pytest.mark.parametrize("fact, said, not_said", [
     ({"passages": [SAID], "proof": "words", "no_proof": None, "also": [{"title": "Tabellen", "url": "https://example.no/tabell.csv"}]}, ["Står i kilden", f"«{SAID}»", "Se også", "Tabellen"], "Ikke vist"),
     ({"passages": [], "proof": None, "no_proof": "refused", "also": []}, ["Ikke vist med kildens ord", "slipper ikke programmet vårt inn", "Åpne kilden og se selv."], "Står i kilden"),
+    ({"passages": [], "proof": None, "no_proof": "refused", "asked_on": "2026-12-29", "also": []}, ["slapp ikke programmet vårt inn da vi spurte 29.12.2026", "Åpne kilden og se selv."], "slipper ikke"),
     ({"passages": [], "proof": None, "no_proof": "not_read", "also": []}, ["Ikke vist med kildens ord", "svarte ikke da siden ble laget"], "Står i kilden"),
     ({"passages": [], "proof": None, "no_proof": "not_found", "also": []}, ["Ikke vist med kildens ord", "fant ikke igjen ordene"], "Står i kilden"),
 ])
