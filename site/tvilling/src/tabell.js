@@ -184,6 +184,7 @@ function bar() {
               placeholder: A.measures ? "Søk etter en kommune" : "Søk",
               value: S.q,
               oninput: (e) => {
+                playOut();
                 S.q = e.target.value.trim();
                 shown = 60;
                 clearTimeout(bar.t);
@@ -217,6 +218,7 @@ function bar() {
               title: "Vis bare det som er endret i perioden",
               "aria-label": "Endret i perioden",
               onclick: () => {
+                playOut();
                 S.only = S.only === "lit" ? "" : "lit";
                 narrow();
               },
@@ -481,7 +483,22 @@ function cols2() {
     else if (k > 1 && k < C3.length + 2) e.style.width = C3[k - 2] + "px";
   });
   t.style.minWidth = C3.reduce((a, b) => a + b, 0) + 46 + nameW() + 92 + "px";
+  half();
 }
+/* The last column stands still at the right, over the others. A number that is partly under it would read as another number, 25 for 25,9, so it is not shown before the whole of it is seen */
+function half() {
+  const R = $("rows"),
+    more = innerWidth > 760 && R.scrollLeft + R.clientWidth < R.scrollWidth - 2,
+    H = [...R.querySelectorAll("thead tr > *")],
+    end = H.at(-1)?.getBoundingClientRect().left,
+    at = more
+      ? H.findIndex((h) => h.classList.contains("num") && h.getBoundingClientRect().left < end && h.getBoundingClientRect().right > end)
+      : -1;
+  R.classList.toggle("more", more);
+  R.querySelectorAll(".cut").forEach((c) => c.classList.remove("cut"));
+  if (at >= 0) R.querySelectorAll("tr").forEach((t) => t.children[at]?.classList.add("cut"));
+}
+new ResizeObserver(half).observe($("rows"));
 function cell(c, r, top) {
   const v = c.f ? c.f(r) : c.v(r),
     u = c.l && c.l(r);
@@ -514,6 +531,15 @@ function cell(c, r, top) {
     );
   }
   return el("td", {}, el("span", { class: "cl", title: String(v).length > 46 ? v : null }, typeof v === "number" ? nf(v) : v));
+}
+/* The reader has begun to ask, so the play is over: the day goes to its end, else the answer would count changes up to a day picked by chance */
+function playOut() {
+  if (!playing) return;
+  playing = false;
+  held = true;
+  S.tf = null;
+  if (!A.clk) S.t = S.to;
+  mark();
 }
 function table() {
   if (playing && busy() && $("rows").querySelector("tbody tr") && table.id === A.id) {
@@ -724,6 +750,7 @@ function table() {
       N.forEach((t, k) => (t.querySelector("input").checked = checked.has(L[k].id)));
       body3.append(...N);
     }
+    half();
   };
   R.classList.toggle("sx", R.scrollLeft > 4);
   count();
