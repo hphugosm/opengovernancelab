@@ -1,3 +1,13 @@
+const ECON = "Økonomi og gjeld",
+  // the figures that say how the kommune's economy stands, before all the others
+  ECON1 = ["sparepenger", "driftsresultat", "gjeld"];
+/* From the first year to the last. A share changes by percentage points; the rest by per cent, which has no meaning from nought or below. */
+const sinceOf = (w, share) => {
+  const a = w[0],
+    b = w.at(-1);
+  if (a == null || b == null) return null;
+  return share ? b - a : a > 0 ? (b / a - 1) * 100 : null;
+};
 async function buildMin(c) {
   const M = await getKm(c);
   if (!KLINK)
@@ -54,7 +64,7 @@ async function buildMin(c) {
         w = q?.[2] || [],
         a = q?.[0] >= 3 ? KMD.f[id].h : q?.[0] >= 0 && q[0] <= 1 ? KMD.f[id].l : null;
       row("a-t-" + id, 0, f[1], {
-        temas: [T.n],
+        temas: id.startsWith("brukt-") && T.n !== ECON ? [T.n, ECON] : [T.n], // what a service costs is about the economy too
         k,
         fid: id,
         val: v,
@@ -63,7 +73,7 @@ async function buildMin(c) {
         dev: v != null && s && s[2] ? ((v - s[2]) / Math.abs(s[2])) * 100 : null,
         far: v != null && s && !q[3] ? Math.abs(v - s[2]) / (s[3] - s[1] || Math.abs(s[2]) || 1) : null,
         pl: q?.[0] ?? -1,
-        since: w[0] && w.at(-1) != null ? (w.at(-1) / w[0] - 1) * 100 : null,
+        since: sinceOf(w, f[5] === "%"),
         ask: a ? a[0][0] : null,
         here: fval(id, v),
         links: [null, KMD.f[id].u.replace("{code}", c)],
@@ -265,11 +275,19 @@ async function buildMin(c) {
         (x, r) => (r.pl < 0 ? "–" : ["Blant de laveste", "Lavere", "Omtrent likt", "Høyere", "Blant de høyeste"][r.pl]),
         { wd: 160, tip: "Hvor langt tallet ligger fra midten av kommuner på samme størrelse. Et avvik er ikke en feil." },
       ),
-      n2("Endring over tid", (r) => r.since ?? null, pc, {
-        ...off,
-        wd: 115,
-        tip: "Fra det første til det siste året vi har tall for: " + yrsW(KMD.t[0].f[0]) + ".",
-      }),
+      n2(
+        "Endring over tid",
+        (r) => r.since ?? null,
+        (x, r) => (fdef(r.fid)[5] === "%" ? sg(x, 1) + " prosentpoeng" : pc(x)),
+        {
+          ...off,
+          wd: 160,
+          tip:
+            "Fra det første til det siste året vi har tall for: " +
+            yrsW(KMD.t[0].f[0]) +
+            ". Tall som er en andel i prosent, endres i prosentpoeng. Streken betyr at endringen ikke kan regnes ut.",
+        },
+      ),
       dy("Endres neste gang", (r) => r.next ?? null, {
         tip: "Den første vedtatte endringen i regelen, eller i en av reglene tjenesten bygger på.",
       }),
@@ -406,6 +424,7 @@ async function buildMin(c) {
     noDep: 1,
     cols,
     sort: cols.findIndex((q) => q.h === "Skiller seg ut"),
+    order: (r) => (ECON1.includes(r.fid) ? 1e6 - ECON1.indexOf(r.fid) : (r.far ?? null)),
     kpis: () => deskKpis(),
     views: [
       ["Kart", "map", ""],
@@ -1167,11 +1186,11 @@ QS.min = [
     n: "Økonomi",
     t: "Har vi råd til det vi må gjøre?",
     who: "Kommunalledelse",
-    a: "Alle tall om økonomi, gjeld og ansatte, og hva hver tjeneste koster per innbygger.",
+    a: "Alle tall om økonomi, gjeld og ansatte, og hva hver tjeneste koster per innbygger. Sparepenger, resultat og gjeld står først.",
     view: "Arbeidsflate",
     kinds: ["Tall"],
-    sort: "Skiller seg ut",
-    cf: { Tema: { in: ["Økonomi og gjeld", "Kommunen som arbeidsgiver", "Bygg og energi", "Næring og arbeid"] } },
+    sort: "*",
+    cf: { Tema: { in: [ECON, "Kommunen som arbeidsgiver", "Bygg og energi", "Næring og arbeid"] } },
     cols: MSET[0],
   },
   {
