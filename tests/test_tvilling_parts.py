@@ -107,7 +107,7 @@ def test_a_column_ai_filled_keeps_its_mark_on_every_surface():
             mark = "ki: 1" if re.search(r"\bKIs?\b", words) else "pr: 1" if re.search(r"\b[Ee]t program\b", words) else ""
             # The mark stands in the same braces as the explanation.
             own = code[code.rfind("{", 0, tip.start()) : code.find("}", tip.end())]
-            assert mark in own, f"{name}: {tip[0][:90]}"
+            assert mark in own or mark == "ki: 1" and "ki: 2" in own, f"{name}: {tip[0][:90]}"
 
 
 def test_no_amount_or_count_is_written_into_a_sentence():

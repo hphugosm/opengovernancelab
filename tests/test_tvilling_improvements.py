@@ -164,3 +164,21 @@ def test_a_prototype_is_opened_by_the_name_of_its_event():
     """``protoGo`` takes the event's name in the build (``at``), which holds when the list of events changes; a place in the list opened nothing."""
     calls = re.findall(r"protoGo\(([^;]*?)\)(?:;| :|\s*\})", _file("forbedring.js") + _file("forbedring-sak.js"))
     assert calls and all(re.fullmatch(r"LIV\[[\w.]+\]\.at", c) for c in calls), calls
+
+
+def test_a_rule_is_in_a_case_for_a_reason_that_is_so():
+    """A proposal from Lovlab and an idea of AI's have no services, and were said to have a rule that governs one."""
+    said = _case("(S1.borgerreisen = { rows: some(1).map((r) => ({ ...r, e: LIV[0] })) }, S1.skjemaer = { rows: some(8) }, S1.departement = { rows: some(8).map((r, dep) => ({ ...r, dep })) }, R).map((r) => [r.imp, r.svc.length, caseRows(r).filter((x) => x.g === 'docs').map((x) => x.why.split('. ')[0])])")
+    for imp, services, whys in said:
+        for why in whys:
+            assert services or "av tjenestene" not in why, (imp, why)
+    assert ["lab", 0, ["Regelen forslaget endrer"]] in said and ["ide", 0, ["En av reglene KI har pekt på"]] in said
+
+
+def test_the_weight_is_said_to_be_that_of_ai_wherever_it_stands():
+    """The model scores, so the page says so (AGENTS.md rule 4): in the case, on the card and under the table, with the model and the day it was made."""
+    case, code = _file("forbedring-sak.js"), _file("forbedring.js")
+    picture = case[case.index("RINGS.forEach((G, i) =>"):case.index("function casePeople(")]
+    assert "r.w" not in picture, "a picture of what is counted has no weight in it"
+    assert '"KI har gitt den vekt "' in case
+    assert '"KI " + nf(r.w)' in code and "ki: 1," not in code + case, "ki: 1 names other models and another day than those of this surface"
