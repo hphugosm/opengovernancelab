@@ -490,10 +490,12 @@ async function search(asked, q) {   // asked: "alt" (everything), "section" (the
   const block = answer => { if (!answer || !answer.failed) return citationBlock((answer || {}).data);
     const node = notFetched("paragrafen du søkte etter", async () => { const now = block(await lookUp()); now ? node.replaceWith(now) : node.remove(); }); return node; };
   const citing = CITES.test(q) ? lookUp() : null;
+  // A retry can change whether to offer a spelling.
+  const retry = again => () => { if (!movedOn()) return body.data.length || citing ? again() : route(); };
   // Kommuner and services stand above the word hits (issue #462). A citation has said which section it wants, and gets none.
-  const lookThere = () => lookBeside().catch(error => error && error.failed ? { failed: true } : null);
+  const lookThere = () => besideOnce().catch(error => error && error.failed ? { failed: true } : null);
   const beside = found => { if (!found || !found.failed) return found ? besideBlock(found, q) : null;
-    const node = notFetched("tjenestene og kommunene", async () => { const now = beside(await lookThere()); now ? node.replaceWith(now) : node.remove(); }); return node; };
+    const node = notFetched("tjenestene og kommunene", retry(async () => { const now = beside(await lookThere()); now ? node.replaceWith(now) : node.remove(); })); return node; };
   const looking = citing ? null : lookThere();
   // The portal's own pages, the ministries, the bills and law decisions a reference names, and the consultations stand first (issue #1005).
   // Their code comes with the first search. A file that is gone says so in its own place, and the word hits still stand.
@@ -501,12 +503,12 @@ async function search(asked, q) {   // asked: "alt" (everything), "section" (the
   // The texts outside the sections are searched beside the sections and stand in a list of their own (issue #619). null: a build that cannot search them.
   const lookOutside = () => api("/search", { q, in: "outside_text", limit: 50 }).catch(error => error && error.failed ? { failed: true } : null);
   const asideOf = found => { if (!found || !found.failed) return found ? outsideHits(found) : null;
-    const node = notFetched("treffene utenfor paragrafene", async () => { const now = asideOf(await lookOutside()); now ? node.replaceWith(now) : node.remove(); }); return node; };
+    const node = notFetched("treffene utenfor paragrafene", retry(async () => { const now = asideOf(await lookOutside()); now ? node.replaceWith(now) : node.remove(); })); return node; };
   const lookingOutside = where === "section" ? lookOutside() : null;
   // The names, when everything is searched. A citation has said which law it wants, and gets no list of names.
   const lookNames = () => lawNames(q, FEW).catch(error => error && error.failed ? { failed: true } : null);
   const namesOf = found => { if (!found || !found.failed) return found ? nameHits(found, q) : null;
-    const node = notFetched("lovene og forskriftene med disse ordene i navnet", async () => { const now = namesOf(await lookNames()); now ? node.replaceWith(now) : node.remove(); }); return node; };
+    const node = notFetched("lovene og forskriftene med disse ordene i navnet", retry(async () => { const now = namesOf(await lookNames()); now ? node.replaceWith(now) : node.remove(); })); return node; };
   const lookingNames = all && !citing ? lookNames() : null;
   const body = await api("/search", { q, in: where, limit: 50 });
   const cited = citing ? block(await citing) : null;

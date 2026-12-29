@@ -35,6 +35,7 @@ const context = vm.createContext({ document, console, location: { hash: "" } });
 const code = [
   "core.js",
   "front.js",
+  "spelling.js",
   "find.js",
   "ownpages.js",
   "history.js",
