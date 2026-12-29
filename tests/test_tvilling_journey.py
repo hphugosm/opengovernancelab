@@ -185,7 +185,7 @@ console.log(JSON.stringify([formMin(), loadOf(['a', 'b', 'c', 'd', 'e', 'f'], (s
 
 
 def test_the_prototype_for_a_sick_child_follows_the_words_of_the_law():
-    """Folketrygdloven §§ 9-2, 9-5, 9-6, 9-10, 9-11 and 9-16, and helse- og omsorgstjenesteloven § 7-2 a, as they stand in the data on 29 December 2026."""
+    """Folketrygdloven §§ 9-2, 9-5, 9-6, 9-10, 9-11 and 9-16, and helse- og omsorgstjenesteloven §§ 7-1, 7-2 and 7-2 a, as they stand in the data on 29 December 2026."""
     code = (SRC / "liv-sykt.js").read_text("utf-8")
     program = _part("liv-full.js", "const ruleOf", "const FULL") + code[code.index("const FTRL"): code.index("FULL.syktbarn =")] + """
 const at = (o) => Object.fromEntries(sykRules({...SYK0, sent: true, last: true, two: false, ...o}).map((r) => [r.id, [r.fit, r.gives]]));
@@ -194,7 +194,9 @@ console.log(JSON.stringify([at({}), at({other: 15}), at({other: 31}), at({other:
     assert plain["pleie"] == ["ja", "100 % pleiepenger"] and part["pleie"] == ["ja", "60 % pleiepenger"]
     assert much["pleie"][0] == "nei", "less than 20 per cent is not paid"
     assert night["pleie"] == ["ja", "100 % pleiepenger"], "the night makes an exception from the hours"
-    assert grown["pleie"][0] == grown["koord"][0] == grown["forh"][0] == "nei" and grown["omsorg"][0] == "vurder"
+    assert grown["pleie"][0] == grown["forh"][0] == "nei" and grown["omsorg"][0] == "vurder"
+    assert plain["koord"] == ["ja", "Én barnekoordinator og én plan"]
+    assert grown["koord"] == ["ja", "Én koordinator og én plan. Barnekoordinatoren gjelder til 18 år"], "only the child's own coordinator ends at 18"
     assert plain["omsorg"][1].startswith("20 dager") and alone["omsorg"][1].startswith("50 dager") and unsure["omsorg"][1].startswith("10 dager")
     assert unsure["koord"][0] == unsure["oppl"][0].replace("nei", "vurder") == "vurder" and out["pleie"][0] == "nei" and jobless["pleie"][0] == "vurder"
     assert unsent["pleie"][0] == "vurder" and teen["omsorg"][0] == "nei" and alone_wish["koord"][0] == "nei"
@@ -375,3 +377,40 @@ def test_a_law_with_a_section_without_words_can_be_read_in_full():
     """662 of the texts have one: the whole law gave way at it."""
     code = (SRC / "reise.js").read_text("utf-8")
     assert 'prose = (t) => (t || "").split(' in code and 'const L = (t || "").split(' in code
+
+
+def test_local_regulations_are_not_called_services_and_what_is_under_a_law_is_not_called_rules():
+    code = (SRC / "reise.js").read_text("utf-8")
+    assert '"lokale forskrifter bygger på loven"' in code and '"lokale forskrifter bygger på den"' in code
+    assert "tjenester bygger på" not in code and '["dokumenter under",' in code and '"regler under"' not in code
+
+
+def test_a_change_without_a_day_says_so():
+    code = "const num = Number, say = (d) => 'dag ' + d;" + _part("reise.js", "const firstDay", "async function tell(")
+    assert _run(code + "console.log(JSON.stringify([[[null]], [[null], ['20280101'], ['20270101']]].map(firstDay)));") == ["Dagen er ikke fastsatt.", "Den første fra dag 20270101."]
+
+
+def test_the_first_press_on_a_step_opens_the_one_it_names():
+    code = "let went = []; const setLev = (i) => went.push(['step', i]), ride = (...a) => went.push([a[0], a[3]]), RV = {id: null, hot: 0, nb: [{id: 'd1'}]};" + _part("reise-rom.js", "const levGo", "/* One step in")
+    assert _run(code + "[1, 3, 4, 0].forEach(levGo); RV.id = 'd1'; levGo(3); console.log(JSON.stringify(went));") == [["d1", 1], ["d1", 3], ["d1", 4], ["step", 0], ["step", 3]]
+    assert "onclick: () => levGo(i)" in (SRC / "reise-rom.js").read_text("utf-8")
+
+
+def test_a_body_that_needs_no_statement_waits_for_the_hospital_until_one_says_yes():
+    """Both sides of the prototype say the same. A yes is asked for first when there is a button for it."""
+    code = "const FP = {unasked: ['Reise']}, FS = {dec: {}};" + _part("liv-full.js", "const fullSet", "  SWORD = ").rstrip().rstrip(",") + """;
+const at = (sent, yes, body) => { Object.assign(FS, {sent, share: {Nav: yes, Reise: yes}}); return [fullStat({id: 'x', fit: 'ja', body}), fullHas(body)]; };
+console.log(JSON.stringify([at(false, false, 'Reise'), at(false, true, 'Reise'), at(true, false, 'Reise'), at(false, true, 'Nav'), at(true, true, 'Nav')]));"""
+    assert _run(code) == [["lege", False], ["ja", True], ["dele", False], ["lege", False], ["ja", True]]
+    full = (SRC / "liv-full.js").read_text("utf-8")
+    assert full.count("fullHas(k) ?") == 2 and '" trakk tilbake vedtaket: "' in full, "and a decision that is taken back is not logged as a new one"
+
+
+def test_an_event_has_every_body_that_gives_its_services_and_says_where_the_appeal_is_not_known():
+    """A service may name its body in another way than the list of bodies does. What is not known of one service is never covered by what is known of another."""
+    code = """const times = (n, a, b) => n + ' ' + (n === 1 ? a : b), ORG = {o: [['Nav'], ['Helsedirektoratet'], ['Departementet']], s: [[[0, 'u']], [[2, 'a'], [1, 'u']]]}, orgAt = (n) => ORG.o.findIndex((o) => o[0] === n);
+const RG = {slug: new Map([['a', 0], ['b', 1]]), err: new Map()}, LIV = [{s: ['a', 'b']}], docOf = () => null, surf = () => ({rows: [{base: []}, {base: []}]});
+const WD = {tj: [{law: [], ro: {u: ['Nav'], kn: ['Statsforvalteren']}}, {law: [], ro: {u: ['Helsenorge (Helsedirektoratet)'], kn: ['Vet ikke']}}]};
+""" + _part("liv.js", "const EVB", "  /* From one body to the next").rstrip().rstrip(",") + ";\nconst f = evFlow(0);\nconsole.log(JSON.stringify([[...orgsOf(f)].map(([o, K]) => [o, [...K]]), klSay(f), appealOf(1)]));"
+    assert _run(code) == [[[0, [0]], [1, [1]]], "Statsforvalteren. Vi har ikke funnet hvem det er for 1 av 2 tjenester.", []]
+    assert 'appealOf(RG.slug.get(s)).join(", ") || "Vet ikke"' in (SRC / "liv-proto.js").read_text("utf-8")

@@ -128,19 +128,22 @@ const popA = (y) => {
           : "én hver " + nf(m / 1440) + ". dag";
   };
 /* ---- Who one meets ---- */
-const EVB = new Map();
+const EVB = new Map(),
+  /* Those who decide an appeal on a service, as far as they are found */
+  appealOf = (k) => (WD.tj[k].ro.kn || []).filter((n) => n !== "Vet ikke");
 function evFlow(i) {
   if (EVB.has(i)) return EVB.get(i);
   const e = LIV[i],
     K = e.s.map((s) => RG.slug.get(s)).filter((k) => k != null),
     who = new Map(),
     law = new Set(),
-    kl = new Set(),
+    kl = new Map(),
     err = new Set();
   for (const k of K) {
     const q = WD.tj[k];
     for (const u of q.ro.u.length ? q.ro.u : ["Vet ikke"]) who.has(u) ? who.get(u).push(k) : who.set(u, [k]);
-    for (const n of q.ro.kn || []) kl.add(n);
+    const at = appealOf(k);
+    for (const n of at.length ? at : [""]) kl.has(n) ? kl.get(n).push(k) : kl.set(n, [k]);
     for (const x of q.law) if (docOf(x[0]) != null) law.add(docOf(x[0]));
     for (const d of surf("tjenester").rows[k].base) law.add(d);
   }
@@ -151,13 +154,32 @@ function evFlow(i) {
     K,
     who: [...who].sort((a, b) => b[1].length - a[1].length),
     law: [...law],
-    kl: [...kl].filter((n) => n !== "Vet ikke"),
+    kl: [...kl.keys()].filter(Boolean),
+    kl0: kl.get("") || [], // those where nobody is found who decides the appeal
     err: [...err],
   };
   EVB.set(i, f);
   return f;
 }
-const bodiesOf = (f) => f.who.filter(([n]) => n !== "Vet ikke"),
+const klSay = (f) =>
+    [
+      f.kl.length ? f.kl.join(", ") + "." : "",
+      f.kl0.length ? "Vi har ikke funnet hvem det er for " + f.kl0.length + " av " + times(f.K.length, "tjeneste", "tjenester") + "." : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
+  bodiesOf = (f) => f.who.filter(([n]) => n !== "Vet ikke"),
+  /* The same bodies by their place in ORG, each with its services. A service can name its body in another way than the list does; then the list says who gives it. */
+  orgsOf = (f) => {
+    const m = new Map();
+    for (const [w, K] of bodiesOf(f))
+      for (const k of K) {
+        const j = orgAt(w);
+        for (const o of j >= 0 ? [j] : (ORG.s[k] || []).filter((x) => x[1].includes("u")).map((x) => x[0]))
+          m.has(o) ? m.get(o).add(k) : m.set(o, new Set([k]));
+      }
+    return m;
+  },
   /* From one body to the next, as many times as it happens in a year. At the most, for not everyone meets them all. */
   handOvers = (i) => (evN(LIV[i]) ? evN(LIV[i]) * Math.max(0, bodiesOf(evFlow(i)).length - 1) : null);
 /* ---- People who are thought up: one for each part of life. The rest is what SSB says of those of the same age. Nobody is meant. ---- */
@@ -407,7 +429,7 @@ function tellLiv(id, lev) {
           ),
         ),
       ),
-      f.kl.length ? el("p", {}, el("b", {}, "Klagen går til: "), f.kl.join(", ") + ".") : null,
+      f.K.length ? el("p", {}, el("b", {}, "Klagen går til: "), klSay(f)) : null,
       f.err.length
         ? el(
             "p",
@@ -485,11 +507,7 @@ function livTies(id, add) {
       const u = WD.tj[k].ro.u[0];
       add("s" + k, u && u !== "Vet ikke" ? "hos " + u : "møter deg her", 100 - j, 1);
     });
-    bodiesOf(f).forEach(
-      ([w, K]) =>
-        ORG.o.findIndex((o) => o[0] === w) >= 0 &&
-        add("n" + ORG.o.findIndex((o) => o[0] === w), times(K.length, "tjeneste her", "tjenester her"), K.length, 1),
-    );
+    for (const [o, K] of orgsOf(f)) add("n" + o, times(K.size, "tjeneste her", "tjenester her"), K.size, 1);
     const c = new Map();
     for (const k of f.K) for (const d of new Set([...surf("tjenester").rows[k].base])) c.set(d, (c.get(d) || 0) + 1);
     for (const [d, m] of c) if (DATA.docs[d][1] < 3) add("d" + d, times(m, "tjeneste bygger på den", "tjenester bygger på den"), m, 1);
@@ -524,16 +542,13 @@ function livTies(id, add) {
         more(svc, s, i);
         for (const d of new Set(surf("tjenester").rows[s].base)) more(law, d, s);
       }
-      for (const [w, K] of bodiesOf(f)) for (const s of K) more(org, w, s);
+      for (const [o, K] of orgsOf(f)) for (const s of K) more(org, o, s);
     }
     for (const [s, E] of svc)
       add("s" + s, E.size > 1 ? "for " + E.size + " av hendelsene her" : "når det skjer: " + low(LIV[[...E][0]].w), 20 * E.size, 1);
     for (const [d, K] of law)
       if (DATA.docs[d][1] < 3) add("d" + d, times(K.size, "tjeneste her bygger på den", "tjenester her bygger på den"), K.size, 1);
-    for (const [w, K] of org) {
-      const j = ORG.o.findIndex((o) => o[0] === w);
-      if (j >= 0) add("n" + j, times(K.size, "tjeneste her", "tjenester her"), K.size, 1);
-    }
+    for (const [j, K] of org) add("n" + j, times(K.size, "tjeneste her", "tjenester her"), K.size, 1);
     FOLK.s.forEach(
       (v, j) =>
         atAge(v.rate, a) > 0.02 &&
@@ -573,8 +588,8 @@ function livTies(id, add) {
         );
     });
     LIV.forEach((e, i) => {
-      const q = bodiesOf(evFlow(i)).find(([w]) => w === ORG.o[n][0]);
-      if (q) add("h" + i, times(q[1].length, "tjeneste i hendelsen", "tjenester i hendelsen"), q[1].length, 1);
+      const K = orgsOf(evFlow(i)).get(n);
+      if (K) add("h" + i, times(K.size, "tjeneste i hendelsen", "tjenester i hendelsen"), K.size, 1);
     });
     const k = RG.dep0.findIndex((r) => r.name === ORG.o[n][0]);
     if (k >= 0) add("m" + k, "departementet med pengene", 1e5);
@@ -585,7 +600,7 @@ function tellOrg(id, lev) {
   const n = +id.slice(1),
     L = ORG.s.map((x, k) => [k, x.find((q) => q[0] === n)?.[1]]).filter((x) => x[1]),
     c = (r) => L.filter((x) => x[1].includes(r)).length,
-    ev = LIV.map((_, i) => i).filter((i) => bodiesOf(evFlow(i)).some(([w]) => w === ORG.o[n][0])),
+    ev = LIV.map((_, i) => i).filter((i) => orgsOf(evFlow(i)).has(n)),
     f = fact([
       ["tjenester den gir", some(c("u"))],
       ["har ansvaret for", some(c("a"))],
@@ -620,8 +635,8 @@ function tellOrg(id, lev) {
   ];
 }
 /* ---- To follow one person: event by event, with what is gathered on the way ---- */
-/* The river and the one who is followed need height: in a low pane they open over the whole window */
-const roomy = () => rH < 620 && !small() && !$("app").matches(".full") && $("full").click();
+/* The river, the one who is followed and a prototype need room: in a low or narrow pane they open over the whole window. On a phone the pane is as wide as the window. */
+const roomy = () => (rH < 620 || small()) && innerWidth > 760 && !$("app").matches(".full") && $("full").click();
 function walkStart(p, a) {
   roomy();
   RV.walk = {
