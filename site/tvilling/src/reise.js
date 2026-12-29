@@ -202,7 +202,7 @@ function refsOf(i, j) {
     R2 = [];
   let last = null,
     end = 0;
-  for (const m of t.matchAll(/([\wæøåÆØÅ-]*)\s*§§?\s*(\d+[a-z]?(?:-\d+)?(?:\s[a-z](?=[.,;)])|\s[a-hj-z](?=\s))?)/g)) {
+  for (const m of t.matchAll(/([\wæøåÆØÅ-]*)\s*§§?\s*(\d+[a-zA-Z]?(?:-\d+)?(?:\s[a-z](?=[.,;)])|\s[a-hj-z](?=\s))?)/g)) {
     const w = m[1]
         .toLowerCase()
         .replace(/lovas?$/, "lova")
