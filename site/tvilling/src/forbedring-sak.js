@@ -7,10 +7,10 @@ const HOWS =
   howsOf = (r) => (r.imp === "folk" ? "Du har skrevet forslaget selv. " : "") + HOWS,
   /* What the weight is made of: [most it can give, what it is, how it is said] */
   WEIGH = {
-    tid: [40, "Tid", "Timer folk bruker på skjemaer i året"],
-    org: [20, "Overhead", "Koordinering, gjentakelser og dobbeltsjekk i året"],
-    feil: [25, "Mulige feil i reglene", "Feil KI mener kan gi gale svar, tyngst først"],
-    vidt: [15, "Rekkevidde", "Regler, tjenester og livshendelser som henger på"],
+    tid: [WEIGHTS.most.tid, "Tid", "Timer folk bruker på skjemaer i året"],
+    org: [WEIGHTS.most.org, "Overhead", "Koordinering, gjentakelser og dobbeltsjekk i året"],
+    feil: [WEIGHTS.most.feil, "Mulige feil i reglene", "Feil KI mener kan gi gale svar, tyngst først"],
+    vidt: [WEIGHTS.most.vidt, "Rekkevidde", "Regler, tjenester og livshendelser som henger på"],
   },
   /* Every tenfold counts as much as the one before: a million hours is not a thousand times as important as a thousand */
   tens = (x, top) => clamp(Math.log10(1 + Math.max(0, x)) / top, 0, 1);
@@ -28,13 +28,13 @@ function impWeigh(r) {
   r.hours = hours;
   r.over = over;
   r.parts = {
-    tid: WEIGH.tid[0] * tens(hours, 6),
-    org: WEIGH.org[0] * tens(over, 7),
+    tid: WEIGH.tid[0] * tens(hours, WEIGHTS.tenfolds.tid),
+    org: WEIGH.org[0] * tens(over, WEIGHTS.tenfolds.org),
     feil: Math.min(
       WEIGH.feil[0],
-      F.reduce((n, f) => n + ({ 1: 8, 2: 3 }[f.w] || 1), 0),
+      F.reduce((n, f) => n + (WEIGHTS.error[f.w] || WEIGHTS.error[3]), 0),
     ),
-    vidt: WEIGH.vidt[0] * tens(under + r.svc.length * 5 + r.ev.length * 20, 3.3),
+    vidt: WEIGH.vidt[0] * tens(under + r.svc.length * WEIGHTS.reach.service + r.ev.length * WEIGHTS.reach.event, WEIGHTS.tenfolds.vidt),
   };
   r.w = Math.round(Object.values(r.parts).reduce((a, b) => a + b, 0));
 }
@@ -567,7 +567,14 @@ const caseData = (r) => ({
   forslag: r.fix,
   mennesker_i_aaret: r.n || null,
   timer_i_aaret: r.hours || null,
-  kis_vekting: { sum: r.w, plass: r.place, deler: r.parts },
+  kis_vekting: {
+    sum: r.w,
+    plass: r.place,
+    deler: r.parts,
+    generated_by: WEIGHTS.generated_by,
+    written_on: WEIGHTS.written_on,
+    review_status: WEIGHTS.review_status,
+  },
   veier: waysOf(r).map((w) => ({ navn: w.t, hva: w.s, for: w.pro, mot: w.con, ki_ville_begynt_her: !!w.best })),
   neste_steg: stepsOf(r).map(([hvem, hva]) => ({ hvem, hva })),
   beroert: Object.fromEntries(

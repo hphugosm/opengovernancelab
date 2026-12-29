@@ -46,7 +46,7 @@ WAY = _file("senere.js")[_file("senere.js").index("const IMPWAY = "):]   # what 
 def _case(what: str, own: str = "[]"):
     if not shutil.which("node"):
         pytest.skip("node is not here")
-    done = run_node((FRAME % (WAY + _file("forbedring.js") + _file("forbedring-sak.js"), what)).replace("store = {}", "store = { own: " + own + " }"))
+    done = run_node((FRAME % (WAY + _file("forbedring-vekter.js") + _file("forbedring.js") + _file("forbedring-sak.js"), what)).replace("store = {}", "store = { own: " + own + " }"))
     assert done.returncode == 0, done.stderr[-900:]
     return json.loads(done.stdout)
 
@@ -54,7 +54,7 @@ def _case(what: str, own: str = "[]"):
 def _rows() -> list[dict]:
     if not shutil.which("node"):
         pytest.skip("node is not here")
-    done = run_node(FRAME % (WAY + _file("forbedring.js") + _file("forbedring-sak.js"), "R.map((r) => ({ t: r.imp, n: r.name, step: r.step, kk: r.kk, deps: r.deps, docs: r.docs, svc: r.svc, ev: r.ev, forms: r.forms, err: r.err, sol: r.sol.length, k: r.spec.k, sign: !!r.sign }))"))
+    done = run_node(FRAME % (WAY + _file("forbedring-vekter.js") + _file("forbedring.js") + _file("forbedring-sak.js"), "R.map((r) => ({ t: r.imp, n: r.name, step: r.step, kk: r.kk, deps: r.deps, docs: r.docs, svc: r.svc, ev: r.ev, forms: r.forms, err: r.err, sol: r.sol.length, k: r.spec.k, sign: !!r.sign }))"))
     assert done.returncode == 0, done.stderr[-900:]
     return json.loads(done.stdout)
 
@@ -182,3 +182,25 @@ def test_the_weight_is_said_to_be_that_of_ai_wherever_it_stands():
     assert "r.w" not in picture, "a picture of what is counted has no weight in it"
     assert '"KI har gitt den vekt "' in case
     assert '"KI " + nf(r.w)' in code and "ki: 1," not in code + case, "ki: 1 names other models and another day than those of this surface"
+
+
+def test_the_weights_say_who_chose_them_and_the_build_stops_without(tmp_path):
+    from ogl_publish.tvilling import check
+
+    assert check.unmarked_weights(SRC.parent) == [] and check.unmarked_weights(tmp_path) == [], "and a site without the workbench has none"
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "forbedring-sak.js").write_text("", "utf-8")
+    marked = _file("forbedring-vekter.js")
+    for text in ("", marked.replace('"unreviewed"', '"reviewed"'), marked.replace("generated_by", "by")):
+        (tmp_path / "src" / "forbedring-vekter.js").write_text(text, "utf-8")
+        assert check.unmarked_weights(tmp_path), "a mark is gone"
+
+
+def test_what_a_reader_takes_along_has_the_marks_and_the_page_says_the_same():
+    marks = _case("[WEIGHTS.generated_by, WEIGHTS.written_on, WEIGHTS.review_status]")
+    said = _file("forbedring-sak.js")
+    assert all(f"{m}: WEIGHTS.{m}" in said for m in ("generated_by", "written_on", "review_status"))
+    assert f'OPUS = "{marks[0]["model"]} {marks[0]["version"]}"' in _file("forslag.js")
+    year, month, day = marks[1].split("-")
+    assert month == "12" and f'LDAY = "{int(day)}. desember {year}"' in _file("senere.js")
+    assert not re.search(r"WEIGH\w*\.\w+(?:\[0\])? \* \d|\[\d+, \"", said), "no weight stands outside the marked ones"
