@@ -20,7 +20,6 @@ from test_portal_reader import NODE, ROOT
 pytestmark = pytest.mark.skipif(NODE is None, reason="node is needed to run the page's code")
 SRC = ROOT / "site/portal/src"
 PAGE = (SRC / "workbench_citizen.js").read_text("utf-8")
-LAWS = Path(os.environ.get("NLOD_PACK") or "/tmp/nlod/gjeldende-lover.tar.bz2")
 FOLKETRYGDLOVEN, AMENDING_ACT = "1997-02-28-19", "nl/nl-20250620-038.xml"
 WAYS = re.search(r"const workbenchWays = .+?\n}\)\(\);\n", (SRC / "workbench_ways.js").read_text("utf-8"), re.S).group(0)
 QUOTED = re.search(r"async function quotedRule.+?\n}\n", (SRC / "workbench_ways.js").read_text("utf-8"), re.S).group(0)
@@ -202,33 +201,40 @@ def coming_wording_of_21_12(pack: Path) -> str:
     return "\n".join(words)
 
 
-def coming_quotes() -> list[str]:
+def coming_quotes() -> list[tuple[str, str, str]]:
+    """Every coming wording in the appeal rules, with the act and the section it is for."""
     quotes = []
     for line in map(json.loads, (ROOT / "core/publish/drafts/appeal_rules.jsonl").read_text("utf-8").splitlines()):
         for rule in line["rules"]:
             for part in ("body", "deadline", "send_to", "no_appeal", "instead", "also"):
                 if part in rule:
-                    quotes.extend(p["coming_quote"] for p in rule[part]["passages"] if "coming_quote" in p)
+                    quotes.extend((p["document"], p["section"], p["coming_quote"]) for p in rule[part]["passages"] if "coming_quote" in p)
     return quotes
 
 
-@pytest.mark.skipif(not LAWS.exists(), reason="Lovdata's pack of laws is not here")
 def test_the_quoted_rules_and_coming_wordings_stand_in_the_pinned_pack():
     """QA on PR 1329: the quotes are held against Lovdata's pinned pack, not against a copy of the same sentences."""
+    pack = Path(os.environ.get("NLOD_PACK") or "/tmp/nlod/gjeldende-lover.tar.bz2")
+    if not pack.exists():
+        pytest.skip("Lovdata's pack of laws is not here")
     rules = letter_rules()
     current, coming = [], []
     for rows in rules.values():
         for section_id, wordings, _lead in rows:
             first, *rest = [wordings] if isinstance(wordings, str) else wordings
             current.append((section_id, first))
-            coming.extend(rest)
-    texts = section_texts(LAWS, {section_id for section_id, _ in current})
+            coming.extend((section_id, words) for words in rest)
+    quotes = coming_quotes()
+    # Pinned, so that a rule the reader above misses, or one that is taken away, is seen. Change the numbers with the rules.
+    assert (len(current), len(coming), len(quotes)) == (26, 2, 4)
+    # The amending act is read for § 21-12 only: a coming wording for another section needs its own act read here.
+    assert {section_id for section_id, _ in coming} == {SECTION_21_12}
+    assert {(document, section) for document, section, _ in quotes} == {(f"LOV-{FOLKETRYGDLOVEN}", "21-12")}
+    texts = section_texts(pack, {section_id for section_id, _ in current})
     missing = [(section_id, words) for section_id, words in current if one_line(words) not in one_line(texts.get(section_id) or "")]
     assert missing == [], missing
-    wording = coming_wording_of_21_12(LAWS)
-    quotes = coming_quotes()
-    assert coming and quotes
-    gone = [words for words in (*coming, *quotes) if one_line(words) not in one_line(wording)]
+    wording = coming_wording_of_21_12(pack)
+    gone = [words for *_, words in (*coming, *quotes) if one_line(words) not in one_line(wording)]
     assert gone == [], gone
 
 
