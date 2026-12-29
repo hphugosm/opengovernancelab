@@ -315,7 +315,7 @@ const under1 = () => {
 /* The colour, with a shape and a word of its own for those who do not see it */
 const lamp = (f) => el("span", { class: "fit " + f[1] }, el("i", { "aria-hidden": "true" }), f[2]),
   // To the nearest thousand, or hundred, and never to nought.
-  about = (n) => {
+  aboutN = (n) => {
     const step = n < 1000 ? 100 : 1000,
       whole = Math.max(100, Math.round(n / step) * step);
     return nf(whole);
@@ -337,7 +337,7 @@ function fitNow() {
       "p",
       { class: "soft" },
       "Omtrent " +
-        about(tokensOf(n)) +
+        aboutN(tokensOf(n)) +
         " tokens (biter av ord, slik KI teller)" +
         (S0.size ? " med lovteksten, forskriftene under og det myndighetene har skrevet." : ".") +
         (S0.size && !DATA.nc ? " Rundskriv og kommentarer er ikke regnet med ennå, så filen kan bli større." : ""),
@@ -474,7 +474,7 @@ async function pack() {
         "p",
         { class: "soft" },
         "Omtrent " +
-          about(tokensOf(len)) +
+          aboutN(tokensOf(len)) +
           " tokens (biter av ord, slik KI teller), eller " +
           nf(pages) +
           (pages > 1 ? " sider" : " side") +
@@ -598,7 +598,7 @@ async function pack() {
                         nm(i),
                         el("small", {}, KIND[DATA.docs[i][1]][0] + (under.has(i) ? ", under " + nm(under.get(i)) : "")),
                       ),
-                      el("span", { class: "num" }, about(tokensOf(sizeOf(i)))),
+                      el("span", { class: "num" }, aboutN(tokensOf(sizeOf(i)))),
                     ),
                   ),
                 ),

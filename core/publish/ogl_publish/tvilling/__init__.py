@@ -104,6 +104,6 @@ def write(out: Path, site: Path, portal_site: Path, pack_folder: Path | None = N
 
     page, later = served(site)
     files.put("index.html", page.encode("utf-8"))
-    if later:
-        raise TvillingError("site/tvilling names parts that come later, and /tvilling/ has no place for them yet")
+    for name, text in later.items():  # what the page fetches when it is opened (issue #1072)
+        files.put(name, text.encode("utf-8"))
     return {"files": len(files.written), "bytes": sum(files.written.values()), "largest": max(files.written.items(), key=lambda item: item[1]), "missing": len(missing)}

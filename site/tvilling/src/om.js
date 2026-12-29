@@ -894,9 +894,14 @@ function setDay() {
   try {
     SIX = await sixFile;
     await readSol();
-    addSolutions();
+    await addSolutions();
     U.push(...sixSurfaces());
     addForms();
+    if (!hasJourney())
+      NAV.splice(
+        NAV.findIndex((n) => n[0] === "Borgerreisen"),
+        1,
+      );
     moreViews();
     addRoles();
     KOM = await komFile;
@@ -914,7 +919,7 @@ function setDay() {
     addBills();
     addWho();
     addAlts();
-    if (ABOUT?.missing?.some((m) => m.file === "forenkling.json")) NAV[1][1] = NAV[1][1].filter((id) => id !== EASY);
+    if (ABOUT?.missing?.some((m) => m.file === "forenkling.json")) for (const n of NAV) n[1] = n[1].filter((id) => id !== EASY);
     if (store.lock) await putMin(store.lock);
     else if (store.last?.Kommune === "min") await readyMin();
   } catch (e) {

@@ -55,7 +55,7 @@ function coneLay(rows, top, sm, jump) {
   let part;
   if (cut && add(am) > 0) {
     const W2 = am.map(() => false);
-    for (let more = true; more;) {
+    for (let more = true; more; ) {
       const pool = add(am.map((a, i) => (W2[i] ? 0 : a))) || 1,
         rest = 1 - W2.filter(Boolean).length * LEAST;
       part = am.map((a, i) => (W2[i] ? LEAST : (a / pool) * rest));
@@ -688,7 +688,7 @@ function coneLights() {
 let held = !!window.__hold;
 function autoplay() {
   if (calm || held || (A.notime && !A.clk) || (A.yearly && A.yearly.length < 2) || S.to <= S.from) return;
-  if (A.id !== "tvillingen") return;
+  if (A.id !== "tvillingen" || A.clk === "life") return; // the years ahead run when the reader starts them
   S.t = S.tf = S.from;
   playing = true;
   last = 0;
@@ -1165,6 +1165,7 @@ async function route() {
   if (h.startsWith("v-")) {
     try {
       const o = await unpack64(h);
+      if (o.i === "borgerreisen") await lifeGate();
       if (!A) open(o.i);
       putView(o);
     } catch {
@@ -1173,6 +1174,7 @@ async function route() {
     }
   } else {
     if (h === EASY) await readyEasy();
+    if (h === "borgerreisen") await lifeGate();
     open(h);
   }
 }
@@ -1800,11 +1802,13 @@ $("full").onclick = () => {
   try {
     on ? document.documentElement.requestFullscreen?.().catch(() => {}) : document.fullscreenElement && document.exitFullscreen();
   } catch {}
+  wake();
 };
 addEventListener("fullscreenchange", () => {
   if (!document.fullscreenElement && $("app").classList.contains("full")) {
     $("app").classList.remove("full");
     sign2($("full"), "full", "Fullskjerm");
+    wake();
   }
 });
 $("dx").onclick = () => (osel ? pickLag(osel.k === "oil" ? { oil: OS.rows.find((r) => r.name === osel.name) } : osel) : sel && choose(sel));
@@ -1903,10 +1907,11 @@ const fit = new ResizeObserver(() => {
     if (A) layout(true);
   }
 });
-/* ---- The six surfaces of the prototype: Tvillingen, Lovverk, Tjenester, Departement, Kommune and SIM Norge. A surface may have parts. Every part is a surface to the
+/* ---- The surfaces: Tvillingen, Borgerreisen, Lovverk, Tjenester, Departement, Kommune and SIM Norge. A surface may have parts. Every part is a surface to the
    frame, so each keeps its own choices. ---- */
 const NAV = [
     ["Tvillingen", ["tvillingen"]],
+    ["Borgerreisen", ["borgerreisen"]],
     ["Lovverk", ["lover", "lovendringer", "stortinget", "feil", "forenkling", "lovlab"]],
     ["Tjenester", ["tjenester", "skjemaer", "losninger"]],
     ["Forvaltningen", ["departement"]],

@@ -477,3 +477,16 @@ console.log(JSON.stringify(Object.keys(EZ.signs).map((sign) => [sign, ezWhat({si
     rows = json.loads(done.stdout)
     assert {r[0] for r in rows} == set(simple.SIGNS) and all(r[1].startswith("Spør departementet") and not step._REPEALS.search(r[1]) for r in rows)
     assert all(r[2] == said[r[0]]["what"] for r in rows) and step._REPEALS.search(said["year_over"]["what"])
+
+
+def test_a_build_without_the_file_leaves_the_surface_out_of_the_menu_wherever_it_stands():
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    src = ROOT / "site/tvilling/src"
+    [line] = [x for x in (src / "om.js").read_text("utf-8").splitlines() if '"forenkling.json"' in x and "NAV" in x]
+    nav = re.search(r"const (NAV = \[.*?\n  \]),", (src / "pyramide.js").read_text("utf-8"), re.S)[1]
+    program = f"const EASY = 'forenkling', ABOUT = {{missing: [{{file: 'forenkling.json'}}]}}, {nav}, all = NAV.flatMap((n) => n[1]);\n{line}\nconsole.log(JSON.stringify([all, NAV.flatMap((n) => n[1])]));"
+    done = run_node(program, timeout=30)
+    assert done.returncode == 0, done.stderr[-800:]
+    before, after = json.loads(done.stdout)
+    assert "forenkling" in before and after == [x for x in before if x != "forenkling"]

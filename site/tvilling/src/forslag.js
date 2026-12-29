@@ -30,8 +30,9 @@ const kim = () => {
   // Who wrote it, in words where it stands (AGENTS.md, rule 4): the sign, and beside it the model, the date and that no one has checked it.
   OPUS = "Claude Opus 5.6",
   kiWords = (when = "28. desember 2026", model = OPUS) => "Laget av KI (" + model + ", " + when + "). Ikke validert",
-  kib = (what, when, model) => el("span", { class: "kig" }, kiSign(what, when, model), el("small", { class: "kiw" }, kiWords(when, model))),
-  kiSign = (what, when = "28. desember 2026", model = OPUS) =>
+  kib = (what, when, model, from) =>
+    el("span", { class: "kig" }, kiSign(what, when, model, from), el("small", { class: "kiw" }, kiWords(when, model))),
+  kiSign = (what, when = "28. desember 2026", model = OPUS, from = "Tall, datoer og lenker kommer fra kildene.") =>
     el(
       "button",
       {
@@ -47,7 +48,7 @@ const kim = () => {
             el("b", {}, "Laget av KI"),
             el("p", {}, what || "KI har lest dataene på siden. En hypotese er noe som kan være verdt å undersøke, ikke et svar."),
             el("p", {}, "Ingen har kontrollert det ennå. Du bestemmer."),
-            el("p", { class: "soft" }, model + ", " + when + ". Tall, datoer og lenker kommer fra kildene."),
+            el("p", { class: "soft" }, model + ", " + when + ". " + from),
           );
           p.showPopover();
           const h = p.offsetHeight,

@@ -1,5 +1,7 @@
 /* ---- The four surfaces. Each gives only its words, its rows, its key figures and its pictures. The frame does the rest. ---- */
-const inPeriod = (r) => r.hits.filter((h) => h >= S.from && h <= S.t).length,
+/* The surface's own period, also when a picture runs on a clock of years to come */
+const ownP = () => (A?.clk === "life" && S.own ? S.own : S),
+  inPeriod = (r) => r.hits.filter((h) => h >= ownP().from && h <= ownP().t).length,
   srcName = (u) =>
     /lovdata/.test(u)
       ? "Lovdata"

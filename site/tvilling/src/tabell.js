@@ -122,7 +122,7 @@ function through(r, skip) {
     whoOk(r) &&
     fltOk(r) &&
     (!S.city || r.level !== "b" || r.fylke === S.city) &&
-    (skip?.role === "kind" || S.kinds.has(r.kind)) &&
+    (skip?.role === "kind" || (r.kk || [r.kind]).some((k) => S.kinds.has(k))) &&
     (skip?.role === "dep" || S.dep === "" || r.dep === +S.dep) &&
     (skip?.role === "area" || !A.area || !S.area || r.area === S.area) &&
     Object.entries(S.cf || {}).every(([h, f]) => {
@@ -274,7 +274,7 @@ function pills() {
   const P2 = [];
   for (const c of A.cols) {
     const f = fOf(c);
-    if (f && !(c.role === "kind" && (A.id === "min" || A.alt || A.dept || A.id === "tvillingen")))
+    if (f && !(c.role === "kind" && (A.id === "min" || A.alt || A.dept || A.id === "tvillingen" || A.id === "borgerreisen")))
       if (c.h !== SOLH) P2.push([c.h, fWords(c, f), () => setF(c, null), c]);
   }
   if ($("whol")) {
@@ -305,7 +305,7 @@ function pills() {
     ...(P2.length ||
     S.cf?.[SOLH] ||
     pkNow()?.ids ||
-    ((A.id === "min" || A.alt) && S.kinds.size < A.kinds.length) ||
+    ((A.id === "min" || A.alt || A.id === "borgerreisen") && S.kinds.size < A.kinds.length) ||
     S.only === "lit" ||
     whoN() ||
     fltOn().length ||
@@ -500,6 +500,7 @@ function cell(c, r, top) {
   if (c.multi && v === "Vet ikke") return el("td", { class: "none" }, v);
   if (v == null || v === "–" || v === "") return el("td", { class: c.t === "num" || c.t === "day" ? "num none" : "none" }, "–");
   if (u) return el("td", {}, out(u, v));
+  if (c.go) return el("td", {}, el("button", { type: "button", class: "lnk", onclick: () => c.go(r) }, v));
   if (c.t === "day") return el("td", { class: "num" }, DATEW.test(v) ? v.replace(/^(\d+\. \S{3})\S*/, "$1") : v);
   if (c.t === "num") {
     const n = c.v(r);

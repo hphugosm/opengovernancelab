@@ -1,5 +1,5 @@
 /* ---- The picture and the table under it move together. What is pressed in the picture is found again in the table: a thing that is a row is marked and brought into view,
-   and a thing that is not a row (a ministry, a school, a hospital) leaves the rows that belong to it. The rest of the picture keeps what it shows, so this is
+   and a thing that is not a row (a ministry, a square, a service on the journey) leaves the rows that belong to it. The rest of the picture keeps what it shows, so this is
    not a filter: it holds for the picture it was made in, stands in words over the table and is taken away there. ---- */
 let PK = null;
 const pkNow = () => (PK && PK.a === A.id && PK.v === S.view ? PK : null),
@@ -68,10 +68,11 @@ function rowOf(q) {
     return x.t === s.t && x.k === s.k;
   });
 }
-/* What people use, as a school or a hospital: the laws that hold it up */
+/* What people use, as a school or a hospital: the laws that hold it up, and on the journey the events it is used in */
 function rowsOfUse(v) {
   const L = new Set((HOLDS[v.id] || []).map((l) => "l" + l));
   return A.rows.filter((r) => {
+    if (r.liv != null) return LIV[r.liv].use === v.id;
     const q = specOf(r);
     return q.t === "law" && L.has(q.k);
   });
@@ -89,4 +90,35 @@ function pkFrom(r) {
   const x = rowOf(r.win || (r.ghost ? null : r));
   if (x) seeRow(x, 1);
   else if (pkNow()?.ids) pkOff(); // it has no row here, and the rows of what was pressed before are not its own
+}
+/* The journey: where one stands is found in the table */
+let PKN = null;
+function pkNode(id) {
+  if (!id) return pkOff();
+  if (PKN?.rows !== A.rows) {
+    PKN = { rows: A.rows, at: new Map() };
+    for (const r of A.rows) {
+      const n = nodeId(r);
+      if (n) PKN.at.set(n, [...(PKN.at.get(n) || []), r]);
+    }
+  }
+  const own = PKN.at.get(id);
+  if (own) {
+    if (pkNow()?.ids) pkOff();
+    return own.length > 1 ? pkSet(nodeN(id), own) : seeRow(own[0], 1);
+  }
+  const L = new Set(id[0] === "q" ? [] : RV.direct.flatMap((x) => PKN.at.get(x.id) || []));
+  // A law or a service is not tied to an event itself, but the event leads to it
+  if (id[0] === "q" && A.id === "borgerreisen") {
+    // A person stands in a part of life, and the events are those that part can meet
+    const a = PERS[+id.slice(1)][1],
+      p = SEG.findIndex((x) => a >= x[2] && a <= x[3]);
+    for (const r of A.rows) if (r.liv != null && phasesOf(LIV[r.liv]).includes(p)) L.add(r);
+  } else if (!L.size && A.id === "borgerreisen")
+    for (const r of A.rows) {
+      const f = r.liv != null && evFlow(r.liv),
+        n = +id.slice(1);
+      if (f && ((id[0] === "s" && f.K.includes(n)) || (id[0] === "d" && f.law.includes(n)))) L.add(r);
+    }
+  pkSet(nodeN(id), [...L]);
 }

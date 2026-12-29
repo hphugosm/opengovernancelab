@@ -157,6 +157,8 @@ HEADERS = """/*
   Access-Control-Allow-Origin: *
 /parts/*
   Cache-Control: public, max-age=31536000, immutable
+/tvilling/parts/*
+  Cache-Control: public, max-age=31536000, immutable
 /feed/*
   Content-Type: application/atom+xml; charset=utf-8
   Cache-Control: public, max-age=300
