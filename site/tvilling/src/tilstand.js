@@ -382,6 +382,7 @@ function open(id, clean) {
   $("app").classList.toggle("notime", !!A.notime);
   $("app").classList.toggle("yr", !!A.yearly);
   sources();
+  toolRail();
   [...$("top").querySelectorAll("[data-u]")].forEach((b) =>
     NAV.find((n) => n[0] === b.dataset.u)[1].includes(partOf(A.id))
       ? b.setAttribute("aria-current", "page")

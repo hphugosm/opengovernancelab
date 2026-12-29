@@ -137,6 +137,7 @@ YEARS = {
     "liv-hjelp.js": {f'"{law}"' for law in ("f1997-04-15-318", "f1997-04-15-320", "f1997-04-15-322", "f1997-04-18-337", "f2011-12-16-1256", "f2014-05-16-648", "f2014-06-25-865", "f2016-03-18-264")},
     "liv-sykt.js": {f'"{law}"' for law in ("l1997-02-28-19", "l2011-06-24-30", "l1999-07-02-63", "l1999-07-02-64", "f2015-06-25-793", "f2011-12-16-1256", "f2003-03-07-290")},
  "liv-krav.js": {'"29. desember 2026"'}, "liv.js": {'"http://www.w3.org/2000/svg"'},
+    "verktoy.js": set(),
     # when AI tied the services to the pages and rules and found the faults, and the year of the projection the kommuner plan for
     "kommune.js": {'"http://www.w3.org/2000/svg"', '"27. desember 2026"', '"2040"', '" % til 2040"', '"er 80 år eller eldre i 2040, "'},
     "samme-tid.js": {'"http://www.w3.org/2000/svg"'},
@@ -543,8 +544,26 @@ def test_the_power_across_the_border_has_the_years_and_the_day_of_the_file():
         pytest.skip("comes with a later part")
     code = _code("om.js")
     assert 'if (!/^\\d{4}-01$/.test(raw.m0 || "")) throw new Error(' in code and "kY0 = () => +LAG.kabel.m0.slice(0, 4)," in code
+    assert 'LAG.kabel.by = raw.by || KBY; LAG.kabel.since = raw.since || null;' in code and 'out(LAG.kabel.by[1], LAG.kabel.by[0] + " (målt flyt)")' in code
+    assert 'const src = (k === "kabel" && LAG.kabel?.by) || src0;' in _code("kart-lag.js"), "the source under the map is the one the file names"
     assert '"Tilgjengelig for handel" + (l.av_y ? " i " + l.av_y : ""),' in code
     assert 'l.now == null ? "Ikke målt"' in code and "if (kNow() && l.now == null) return null;" in code, "a figure that did not come is not a cable that stands still"
+
+
+def test_a_year_with_a_month_that_was_not_measured_says_which():
+    if not (SRC / "om.js").is_file():
+        pytest.skip("comes with a later part")
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    source = (SRC / "om.js").read_text("utf-8")
+    hole = source[source.index("function kHole("): source.index("function kLoad(")]
+    program = """const M = [...Array(12)].map((_, i) => "m" + (i + 1)), kY0 = () => 2024, x = [1, 1];
+""" + hole + """
+const l = {m: [null, x, x, null, x, x, x, x, x, x, x, x, x, x, null]};
+console.log(JSON.stringify([kHole(l, 2024), kHole(l, 2025)]));"""
+    done = run_node(program, timeout=30)
+    assert done.returncode == 0, done.stderr[-800:]
+    assert json.loads(done.stdout) == [", uten m4", ""], "not the month before the first one, and not the one after the last"
 
 
 def test_a_file_that_did_not_come_is_said():

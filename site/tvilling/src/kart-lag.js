@@ -355,7 +355,8 @@ const lagFile = (k) =>
   };
 function lagInfo() {
   for (const [, L] of OVER)
-    for (const [k, , src, say, refs] of L) {
+    for (const [k, , src0, say, refs] of L) {
+      const src = (k === "kabel" && LAG.kabel?.by) || src0; // the cables have two sources, and the file says which one it is from
       const b = $("inf-" + k);
       if (!b) continue;
       b.hidden = !S.over.has(k);
