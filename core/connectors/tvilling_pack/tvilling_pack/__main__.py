@@ -60,7 +60,7 @@ def _ssb(*tables: str) -> list[dict[str, Any]]:
 
 GEONORGE = "https://nedlasting.geonorge.no/geonorge/"
 SOURCES: dict[str, list[dict[str, Any]]] = {
-    "ages": [*_ssb("07459", "14746")], "money": _ssb("10942"), "administration": _ssb("12362"),
+    "ages": [*_ssb("07459", "14746")], "money": _ssb("10942"), "administration": _ssb("12362"), "occupations": _ssb("11418", "09174"),
     "groups": [_source("SSB", "Standard for gruppering av kommuner etter folkemengde og økonomiske rammebetingelser", "https://www.ssb.no/klass/klassifikasjoner/112", "CC BY 4.0")],
     "names": [_source("SSB", "Standard for kommuneinndeling", "https://www.ssb.no/klass/klassifikasjoner/131", "CC BY 4.0")],
     "kretser": [_source("Kartverket", "Statistiske enheter grunnkretser", GEONORGE + "Basisdata/", "CC BY 4.0"), *_ssb("04362", "10826", "05854")],
@@ -101,6 +101,7 @@ def jobs(web: Web, today: date) -> dict[str, Callable[[], Made]]:
     codes = lambda: list(ages()["kommuner"])  # noqa: E731
     return {
         "ages": lambda: ({}, {"ages": ages()}), "money": lambda: ({}, {"money_by_age": statistics.money_by_age(web)}), "administration": lambda: ({}, {"administration": statistics.administration(web, codes())}),
+        "occupations": lambda: ({}, {"occupations": statistics.occupations(web)}),
         "groups": lambda: ({}, {"kostra_groups": statistics.kostra_groups(web, year)}), "names": lambda: ({}, {"earlier_names": statistics.earlier_names(web, codes(), year)}), "kretser": kretser,
         "base": lambda: ({"base.json": land.base(web, {code: sum(years[0]) for code, years in ages()["kommuner"].items()})}, {}),
         "places": lambda: lags(places.layers(web)), "nve": lambda: lags(nature.nve(web)), "series": lambda: ({"lag-ref.json": {"oil": energy.oil_series(energy.oil(web)["tot"], year), **statistics.electricity(web)}}, {}),

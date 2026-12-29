@@ -10,7 +10,7 @@ from typing import Any
 
 from . import NEEDED, has_page, marks
 from .common import MAX_FILE_BYTES
-from .pack import FILES
+from .pack import FILES, PARTS
 
 ASKED = re.compile(r"""["'`]([\w./-]+\.json)["'`]""")  # "data.json"
 ASKED_WITH_A_PART = re.compile(r"""["'`]([\w./-]+[-/])["'`] ?\+[^;\n]{1,60}?\+ ?["'`]\.json["'`]""")  # "t-" + n + ".json"
@@ -77,6 +77,8 @@ def faults(dist: Path, site: Path) -> list[str]:
             out.append(f"the page of /tvilling/ asks for files called {prefix}….json, and this check does not know which there should be")
         else:
             wanted |= names
+    if data.get("occ") == [] and PARTS["occupations"][0] not in [row.get("what") for row in said["missing"]]:
+        out.append("tvilling/data.json has no occupations, and om.json does not say that they are missing")
     missing = [row["file"] for row in said["missing"] if row["file"]]
     for name in sorted(wanted):
         there, named = (folder / name).is_file(), any(fnmatch.fnmatch(name, pattern) for pattern in missing)

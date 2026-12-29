@@ -16,6 +16,7 @@ Give the folder (not committed) to `python -m ogl_publish export … --tvilling-
 | SSB 07459, 14746 | Residents by one-year age for every kommune, this year and projected to 2050 (main alternative). |
 | SSB 10942 | Tax, and benefits from folketrygden, on average by age. |
 | SSB 12362 | Administration for each resident since 2020. |
+| SSB 11418, 09174 | Public work by occupation, 2023–2025: full-time equivalents, and the labour cost of the state and the kommuner shared out on them. |
 | SSB 10826, 05854 | The bydeler of the four largest cities: residents by age since 2016; median income, debt and wealth. |
 | SSB 04362 and Kartverket, grunnkretser | The smallest areas SSB counts people in, with their borders. |
 | SSB Klass 112, 131, 103 | The KOSTRA groups, earlier names of kommuner, and which bydel a grunnkrets is in. |
