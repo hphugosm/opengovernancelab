@@ -35,17 +35,35 @@ const isLkv = () => A?.views[S.view]?.[1] === "qol",
     pen: ["Pensjonist", "pensjonistene", ["pensjon", "alene", "hjelp", "hjelpem"]],
     syk: ["Syk lenge", "dem med langvarige helseproblemer", ["syk", "ufor", "hjelpem", "psyk"]],
     psy: ["Psykiske plager", "dem med symptomer på psykiske plager", ["psyk", "vold", "narmest", "gjeld"]],
+    ale: ["Enslig", "de enslige uten barn", ["alene", "brudd", "bolig"]],
+    for: ["Enslig forsørger", "de enslige forsørgerne", ["brudd", "tohjem", "gjeld", "bhg"]],
+    bar: ["Par med barn", "dem som bor med partner og barn", ["barn", "bhg", "syktbarn", "parorende"]],
     inn: ["Innvandrer", "innvandrerne", ["ny", "ledig", "voksen", "jobb"]],
   },
   /* The group SSB asks that is nearest to those in an event */
-  LKE = { ledig: "led", ufor: "ufo", pensjon: "pen", studier: "stu", syk: "syk", psyk: "psy", ny: "inn" },
-  LKT = { a: 0, job: 1, stu: 1, led: 1, ufo: 1, pen: 1, syk: 2, psy: 2, inn: 3 },
+  LKE = {
+    ledig: "led",
+    ufor: "ufo",
+    pensjon: "pen",
+    studier: "stu",
+    syk: "syk",
+    psyk: "psy",
+    ny: "inn",
+    alene: "ale",
+    tohjem: "for",
+    brudd: "for",
+    barn: "bar",
+    bhg: "bar",
+  },
+  LKT = { a: 0, job: 1, stu: 1, led: 1, ufo: 1, pen: 1, syk: 2, psy: 2, inn: 3, ale: 4, for: 4, bar: 4 },
   lkUrl = (g, s) =>
     "https://www.ssb.no/statbank/table/" + QOL.tables[LKT[g[0] === "a" ? "a" : g]][s === "ens" ? 2 : /^(men|mes|opt)$/.test(s) ? 1 : 0],
   lkRow = (g, s) => QOL?.l[s]?.[g] || [],
   lkNow = (g, s) => lkRow(g, s).at(-1) ?? null,
   lkYear = () => QOL.years.at(-1),
   LKP = { s: "pen", g: "led" },
+  LKA =
+    "https://www.ssb.no/sosiale-forhold-og-kriminalitet/levekar/statistikk/livskvalitet/artikler-om-livskvalitet/hvor-fornoyde-er-vi-med-livet-i-norge",
   HOWQ =
     "KI har koblet livshendelsene til sidene ved livet og til gruppene. Tallene er SSBs. At to ting henger sammen, betyr ikke at det ene er årsaken til det andre.";
 /* The events that have to do with both the side and the group come first, then those of the side at the age */
@@ -133,8 +151,16 @@ function lkPanel() {
       "Blant alle voksne er det " +
         nf(all) +
         " %." +
-        (n ? " I denne aldersgruppen svarer det til om lag " + about((n * v) / 100) + " mennesker." : ""),
+        (n && g !== "a80+" ? " I denne aldersgruppen svarer det til om lag " + about((n * v) / 100) + " mennesker." : ""),
     ),
+    g === "a80+"
+      ? el(
+          "p",
+          { class: "sm" },
+          "Få over 80 år svarer, og de som bor på sykehjem, blir ikke spurt. SSB sier at tallet ikke gjelder for alle eldre. ",
+          out(LKA, "SSB forklarer"),
+        )
+      : null,
     lkSpark(R),
     el(
       "p",
@@ -215,7 +241,13 @@ function lkTable() {
   return el(
     "table",
     {},
-    el("caption", {}, "Prosent som har det vanskelig, i " + lkYear()),
+    el(
+      "caption",
+      {},
+      "Prosent som svarer 0 til 5 på en skala til 10, i " +
+        lkYear() +
+        ". For ensomhet: de som er ganske eller veldig mye plaget. Mestring måles på sin egen skala.",
+    ),
     el(
       "thead",
       {},
