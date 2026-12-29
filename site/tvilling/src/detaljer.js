@@ -19,6 +19,7 @@ function choose(r) {
     $("desk")
       .querySelectorAll(".cd")
       .forEach((t) => t.classList.toggle("on", !!sel && t.dataset.r === sel.id));
+    if (sel) seeRow(sel);
     return;
   }
   if (A.id === "min" || A.alt) return bigWin(r);
@@ -57,6 +58,8 @@ function choose(r) {
     frameTo();
   }
   act();
+  if (sel) seeRow(sel);
+  else if (PK) delete PK.mark;
   wake();
 }
 function body(r, whole) {

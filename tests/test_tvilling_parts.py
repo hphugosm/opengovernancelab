@@ -81,7 +81,7 @@ def test_what_ai_made_says_so_in_words_with_the_model_and_the_date():
     assert [name for name, text in code.items() if '"#kim"' in text or "#kim'" in text] == ["forslag.js"]
     # The words under the table are there whenever a heading or a row has the sign, and name the columns.
     assert "c?.ki ? kim() : null" in table and "r.ai && !A.mark ? kim() : " in table
-    assert "kis = I.map((i) => A.cols[i]).filter((c) => c.ki === 1)" in table and "air = !A.mark && vis.some((r) => r.ai);" in table
+    assert "kis = I.map((i) => A.cols[i]).filter((c) => c.ki === 1)" in table and "air = !A.mark && T.some((r) => r.ai);" in table
     assert table.count('$("kin").hidden') == 1 and '$("kin").hidden = !(kis.length || prs.length || air || own.length);' in table
     assert '". Laget eller koblet av KI (" + MIXED + ", " + WHEN + "). Ikke validert. "' in table
     assert '": funnet av et program. Ikke validert."' in table

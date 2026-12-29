@@ -298,7 +298,7 @@ const under1 = () => {
     return [...new Set(L)].filter(isRule);
   },
   fileId = (i) => (DATA.docs[i][1] ? "forskrift:" : "law:") + DATA.docs[i][4],
-  picked = () => (checked.size ? A.rows.filter((r) => checked.has(r.id)) : vis),
+  picked = () => (checked.size ? A.rows.filter((r) => checked.has(r.id)) : tabRows()),
   directOf = (L) => new Set(L.flatMap(rulesOf)),
   madeUnder = (S0) => {
     const m = new Map();
