@@ -206,7 +206,12 @@ function lifeSurface() {
       ["Tjenester man møter", ev(r).K.map((k) => surf("tjenester").rows[k])],
       ["Mulige feil i reglene", ev(r).err.map((x) => RG.err0[x])],
     ],
-    mark: ["KI har valgt de fleste hendelsene, koblet alle til tjenestene og talt", HOWB + " Hvor mange det gjelder, er SSBs tall.", LDAY, OPUS],
+    mark: [
+      "KI har valgt de fleste hendelsene, koblet alle til tjenestene og talt",
+      HOWB + " Hvor mange det gjelder, er SSBs tall.",
+      LDAY,
+      OPUS,
+    ],
     actions: [
       {
         id: "digdir",
