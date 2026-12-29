@@ -81,15 +81,7 @@ function sixSurfaces() {
         color: ki ? "svc" : "law",
         links: [null, b[4]],
       };
-    }),
-    EV = {
-      FREMSATT: "Lagt fram",
-      REFS: "Referert i Stortinget",
-      SENDT: "Sendt til komité",
-      HOERFRIST: "Frist for å bli hørt",
-      HOER: "Høring i komiteen",
-      AVGFRIST: "Komiteen skal være ferdig",
-    };
+    });
   const stortinget = {
     id: "stortinget",
     name: "I Stortinget",
@@ -985,9 +977,10 @@ function simSurface() {
       {
         id: "omsorg",
         idea: 1,
+        model: 1, // worked out by the model, not counted
         name: () => {
           const { base } = simRun();
-          return "Omsorgen tar " + nf(base[YEARS].share, 1) + " % av alt arbeid i " + END;
+          return "Omsorgen kan ta " + nf(base[YEARS].share, 1) + " % av alt arbeid i " + END;
         },
         fact: () => {
           const { base } = simRun();

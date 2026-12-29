@@ -283,6 +283,7 @@ const QS = {
         return "Vedtatte endringer som begynner å gjelde " + NYW() + ". Finn dem som angår dere, og si fra i tide.";
       },
       view: "Departement",
+      kinds: ["Lov", "Forskrift"],
       focus: ["nyttar"],
       get span() {
         return [iso(TODAY), iso(NY + 59)];
@@ -301,6 +302,7 @@ const QS = {
       who: "Stortingspolitikk",
       a: "Alle kjente endringer de siste ti årene, og om de kom fra Stortinget, et departement eller EU.",
       view: "Kalender",
+      kinds: ["Lov", "Forskrift"],
       sort: "Dag",
       cols: ["Hva skjer", "Type", "Endringen kom fra", "Departement", "Tjenester", "Forskrifter", "Dag"],
     },

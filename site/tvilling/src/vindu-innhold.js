@@ -110,6 +110,7 @@ const WT2 = {
         o ? storting(o, L.p[a[1]]) : null,
       );
     });
+    const nl = nextLaw(i);
     const first = L.o[(isLaw ? "lov/" : "forskrift/") + x.k.slice(1)],
       orig = first
         ? el(
@@ -200,9 +201,25 @@ const WT2 = {
         [
           "kommer",
           "Det som kommer",
-          L.k.length,
-          com.length
-            ? [el("p", { class: "soft" }, "Endringer som er vedtatt, men ikke gjelder ennå."), ...com]
+          L.k.length + (nl ? 1 : 0),
+          com.length || nl
+            ? [
+                nl
+                  ? el(
+                      "article",
+                      { class: "ev now" },
+                      el("h3", {}, "En ny lov med samme navn er vedtatt"),
+                      el(
+                        "p",
+                        {},
+                        nl[1] == null ? "Dagen den begynner å gjelde, er ikke fastsatt." : "Den begynner å gjelde " + say(nl[1]) + ".",
+                      ),
+                      el("p", {}, rowLink(docRow(nl[0]))),
+                    )
+                  : null,
+                com.length ? el("p", { class: "soft" }, "Endringer som er vedtatt, men ikke gjelder ennå.") : null,
+                ...com,
+              ]
             : [el("p", { class: "soft" }, "Vi har ikke funnet vedtatte endringer som ennå ikke gjelder.")],
         ],
         [
@@ -326,7 +343,7 @@ const WT2 = {
         ["Departement", t.st ? t.st[1] : depName(r.dep)],
         ["For", r.who],
         ["Gir", r.result || t.res],
-        ["Regler bak", nf(t.law.length)],
+        ["Paragrafer bak", nf(t.law.length)],
         ["Kommuner med skjema", t.kom == null ? null : nf(t.kom)],
       ],
       go: [
@@ -686,12 +703,7 @@ const WT2 = {
           [...r.ev]
             .reverse()
             .map((e) =>
-              el(
-                "article",
-                { class: "ev" + (e[1] >= TODAY ? " now" : "") },
-                el("h3", {}, say(e[1])),
-                el("p", {}, Z.facts(r).find((z) => z[1] === say(e[1]))?.[0] || e[2]),
-              ),
+              el("article", { class: "ev" + (e[1] >= TODAY ? " now" : "") }, el("h3", {}, say(e[1])), el("p", {}, EV[e[0]] || e[2])),
             ),
         ],
         ["dok", "Dokumentene", b[0].length, [ulist(b[0], (d) => out(d[1].replace(/^http:/, "https:"), d[0]))]],

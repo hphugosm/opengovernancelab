@@ -167,7 +167,7 @@ function nodeN(id) {
   const n = id.slice(1);
   switch (id[0]) {
     case "d":
-      return lawN2(DATA.docs[+n][0]);
+      return lawN2(docRow(+n).name);
     case "p": {
       const [i, j] = parOf(id),
         s = secN(i, j);

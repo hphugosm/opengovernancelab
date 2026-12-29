@@ -3,9 +3,14 @@ until then nothing reads them, and nothing is published. What holds for every pa
 
 from __future__ import annotations
 
+import json
 import re
+import shutil
 from pathlib import Path
 
+import pytest
+
+from node_script import run_node
 from ogl_publish.privacy import OWN_ADDRESS
 
 SRC = Path(__file__).resolve().parents[1] / "site" / "tvilling" / "src"
@@ -143,3 +148,71 @@ def test_what_is_said_of_the_smallest_areas_and_of_the_sources_is_so():
     assert code.count("Kretser med under 30") == 1 and '(k === "kpop" ? "" : " Kretser med under 30 innbyggere har ikke farge.")' in code
     assert '["Helsedirektoratet", "https://statistikk.fhi.no/nokkel", "Folkehelse i kommunene, fra Folkehelsestatistikk"]' in sources
     assert not [name for name, text in PARTS.items() if re.search(r"[Dd]e fleste er små", text)]
+
+
+def _run(script: str) -> list:
+    if not shutil.which("node"):
+        pytest.skip("node is not here")
+    done = run_node(script)
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+def _from(name: str, begins: str, ends: str) -> str:
+    text = PARTS[name]
+    at = text.index(begins)
+    return text[at : text.index(ends, at)]
+
+
+def test_a_law_leads_to_a_newer_one_with_its_name_that_is_not_in_force():
+    """Found on 29 December 2026: the old law said that nothing was coming, though the new one stood in the same table."""
+    got = _run("""
+const TODAY = 100, DATA = {
+  docs: [["Loven", 0, 0, 1, "1967-02-10-0"], ["Loven", 0, 0, null, "2025-06-20-81"], ["Lova", 0, 0, 1, "1981-04-08-7"], ["Lova", 0, 0, 1, "2020-01-01-1"], ["Regel", 1, 0, 1, "1990-01-01-1"], ["Regel", 1, 0, 1, "2026-01-01-1"]],
+  coming: [[null, 1, "", ["starts"], null], [null, 0, "", ["change"], null], [90, 3, "", ["starts"], null], [200, 5, "", ["starts"], null]] };
+%s
+console.log(JSON.stringify([nextLaw(0), nextLaw(1), nextLaw(2), nextLaw(4), nextLaw(null)]));
+""" % _from("flater.js", "const notYet =", "function surfaces()"))
+    assert got == [[1, None], None, None, None, None], "only a law, only a newer one, and only while it is not in force"
+    assert "com.length || nl" in _squeezed(PARTS["vindu-innhold.js"])
+
+
+def test_the_ministry_of_an_eu_rule_says_that_it_is_a_guess_only_where_one_is_shown():
+    got = _run("""
+%s
+%s
+const eu = { guess: 1 }, law = {}, c = { h: "Departement", ...DEPG };
+console.log(JSON.stringify([headW(c, [law, eu]), headW(c, [law]), headW({ h: "Endrer", pr: 1 }, [law])]));
+""" % (_from("flater.js", "const DEPG =", "/* A law or regulation that"), _from("pyramide.js", "const BYAI =", "/* The address of a row")))
+    said = " (funnet av et program, ikke validert)"
+    assert got == ["Departement" + said, "Departement", "Endrer" + said]
+    assert "filter((c) => prOn(c, T))" in _code("tabell.js"), "the words under the table follow the same rule"
+
+
+def test_show_all_again_keeps_to_the_kinds_the_question_is_about():
+    """'Vis alt igjen' on the adopted changes brought in 435 EU rules and 21 bills that are not adopted."""
+    got = _run("""
+const A = { kinds: [["Lov"], ["Forskrift"], ["Nye EU-regler"], ["Forslag i Stortinget"]] }, S = {}, rail = () => {}, bar = rail, apply = rail, ctx0 = rail, carry = rail;
+let q = { kinds: ["Lov", "Forskrift"] }, shown, playing, CTX;
+const qOf = () => q, say = [];
+%s
+follow([{ id: "a" }]); say.push([...S.kinds]);
+follow([]); say.push([...S.kinds]);
+q = {}; S.kinds = new Set([2]); follow([]); say.push([...S.kinds]);
+console.log(JSON.stringify(say));
+""" % PARTS["forslag.js"][PARTS["forslag.js"].index("function follow(list)"):])
+    assert got == [[0, 1, 2, 3], [0, 1], [2]]
+    changes = _squeezed(_from("sporsmal.js", "  lovendringer: [", "  skjemaer: ["))
+    for name in ("kommer", "ti"):
+        assert 'kinds: ["Lov", "Forskrift"]' in changes[changes.index(f'id: "{name}"'):].split("cols:")[0], name
+
+
+def test_the_steps_of_a_bill_have_one_list_of_names():
+    """Two steps on one day had the same name in the window, for the name was looked up by the day."""
+    assert [name for name in PARTS if re.search(r"\bHOERFRIST: ", PARTS[name])] == ["rader.js"]
+    assert "EV[e[0]] || e[2]" in PARTS["vindu-innhold.js"] and "EV[e[0]] || e[2]" in PARTS["strommer.js"]
+
+
+def test_what_the_model_works_out_is_not_called_a_fact():
+    assert 'a.model ? "Modellens framskriving" : "Fakta"' in PARTS["forslag.js"]
+    assert re.search(r'id: "omsorg",\s+idea: 1,\s+model: 1,', _code("strommer.js"))
