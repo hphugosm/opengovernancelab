@@ -287,9 +287,14 @@ def test_one_form_of_a_repeal_is_allowed_in_a_question():
     row = {**dict.fromkeys(step.TEXTS, "Spør."), "lane": "ask", "what": "Spør departementet. " + WEIGHED.format("1968-02-01-3641")}
     assert step.asks_for_repeal(row, {a}) == []
     assert step.asks_for_repeal(row, {a, b}) == ["what"], "one of the two is not named"
+    assert step.asks_for_repeal({**row, "what": WEIGHED.format("1968-02-01-3641 og forskrift 1952-08-22-5")}, {a, b}) == []
+    assert step.asks_for_repeal(row, {a}, only_rights=False) == ["what"], "many lean on it, and the text says nothing of that"
     assert step.asks_for_repeal({**row, "lane": "settle"}, {a}) == ["what"]
     assert step.asks_for_repeal({**row, "pro": row["what"]}, {a}) == ["pro"]
-    for what in ("Er svaret nei, kan begge oppheves.", WEIGHED.format("fra 1968"), "Er svaret nei, kan begge oppheves, også forskrift 1968-02-01-3641.", "Opphev begge, men forskrift 1968-02-01-3641 må vurderes for seg først.", row["what"] + " Opphev begge."):
+    for what in ("Er svaret nei, kan begge oppheves.", WEIGHED.format("fra 1968"), "Er svaret nei, kan begge oppheves, også forskrift 1968-02-01-3641.", "Opphev begge, men forskrift 1968-02-01-3641 må vurderes for seg først.", row["what"] + " Opphev begge.",
+                 "Er svaret nei, kan begge oppheves, men forskrift 1968-02-01-3641 må vurderes for seg først.", "Er svaret nei, kan begge oppheves, men forskrift 1968-02-01-3641 gir ingen rettighet som må vurderes for seg først.",
+                 "Er svaret nei, kan begge oppheves, men forskrift 1968-02-01-3641 gir en rettighet som ikke må vurderes for seg først.", "Er svaret nei, kan begge oppheves nå, men forskrift 1968-02-01-3641 gir en rettighet som må vurderes for seg først.",
+                 WEIGHED.format("1968-02-01-3641 og forskrift 1999-01-01-1")):
         assert step.asks_for_repeal({**row, "what": what}, {a}) == ["what"], what
     assert step.asks_for_repeal({**row, "fact": "Loven bak ble vedtatt opphevet i 2016."}, {a}) == [] and step.asks_for_repeal({**row, "fact": "Den bør bli opphevet."}, {a}) == ["fact"]
 

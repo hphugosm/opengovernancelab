@@ -138,15 +138,20 @@ _REPEALS = re.compile(r"\b(?:opphev|fjern|slett|rydd|avvikl)", re.I)
 _WAS_REPEALED = re.compile(r"\b(?:ble|er) (?:vedtatt )?opphevet\b", re.I)   # what has happened to another act. A fact may say it
 
 
-def asks_for_repeal(row: Mapping[str, Any], guarded: Iterable[str]) -> list[str]:
+_ONE_ACT = r"(?:lov|forskrift) \d{4}-\d\d-\d\d-\d+"
+_WEIGHED_FIRST = re.compile(rf"Er svaret nei, kan (?:den|begge|alle) oppheves, men {_ONE_ACT}(?:(?:, {_ONE_ACT})* og {_ONE_ACT})? gir en rettighet som må vurderes for seg først\.")
+
+
+def asks_for_repeal(row: Mapping[str, Any], guarded: Iterable[str], only_rights: bool = True) -> list[str]:
     """The texts of a proposal that speak of a repeal though a rule it rests on (``guarded``) gives a right, is part of the constitution or is leaned on. One form is allowed, and only in ``what`` of a
-    question: "Er svaret nei, kan ..., men forskrift <id> gir en rettighet som må vurderes for seg først", with the id of every such rule."""
+    question, word for word: "Er svaret nei, kan begge oppheves, men forskrift <id> gir en rettighet som må vurderes for seg først.", with the id of every such rule. It says "rettighet", so no form
+    is allowed where another guard than a right stands on one of them (``only_rights``)."""
     ids = {d.split(":", 1)[-1] for d in guarded}
     if not ids:
         return []
 
     def allowed(name: str, sentence: str) -> bool:
-        return row["lane"] == "ask" and name == "what" and bool(re.fullmatch(r"Er svaret nei, kan .+, men .+ må vurderes for seg først\.?", sentence)) and ids <= set(_DOCUMENT_ID.findall(sentence))
+        return only_rights and row["lane"] == "ask" and name == "what" and bool(_WEIGHED_FIRST.fullmatch(sentence)) and ids == set(_DOCUMENT_ID.findall(sentence))
 
     return [name for name in TEXTS for sentence in re.split(r"(?<=[.?!])\s+", _WAS_REPEALED.sub("", row[name]) if name == "fact" else row[name]) if _REPEALS.search(sentence) and not allowed(name, sentence)]
 
@@ -231,7 +236,7 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
     document = {f["id"]: f["document_id"] for f in findings}
     guards = {f["id"]: simple.NEVER_CLEARED & set(f["guards"]) for f in findings}
     build.check_none("simplification: what asks for a repeal is a question where a rule gives a right, is part of the constitution or is leaned on",
-                     [(r["id"], name) for r in rows for name in asks_for_repeal(r, {document[i] for i in r["findings"] if guards[i]})]
+                     [(r["id"], name) for r in rows for name in asks_for_repeal(r, {document[i] for i in r["findings"] if guards[i]}, all(guards[i] <= {"right"} for i in r["findings"]))]
                      # The page never shows ``what`` of a sign of lane "clear" on a finding a guard has made a question. What speaks for and against is shown on every finding.
                      + [(s["id"], name) for s in signs for name in ("what", "pro", "con") if _REPEALS.search(s[name]) and not (name == "what" and simple.LANE_OF[s["sign"]] == "clear")])
     build.check_none("simplification: a figure in a proposal is counted by the build or stands in a section it quotes", loose)
