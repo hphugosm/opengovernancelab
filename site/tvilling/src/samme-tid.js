@@ -286,8 +286,10 @@ async function buildMin(c) {
       n2("Mulige plikter", (r) => (r.di != null ? KOM.duty[r.di] || null : null), 0, {
         ...off,
         pr: 1,
+        ki: dutyKi(),
+        kw: dutyBy,
         wd: 120,
-        tip: "Mulige plikter for kommuner som et program har funnet. Bare den første av to lister er talt opp. Ikke kontrollert.",
+        tip: "Mulige plikter for kommuner som " + dutyWho() + " har funnet. " + dutyLists() + " Ikke kontrollert.",
       }),
       {
         h: "KI spør",
