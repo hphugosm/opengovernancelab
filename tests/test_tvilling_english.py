@@ -86,3 +86,25 @@ def test_the_export_writes_both_pages():
     page, later = portal.split(SITE / "src", english.change(SITE))
     assert all(name in page for name in later) and "const LATER = {};" not in page
     assert not set(later) & set(portal.split(SITE / "src")[1]) or all(n.endswith(".css") for n in set(later) & set(portal.split(SITE / "src")[1]))
+
+
+def test_a_law_in_english_keeps_the_words_that_apply():
+    """The English words are put over the Norwegian, which stand in ``no``: they can be read under each section, and what the page reads in a law, it reads there."""
+    code = {n: (SITE / "src" / n).read_text("utf-8") for n in ("vindu.js", "reise.js", "vindu-innhold.js", "sprak.js")}
+    assert "await (L.en ||= inEnglish(L, k, n))" in code["vindu.js"], "asked for once, else the Norwegian is lost"
+    assert '"The Norwegian text, the one that applies"' in code["vindu.js"] and '"The Norwegian text, the one that applies"' in code["reise.js"]
+    assert "Translated by AI (Claude Opus 5.6, December 2026). Not validated. The Norwegian text applies." in code["vindu.js"]
+    assert "t = noOf(L?.s[j])[1]" in code["reise.js"] and "/formål/i.test(noOf(s)[0]" in code["reise.js"]
+    assert code["reise.js"].count("enBy(") == 5 and "enBy(" in code["vindu-innhold.js"]
+
+
+def test_a_draft_is_found_by_the_norwegian_words_and_never_shown_for_other_words():
+    law = {"s": [["1", "Formål", "Loven gjelder."], ["2", None, "Loven er endret."], ["3", None, None]], "c": [["1", "Om loven"]]}
+    drafts = {"generated_by": "x", "review_status": "unreviewed", "beside": {"Feil": "Error"}, "law": {
+        english.mark_of("Formål", "Loven gjelder."): ["Purpose", "The Act applies."], english.mark_of(None, "Om loven"): ["", "On the Act"], english.mark_of(None, "Loven var før."): ["", "Old"]}}
+    put: dict = {}
+    assert english.write_laws(put.__setitem__, {"l1": law, "f1": law}, {"l1": 1, "f1": 0}, drafts) == (1, 2)
+    assert put == {"e-0.json": {}, "e-1.json": {"l1": {"s": {0: ["Purpose", "The Act applies."]}, "c": {0: "On the Act"}}}, "e-data.json": {"Feil": "Error"}}
+    assert english.write_laws(put.__setitem__, {}, {}, None) is None
+    with pytest.raises(ValueError):
+        english.write_laws(put.__setitem__, {}, {}, {**drafts, "review_status": "reviewed"})

@@ -73,6 +73,7 @@ def write(out: Path, site: Path, portal_site: Path, pack_folder: Path | None = N
     files, pack = Files(out / FOLDER), Pack(pack_folder)
     documents = texts.read_documents(source)
     shard = texts.write_texts(files, documents)
+    in_english = english.write_laws(files.write, documents.texts, shard, pack.english) if english.has_words(site) else None
     drawn, drawn_of = texts.write_form_pictures(files, source)
     texts.write_demos(files, portal_site, source.read("service_prototypes.json"))
     laws = {s["id"]: list(dict.fromkeys(texts.key(b["document_id"]) for b in s["legal_basis"] if b.get("document_id"))) for s in source.service_types}
@@ -109,4 +110,4 @@ def write(out: Path, site: Path, portal_site: Path, pack_folder: Path | None = N
         later = {**later, **more}
     for name, text in later.items():  # what the page fetches when it is opened (issue #1072)
         files.put(name, text.encode("utf-8"))
-    return {"files": len(files.written), "bytes": sum(files.written.values()), "largest": max(files.written.items(), key=lambda item: item[1]), "missing": len(missing)}
+    return {"files": len(files.written), "bytes": sum(files.written.values()), "largest": max(files.written.items(), key=lambda item: item[1]), "missing": len(missing), **({"sections_in_english": in_english} if in_english else {})}

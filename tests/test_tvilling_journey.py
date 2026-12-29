@@ -47,6 +47,7 @@ def test_the_paragraphs_a_paragraph_names_are_found_in_the_right_law():
     program = """
 const DATA = {docs: [["Barnehageloven – bhl", 0], ["Opplæringslova", 0], ["Tvillingloven", 0], ["Tvillingloven", 0]]}, RDOC = new Map(), lawN2 = (n) => n.split(" – ")[0];
 """ + _part("reise.js", "let RNAME = null;", "const secAt") + """
+const noOf = (s) => s?.no || [s?.[1] || "", s?.[2] || ""];
 const said = (text) => { RDOC.set(0, {s: [["1", "", text]]}); return refsOf(0, 0).map((r) => r.join(":")); };
 console.log(JSON.stringify([
   said("Se § 10 og § 17 a. "), said("jf. opplæringslova § 4-7."), said("etter tvillingloven § 3."), said("etter ukjentloven § 3."), said("etter § 5 i forskriften om noe."), said("etter § 6 i loven her."),

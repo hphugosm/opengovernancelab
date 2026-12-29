@@ -363,7 +363,7 @@ def test_an_om_json_that_does_not_say_what_was_read_is_a_fault(tmp_path: Path):
 OPENED = {"common.py": 3,  # ``read``, ``each``, and ``days_read``, which lets only days out
           "marks.py": 2,  # looks for the marks
           "check.py": 4,  # what is written, how many laws there are, and which files each document says it has
-          "pack.py": 2,  # the pack, whose marks are in pack.json
+          "pack.py": 3,  # the pack, whose marks are in pack.json
           "texts.py": 2}  # the pages of the demos
 
 

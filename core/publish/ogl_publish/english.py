@@ -10,11 +10,12 @@ it. Those stay Norwegian in the code and are changed when they are shown (``show
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 
 class Text(NamedTuple):
@@ -172,6 +173,38 @@ def change(site: Path) -> Callable[[str, str], str]:
         return script(text, words)
 
     return part
+
+
+DRAFTS = "english.json"  # in the pack: the laws in English, and the longer texts beside them
+
+
+def mark_of(title: str | None, text: str | None) -> str:
+    """What a translation is kept under: the Norwegian words themselves. When a law changes, its old translation is no longer found."""
+    return hashlib.sha256(f"{title or ''}\n{text or ''}".encode()).hexdigest()[:12]
+
+
+def write_laws(put: Callable[[str, Any], None], documents: dict[str, dict[str, Any]], shard: dict[str, int], drafts: dict[str, Any] | None) -> tuple[int, int] | None:
+    """``e-<n>.json`` beside ``t-<n>.json``: for each law the sections and headings that have an English draft. ``e-data.json``: the texts beside the laws.
+    Returns how many sections have one, of how many. Nothing is written without drafts, and the page then shows the Norwegian."""
+    if not drafts:
+        return None
+    if drafts.get("review_status") != "unreviewed" or not drafts.get("generated_by"):
+        raise ValueError(f"{DRAFTS} does not say that AI made it and that nobody has checked it")
+    held: list[dict[str, Any]] = [{} for _ in range(max(shard.values(), default=-1) + 1)]
+    found = of = 0
+    for k, law in documents.items():
+        if not k.startswith("l"):
+            continue
+        sections = {j: drafts["law"].get(mark_of(s[1], s[2])) for j, s in enumerate(law["s"]) if s[1] or s[2]}
+        headings = {j: (drafts["law"].get(mark_of(None, c[1])) or [None, None])[1] for j, c in enumerate(law["c"]) if c[1]}
+        there = {j: e for j, e in sections.items() if e}
+        found, of = found + len(there), of + len(sections)
+        if there:
+            held[shard[k]][k] = {"s": there, "c": {j: w for j, w in headings.items() if w}}
+    for n, laws in enumerate(held):
+        put(f"e-{n}.json", laws)
+    put("e-data.json", drafts["beside"])
+    return found, of
 
 
 _NORWEGIAN = re.compile(r"[æøåÆØÅ]|\b(?:og|av|ikke|er|som|til|med|det|den|fra|har|kan|skal|eller|en|et|hva|hvem|om|ved)\b", re.I)
