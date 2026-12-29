@@ -147,6 +147,7 @@ const valW = (c, v) => (c.t === "day" ? say(v).replace(/^(\d+\. \S{3})\S*/, "$1"
               ? "fra " + valW(c, f.min)
               : "til " + valW(c, f.max);
 function clearAll() {
+  PK = null;
   S.cf = {};
   S.kinds = new Set(A.kinds.map((_, i) => i));
   S.dep = S.area = S.q = S.only = "";
@@ -281,6 +282,16 @@ function pills() {
   $("fl").replaceChildren(
     ...fltPills(),
     ...whoPills(),
+    ...(pkNow()?.ids
+      ? [
+          el(
+            "span",
+            { class: "fp pk" },
+            el("span", {}, el("b", {}, "Fra bildet: "), PK.w),
+            el("button", { type: "button", "aria-label": "Vis alle radene igjen", onclick: pkOff }, ico("x", 14)),
+          ),
+        ]
+      : []),
     ...P2.map(([h, w, f, c]) =>
       el(
         "span",
@@ -291,6 +302,7 @@ function pills() {
     ),
     ...(P2.length ||
     S.cf?.[SOLH] ||
+    pkNow()?.ids ||
     ((A.id === "min" || A.alt) && S.kinds.size < A.kinds.length) ||
     S.only === "lit" ||
     whoN() ||
@@ -325,14 +337,14 @@ function count() {
           ),
         ]
       : [
-          el("b", {}, nf(vis.length)),
+          el("b", {}, nf(tabRows().length)),
           A.alt
-            ? vis.length === 1
+            ? tabRows().length === 1
               ? " rad"
               : " rader"
-            : vis.length < all
+            : tabRows().length < all
               ? " av " + nf(all) + " rader"
-              : vis.length === 1
+              : tabRows().length === 1
                 ? " rad"
                 : " rader",
         ]),
@@ -506,21 +518,26 @@ function table() {
   }
   table.id = A.id;
   roles();
+  if (PK && !pkNow()) {
+    PK = null;
+    pills();
+  }
   const R = $("rows"),
+    T = tabRows(),
     y = R.scrollTop,
     x = R.scrollLeft,
     I = shownCols(),
     sc = A.cols[S.sort],
-    top = sc?.t === "num" ? Math.max(0, ...vis.slice(0, 4000).map((r) => sc.v(r) || 0)) : 0,
-    all = vis.length && vis.every((r) => checked.has(r.id)),
-    some = !all && vis.some((r) => checked.has(r.id)),
+    top = sc?.t === "num" ? Math.max(0, ...T.slice(0, 4000).map((r) => sc.v(r) || 0)) : 0,
+    all = T.length && T.every((r) => checked.has(r.id)),
+    some = !all && T.some((r) => checked.has(r.id)),
     kc = !I.some((i) => A.cols[i].role === "kind") && A.kinds.length > 1 && !A.measures;
   const tr = (r) => {
       const s2 = r.links?.[1] || r.links?.[0];
       return el(
         "tr",
         {
-          class: (sel === r ? "on" : "") + (checked.has(r.id) ? " ck" : ""),
+          class: (rowOn(r) ? "on" : "") + (checked.has(r.id) ? " ck" : ""),
           "data-id": r.id,
           onclick: (e) => {
             if (!e.target.closest("button,a,input,label")) choose(r);
@@ -589,7 +606,7 @@ function table() {
         ),
       );
     },
-    body3 = el("tbody", {}, vis.slice(0, shown).map(tr));
+    body3 = el("tbody", {}, T.slice(0, shown).map(tr));
   R.replaceChildren(
     el(
       "table",
@@ -618,9 +635,9 @@ function table() {
               el("input", {
                 type: "checkbox",
                 id: "call",
-                "aria-label": "Velg alle " + nf(vis.length) + " i utvalget",
+                "aria-label": "Velg alle " + nf(T.length) + " i utvalget",
                 onchange: (e) => {
-                  vis.forEach((r) => (e.target.checked ? checked.add(r.id) : checked.delete(r.id)));
+                  T.forEach((r) => (e.target.checked ? checked.add(r.id) : checked.delete(r.id)));
                   table();
                   keep();
                   wake();
@@ -651,7 +668,7 @@ function table() {
       ),
       body3,
     ),
-    ...(vis.length
+    ...(T.length
       ? []
       : [
           el(
@@ -667,7 +684,7 @@ function table() {
   const kis = I.map((i) => A.cols[i]).filter((c) => c.ki === 1),
     own = I.map((i) => A.cols[i]).filter((c) => c.ki === 2), // AI's own words on a surface that is AI's: with the model and the day of the surface
     prs = I.map((i) => A.cols[i]).filter((c) => c.pr),
-    air = !A.mark && vis.some((r) => r.ai);
+    air = !A.mark && T.some((r) => r.ai);
   $("kin").hidden = !(kis.length || prs.length || air || own.length);
   $("kin").replaceChildren(
     ...(kis.length || air
@@ -692,8 +709,8 @@ function table() {
   R.scrollLeft = x;
   R.onscroll = () => {
     R.classList.toggle("sx", R.scrollLeft > 4);
-    if (shown < vis.length && R.scrollTop + R.clientHeight > R.scrollHeight - 500) {
-      const L = vis.slice(shown, shown + 80);
+    if (shown < T.length && R.scrollTop + R.clientHeight > R.scrollHeight - 500) {
+      const L = T.slice(shown, shown + 80);
       shown += 80;
       const N = L.map(tr);
       N.forEach((t, k) => (t.querySelector("input").checked = checked.has(L[k].id)));
@@ -704,9 +721,10 @@ function table() {
   count();
 }
 function head2() {
-  const all = vis.length > 0 && vis.every((r) => checked.has(r.id));
+  const T = tabRows();
+  const all = T.length > 0 && T.every((r) => checked.has(r.id));
   $("call").checked = all;
-  $("call").indeterminate = !all && vis.some((r) => checked.has(r.id));
+  $("call").indeterminate = !all && T.some((r) => checked.has(r.id));
 }
 /* ---- one column's menu: sort, filter, move, hide ---- */
 let colAt = null;

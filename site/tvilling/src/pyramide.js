@@ -1690,6 +1690,7 @@ pic.addEventListener("click", (e) => {
     return;
   }
   const r = near(e);
+  pkFrom(r);
   if (isStack() && r && !r.ghost) {
     if (LN2.card || A.only) openWin(r);
     else choose(r);
