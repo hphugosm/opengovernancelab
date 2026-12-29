@@ -4,7 +4,7 @@ const PRO = { i: null, step: 0, ans: [], back: null };
 function protoOpen(i) {
   PRO.back = document.activeElement;
   Object.assign(PRO, { i, step: 0, ans: [] });
-  Object.assign(SYK, structuredClone(SYK0));
+  fullStart(LIV[i].id);
   roomy();
   protoDraw();
   $("rpro").querySelector("h2")?.focus();
@@ -39,7 +39,7 @@ function protoDraw() {
   const B = $("rpro");
   B.hidden = PRO.i == null;
   if (B.hidden) return B.replaceChildren();
-  if (LIV[PRO.i].id === "syktbarn") return sykDraw(B);
+  if (FP) return fullDraw(B);
   const i = PRO.i,
     e = LIV[i],
     [name, what, Q] = fixAt(i),

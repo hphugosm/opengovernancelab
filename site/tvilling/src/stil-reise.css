@@ -1995,3 +1995,34 @@
     padding: 14px 0;
   }
 }
+.sdy {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sdy li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: rgb(120 170 230 / 0.14);
+}
+.sdy b {
+  color: #ffd98a;
+}
+@media (max-width: 699px) {
+  .sdy li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .sdy li span {
+    grid-column: 1 / -1;
+  }
+}
+#rpro .ppw .lnk2 {
+  color: #9fd0ff;
+  text-decoration: underline;
+}

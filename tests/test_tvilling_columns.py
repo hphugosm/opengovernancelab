@@ -132,6 +132,9 @@ YEARS = {
     "flere-valg.js": set(), "roller.js": set(), "reise.js": set(), "reise-rom.js": set(), "reise-hus.js": set(), "reise-folk.js": {'"http://www.w3.org/2000/svg"'},
     "liv-data.js": set(), "liv-elv.js": set(), "liv-byrde.js": set(), "liv-proto.js": set(), "borger.js": set(), "livskvalitet.js": {'"http://www.w3.org/2000/svg"'}, 
     # the laws by their own names in Lovdata's packs
+    "liv-full.js": set(),
+    "liv-dod.js": {f'"{law}"' for law in ("l1935-06-07-2", "l1996-06-07-32", "l2005-06-03-37", "l2019-06-14-21")},
+    "liv-hjelp.js": {f'"{law}"' for law in ("f1997-04-15-318", "f1997-04-15-320", "f1997-04-15-322", "f1997-04-18-337", "f2011-12-16-1256", "f2014-05-16-648", "f2014-06-25-865", "f2016-03-18-264")},
     "liv-sykt.js": {f'"{law}"' for law in ("l1997-02-28-19", "l2011-06-24-30", "l1999-07-02-63", "l1999-07-02-64", "f2015-06-25-793", "f2011-12-16-1256", "f2003-03-07-290")},
  "liv-krav.js": {'"29. desember 2026"'}, "liv.js": {'"http://www.w3.org/2000/svg"'},
     # when AI tied the services to the pages and rules and found the faults, and the year of the projection the kommuner plan for
@@ -565,7 +568,7 @@ SAID = {
     "liv-byrde.js": 2,
     "livskvalitet.js": 1,
     "liv-proto.js": 1,
-    "liv-sykt.js": 1,
+    "liv-full.js": 1,
     "reise.js": 7,
     "roller.js": 4,
     "samme-tid.js": 3,

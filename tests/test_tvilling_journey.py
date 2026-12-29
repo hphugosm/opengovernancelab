@@ -174,7 +174,7 @@ console.log(JSON.stringify([formMin(), loadOf(['a', 'b', 'c', 'd', 'e', 'f'], (s
 def test_the_prototype_for_a_sick_child_follows_the_words_of_the_law():
     """Folketrygdloven §§ 9-2, 9-5, 9-6, 9-10, 9-11 and 9-16, and helse- og omsorgstjenesteloven § 7-2 a, as they stand in the data on 29 December 2026."""
     code = (SRC / "liv-sykt.js").read_text("utf-8")
-    program = code[code.index("const FTRL"): code.index("/* Who sees what.")] + """
+    program = _part("liv-full.js", "const ruleOf", "const FULL") + code[code.index("const FTRL"): code.index("FULL.syktbarn =")] + """
 const at = (o) => Object.fromEntries(sykRules({...SYK0, sent: true, last: true, two: false, ...o}).map((r) => [r.id, [r.fit, r.gives]]));
 console.log(JSON.stringify([at({}), at({other: 15}), at({other: 31}), at({other: 31, night: true}), at({age: 18}), at({alone: true, kids: 3}), at({last: null}), at({job: "ute"}), at({job: "ledig"}), at({sent: false}), at({age: 13, last: false}), at({coord: false})]));"""
     plain, part, much, night, grown, alone, unsure, out, jobless, unsent, teen, alone_wish = _run(program)
@@ -215,3 +215,42 @@ def test_a_change_within_chance_is_not_called_a_change():
     sure = _run(_part("livskvalitet.js", "const lkSure", "const lkSaid") + "\nconsole.log(JSON.stringify([lkSure(2, 80, 363), lkSure(9, 45, 4814), lkSure(-1, 24, 16100), lkSure(-6, 50, 363)]));")
     assert sure == [False, True, False, False]
     assert '" svarte. "' in (SRC / "livskvalitet.js").read_text("utf-8")
+
+
+def test_a_death_is_worked_out_from_the_words_of_the_inheritance_act():
+    code = (SRC / "liv-dod.js").read_text("utf-8")
+    program = _part("liv-full.js", "const ruleOf", "const FULL") + 'const FTRL = "f";' + code[code.index("const ARV"): code.index("FULL.dod =")] + """
+const at = (o) => Object.fromEntries(dodRules({...DOD0, ...o}).map((r) => [r.id, r.fit]));
+console.log(JSON.stringify([at({}), at({way: "selv", debt: false}), at({way: "uskifte", step: true}), at({way: "uskifte", step: true, okay: false}), at({who: "barn", way: "selv"}), at({way: "selv", day: 62}),
+  at({way: "selv", dec: {attest: "innvilget"}}), at({young: true, kids: 1}), at({young: true}), dodDays({...DOD0, day: 2}).map((d) => d[4]), dodDays({...DOD0, day: 20, way: "selv", debt: false}).map((d) => d[4])]));"""
+    first, alone, asked, refused, child, late, given, young, unsure, early, later = _run(program)
+    assert {first[k] for k in ("attest", "uskifte", "retten", "proklama")} == {"vurder"}, "nothing is chosen for the family"
+    assert alone["attest"] == alone["proklama"] == "ja" and alone["uskifte"] == alone["retten"] == "nei"
+    assert asked["uskifte"] == "vurder" and refused["uskifte"] == "nei", "the children of the one who died must agree (section 15)"
+    assert child["uskifte"] == child["omstill"] == "nei" and child["skatt"] == "vurder" and alone["skatt"] == "ja", "a spouse may look for 60 days without a paper (section 92)"
+    assert late["attest"] == "vurder" and alone["bolig"] == "vurder" and given["bolig"] == "ja", "the home waits for the court's paper"
+    assert young["omstill"] == young["barn"] == "ja" and unsure["omstill"] == "vurder" and first["omstill"] == "nei"
+    assert early == ["10", "117"] and later == ["117", "102"]
+
+
+def test_aids_follow_the_ages_the_law_sets():
+    code = (SRC / "liv-hjelp.js").read_text("utf-8")
+    program = _part("liv-full.js", "const ruleOf", "const FULL") + 'const FTRL = "f", HOL = "h", PBRL = "p";' + code[code.index("const HMF"): code.index("FULL.hjelpem =")] + """
+const at = (o) => Object.fromEntries(hjelpRules({...HJM0, sent: true, ...o}).map((r) => [r.id, [r.fit, r.gives, r.cond.map((c) => c.p)]]));
+console.log(JSON.stringify([at({}), at({want: ["ass"], hours: 32}), at({want: ["ass"], hours: 27}), at({want: ["ass"], hours: 20}), at({want: ["ass"], hours: 40, age: 68}), at({want: ["ass"], hours: 40, age: 68, had: true}),
+  at({want: ["akt"], age: 20}), at({want: ["akt"], age: 30}), at({cost: ["reise"], age: 71}), at({cost: ["reise", "slit"], age: 71}), at({last: false}), at({want: ["hore"], hear: true, sent: false})]));"""
+    plain, full, some, few, old, kept, youth, grown, trip, more, short, unseen = _run(program)
+    assert [x["bpa"][0] for x in (full, some, few, old, kept)] == ["ja", "vurder", "nei", "nei", "ja"], "67 is the limit, but what one has is kept"
+    assert "3" not in youth["akt"][2] and grown["akt"][0] == "vurder" and "10 prosent" in grown["akt"][1] and "10 prosent" not in youth["akt"][1]
+    assert trip["grunn"][0] == "nei" and more["grunn"][0] == "vurder" and short["reise"][0] == short["stol"][0] == "nei"
+    assert plain["stol"][0] == "vurder" and unseen["hore"][0] == "vurder", "what must be judged is never said to be met"
+
+
+def test_every_full_prototype_says_what_it_is_and_uses_services_that_are_on_the_list():
+    slugs = _run((SRC / "liv-krav.js").read_text("utf-8") + "\nconsole.log(JSON.stringify(Object.keys(ASKS)));")
+    for name in ("liv-sykt.js", "liv-dod.js", "liv-hjelp.js"):
+        code = (SRC / name).read_text("utf-8")
+        assert "KI har laget prototypen" in code and "ingenting blir sendt eller lagret" in code and "localStorage" not in code, name
+        used = set(re.findall(r'ruleOf\(\s*"\w+",\s*"([\w-]+)"', code)) | set(re.findall(r'\bR\(\s*"\w+",\s*"([\w-]+)"', code))
+        assert len(used) >= 12 and used <= set(slugs), (name, used - set(slugs))
+    assert "kib(FP.how, LDAY)" in (SRC / "liv-full.js").read_text("utf-8")

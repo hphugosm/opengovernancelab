@@ -105,7 +105,7 @@ function lifeSurface() {
       {
         h: "Prototype",
         g: "Forenkling",
-        v: (r) => (r.e.id === "syktbarn" ? "Prøv den fulle" : "Prøv"),
+        v: (r) => (FULL[r.e.id] ? "Prøv den fulle" : "Prøv"),
         go: (r) => protoOpen(r.liv),
         wd: 152,
       },
