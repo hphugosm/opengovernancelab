@@ -2931,3 +2931,20 @@ th .kim {
     display: none;
   }
 }
+/* The classes under a theme, on a line of their own */
+#subk {
+  padding: 6px 14px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: none;
+}
+.subk {
+  display: inline-flex;
+  gap: 6px;
+}
+.subk .chip {
+  flex: none;
+}
+#app:has(#subk:not([hidden])) {
+  --th: clamp(256px, 33vh, 366px);
+}

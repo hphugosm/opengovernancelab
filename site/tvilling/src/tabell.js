@@ -267,11 +267,12 @@ function bar() {
   aspBar();
 }
 function pills() {
+  solLine();
   const P2 = [];
   for (const c of A.cols) {
     const f = fOf(c);
     if (f && !(c.role === "kind" && (A.id === "min" || A.alt || A.dept || A.id === "tvillingen")))
-      P2.push([c.h, fWords(c, f), () => setF(c, null), c]);
+      if (c.h !== SOLH) P2.push([c.h, fWords(c, f), () => setF(c, null), c]);
   }
   if ($("whol")) {
     $("whol").textContent = whoLab();
@@ -288,7 +289,13 @@ function pills() {
         el("button", { type: "button", "aria-label": "Fjern filteret på " + h, onclick: f }, ico("x", 14)),
       ),
     ),
-    ...(P2.length || ((A.id === "min" || A.alt) && S.kinds.size < A.kinds.length) || S.only === "lit" || whoN() || fltOn().length || S.q
+    ...(P2.length ||
+    S.cf?.[SOLH] ||
+    ((A.id === "min" || A.alt) && S.kinds.size < A.kinds.length) ||
+    S.only === "lit" ||
+    whoN() ||
+    fltOn().length ||
+    S.q
       ? [el("button", { type: "button", class: "lnk2", onclick: clearAll }, "Nullstill")]
       : []),
   );

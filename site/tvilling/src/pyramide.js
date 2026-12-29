@@ -122,7 +122,7 @@ function coneLay(rows, top, sm, jump) {
     }
     cone.bands.push([yr(r0), r0 * s, yr(r1), r1 * s, A.kinds[i][1]]);
     cone.tiers.push({
-      n: full ? LAYN[q] : k.map((z) => A.kinds[z][0].toLowerCase()).join(", "),
+      n: full ? LAYN[q] : k.map((z) => (PLUR[A.kinds[z][0]] || A.kinds[z][0]).toLowerCase()).join(" og "),
       c: A.kinds[i][1],
       b: b.map((r) => bornOf(r) ?? -1e9).sort((p, z) => p - z),
     });
@@ -377,7 +377,11 @@ function coneKey() {
         el(
           "span",
           {},
-          el("i", i < 2 ? { class: "pg", style: "color:" + C[t.c] } : { style: "background:" + C[t.c] }, i < 2 ? "§" : null),
+          el(
+            "i",
+            /^(law|reg)$/.test(t.c) ? { class: "pg", style: "color:" + C[t.c] } : { style: "background:" + C[t.c] },
+            /^(law|reg)$/.test(t.c) ? "§" : null,
+          ),
           n[i] + " " + t.n,
         ),
       ),

@@ -101,7 +101,7 @@ YEARS = {
     # when AI tied the solutions to the services, and the month of KS Digital's own list
     "losninger.js": {
         '"28. desember 2026"',
-        '"KS Digitals nettsider og oversikt fra august 2026, GitHub, Felles datakatalog, Altinn og prototypene våre. KI har koblet løsningene til tjenestene."',
+        '"Oppgaveregisteret, Altinns ressursregister, Digdirs oversikt over fellesløsninger, KS Digitals nettsider og oversikt fra august 2026, GitHub, Felles datakatalog og prototypene våre. KI har koblet løsningene til tjenestene."',
     },
     "vindu.js": {'"forskrift/2013-10-15-1214"', '"forskrift/2020-06-22-2122"'},   # two regulations by their numbers
     # when AI wrote the questions on this page; and what is said of the data's own marks when om.json has none ("desember 2026", and in the files below)
