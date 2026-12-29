@@ -276,7 +276,7 @@ function pills() {
   const P2 = [];
   for (const c of A.cols) {
     const f = fOf(c);
-    if (f && !(c.role === "kind" && (A.id === "min" || A.alt || A.dept || A.id === "tvillingen" || A.id === "borgerreisen")))
+    if (f && !(c.role === "kind" && (A.id === "min" || A.alt || A.dept || A.id === "tvillingen" || A.id === "borgerreisen" || isImp(A.id))))
       if (c.h !== SOLH) P2.push([c.h, fWords(c, f), () => setF(c, null), c]);
   }
   if ($("whol")) {
@@ -307,7 +307,7 @@ function pills() {
     ...(P2.length ||
     S.cf?.[SOLH] ||
     pkNow()?.ids ||
-    ((A.id === "min" || A.alt || A.id === "borgerreisen") && S.kinds.size < A.kinds.length) ||
+    ((A.id === "min" || A.alt || A.id === "borgerreisen" || isImp(A.id)) && S.kinds.size < A.kinds.length) ||
     S.only === "lit" ||
     whoN() ||
     fltOn().length ||
@@ -725,7 +725,7 @@ function table() {
           "Merket ",
           kim(),
           ": " +
-            [...kis.map((c) => c.h), ...(air ? ["rader"] : [])].join(", ") +
+            [...kis.map((c) => asShown(c.h)), ...(air ? ["rader"] : [])].join(", ") +
             ". Laget eller koblet av KI (" +
             MIXED +
             ", " +
@@ -733,7 +733,7 @@ function table() {
             "). Ikke validert. ",
         ]
       : []),
-    ...(own.length ? [kim(), " " + own.map((c) => c.h).join(", ") + ": " + kiWords(A.mark[2], A.mark[3]) + ". "] : []),
+    ...(own.length ? [kim(), " " + own.map((c) => asShown(c.h)).join(", ") + ": " + kiWords(A.mark[2], A.mark[3]) + ". "] : []),
     ...kws.flatMap((c) => ["Merket ", kim(), ": " + c.h + ", " + c.kw() + " "]),
     prs.length ? prs.map((c) => c.h).join(", ") + ": funnet av et program. Ikke validert." : "",
   );

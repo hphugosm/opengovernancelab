@@ -124,7 +124,7 @@ const folkNow = () => {
       code = gk?.level === "k" && FOLK.k[gk.code] ? gk.code : "",
       P = pathOf(code),
       y = clamp(+A.yr(S.t) - P[0].y, 0, P.length - 1);
-    return { P, first: P[0], now: P[y], code, name: code ? gk.name : "Norge" };
+    return { P, first: P[0], now: P[y], code, name: code ? gk.name : asShown("Norge") };
   },
   money = (n) =>
     n >= 1e9 ? nf(n / 1e9, n < 2e10 ? 1 : 0) + " mrd. kr" : n >= 1e5 ? nf(n / 1e6, n < 1e7 ? 1 : 0) + " mill. kr" : nf(n) + " kr",
@@ -1016,6 +1016,7 @@ const sign = (x, y, h) => {
   g.restore();
 };
 const write = (t, x, y, o) => {
+  t = asShown(t);
   g.font = (o.b ? "600 " : "400 ") + (o.z || 13) + "px system-ui,sans-serif";
   if (o.ki) sign(o.al === "right" ? x - g.measureText(t).width - 31 : x - 31, y - 14, 18);
   g.font = (o.b ? "600 " : "400 ") + (o.z || 13) + "px system-ui,sans-serif";
@@ -1157,6 +1158,12 @@ function draw(now) {
   if (JOURNEY) {
     reiseDraw();
     lkvDraw();
+    if (IMPROVE) {
+      benchDraw();
+      galleryDraw();
+      caseDraw();
+      if (isBench() || isGallery() || isCase()) return;
+    }
     if (isReise()) return lifeTick(now);
     if (isLkv()) return;
   } else if (isJourney()) return journeyWait();

@@ -622,7 +622,7 @@ function aspBar() {
   if (A.id === "kommune") {
     if (places().length) return itemChips(b);
   }
-  if (A.alt || A.dept || A.id === "tvillingen" || A.id === "borgerreisen") return kindChips(b);
+  if (A.alt || A.dept || A.id === "tvillingen" || A.id === "borgerreisen" || isImp(A.id)) return kindChips(b);
   if (rowsMode()) return altChips(b);
   b.className = "";
   const has = ASP.slice(2, -1).filter((a) => aspCols(a).length); // one theme alone is no choice
@@ -635,7 +635,7 @@ function aspBar() {
           class: "chip",
           "aria-pressed": aspOn(a),
           style: "--c:var(--" + ASPI[a] + ")",
-          title: (aspOn(a) ? "Skjul" : "Vis") + " det viktigste om " + a.toLowerCase(),
+          title: (aspOn(a) ? "Skjul" : "Vis") + " det viktigste om " + asShown(a).toLowerCase(),
           onclick: () => toggleAsp(a),
         },
         a,

@@ -35,7 +35,7 @@ def _run(program: str) -> object:
 
 def _numbers() -> str:
     grunn = (SRC / "grunn.js").read_text("utf-8")
-    return "const " + grunn[grunn.index("  nf = (n, d = 0) =>"):].split("\n  },", 1)[0].strip() + "};\n"
+    return 'const LOC = "nb-NO";\nconst ' + grunn[grunn.index("  nf = (n, d = 0) =>"):].split("\n  },", 1)[0].strip() + "};\n"
 
 
 def test_a_number_that_is_not_nought_is_not_written_as_nought():

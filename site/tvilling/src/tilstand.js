@@ -33,6 +33,7 @@ const lit = (r) =>
   weight = (r) => (A.weight ? A.weight(r, S.t) : 1);
 /* What the reader has set is kept in this browser: for each surface its choices, picture, columns and ticked rows, and which surface was open. A period with a name is kept by its name, so "the last 12 months" stays the last 12. */
 const STORE = "lovgraf.tvilling-valg",
+  STOREEN = "lovgraf.tvilling-valg-en", // the names of columns and pictures are in there, so each language has its own
   periods = () =>
     A.clk === "life"
       ? [
@@ -96,7 +97,7 @@ const STORE = "lovgraf.tvilling-valg",
           .concat();
 let store = { at: "", norail: false, s: {} };
 try {
-  const x = JSON.parse(localStorage.getItem(STORE));
+  const x = JSON.parse(localStorage.getItem(EN ? STOREEN : STORE));
   if (x && x.s) store = x;
 } catch {}
 if (store.v !== 8) {
@@ -250,7 +251,8 @@ function keep() {
     store.norail = $("app").classList.contains("norail");
     store.s[A.id] = snapV();
     try {
-      localStorage.setItem(STORE, JSON.stringify(store));
+      if (EN) localStorage.setItem(STOREEN, JSON.stringify(store));
+      else localStorage.setItem(STORE, JSON.stringify(store));
     } catch {}
   }, 250);
 }
@@ -321,8 +323,9 @@ function open(id, clean) {
   }
   if (A?.clk) setClock(null);
   A = U.find((u) => u.id === id) || U.find((u) => u.id === "tvillingen");
+  impHome();
   const nav = NAV.find((n) => n[1].includes(partOf(A.id)));
-  if (nav && nav[1].length > 1) (store.last ||= {})[nav[0]] = A.id;
+  if (nav && nav[1].length > 1 && !IMPS.includes(partOf(A.id))) (store.last ||= {})[nav[0]] = A.id;
   {
     const o = { ...flt("Forvaltningen") },
       one = (o.dep || []).length === 1;
@@ -596,7 +599,10 @@ function narrow(jump) {
   vis = base.filter(
     (r) =>
       (!F || F.has(r)) &&
-      (!q || r.name.toLowerCase().includes(q) || (r.area || "").toLowerCase().includes(q) || (r.who || "").toLowerCase().includes(q)) &&
+      (!q ||
+        (EN ? asShown(r.name) + " " + r.name : r.name).toLowerCase().includes(q) ||
+        (r.area || "").toLowerCase().includes(q) ||
+        (r.who || "").toLowerCase().includes(q)) &&
       (S.only !== "lit" || lit(r)) &&
       (S.only !== "checked" || checked.has(r.id)) &&
       (!A.only || lit(r)),

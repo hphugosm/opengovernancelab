@@ -14,7 +14,7 @@ from .pack import FILES
 
 ASKED = re.compile(r"""["'`]([\w./-]+\.json)["'`]""")  # "data.json"
 ASKED_WITH_A_PART = re.compile(r"""["'`]([\w./-]+[-/])["'`] ?\+[^;\n]{1,60}?\+ ?["'`]\.json["'`]""")  # "t-" + n + ".json"
-NOT_OURS = {"tests.json"}
+NOT_OURS = {"tests.json", "e-data.json"}  # e-data.json comes with the drafts in English, and the page does without them
 REAL_BUILD = 1000  # laws and regulations
 
 
@@ -49,6 +49,17 @@ def _is_real(dist: Path) -> bool:
     return documents.is_file() and len(json.loads(documents.read_text("utf-8"))) >= REAL_BUILD
 
 
+def unmarked_weights(site: Path) -> list[str]:
+    """AI weighs the improvements in the page itself, so its marks stand there too (AGENTS.md rule 4)."""
+    path = site / "src" / "forbedring-vekter.js"
+    text = path.read_text("utf-8") if path.is_file() else ""
+    if not text and not (site / "src" / "forbedring-sak.js").is_file():
+        return []
+    model = re.search(r'^  generated_by: \{ model: "[^"]+", version: "[^"]+" \},$', text, re.M)
+    status = re.search(r'^  review_status: "unreviewed",$', text, re.M)
+    return [] if model and status else ["the weights of the improvements (forbedring-vekter.js) do not say that AI chose them and that nobody has checked them"]
+
+
 def faults(dist: Path, site: Path) -> list[str]:
     """``site`` is ``site/tvilling``: while the page is not in the repository, there is nothing to look at."""
     folder = dist / "tvilling"
@@ -73,6 +84,9 @@ def faults(dist: Path, site: Path) -> list[str]:
     behind = _behind(dist, win) if "../data/doc/" in prefixes else {}
     for prefix in prefixes:
         names = _family(prefix, counties, win, kart, behind)
+        if prefix == "e-":  # all or none: the laws in English lie beside the laws
+            some = {path.name for path in folder.glob("e-*.json")} - {"e-data.json"}
+            names = {f"e-{n}.json" for n in range(max(win["shard"].values(), default=-1) + 1)} if some else set()
         if names is None:
             out.append(f"the page of /tvilling/ asks for files called {prefix}….json, and this check does not know which there should be")
         else:
@@ -84,4 +98,4 @@ def faults(dist: Path, site: Path) -> list[str]:
             out.append(f"the page of /tvilling/ asks for {name}, which is not there, and om.json does not say so")
         if there and named:
             out.append(f"tvilling/om.json says that {name} is missing, and it is there")
-    return out + marks.faults(dist / "data", said)
+    return out + unmarked_weights(site) + marks.faults(dist / "data", said)

@@ -40,7 +40,7 @@ def test_what_a_part_fetches_is_named_where_it_is_fetched():
         assert {tag for tag in re.findall(r"(?<!\w )\bel\( ?([^,)]+?) ?[,)]", code) if not re.fullmatch(r'"[\w-]+"', tag)} <= TAGS.get(name, set()), name
         # Everything drawn goes through ``el``: a tag made in another way, or HTML read from a text, would pass what is said above.
         assert set(re.findall(r"createElement\( ?([^)]*?) ?\)", code)) <= {'"canvas"', '"template"', '"div"'} | ({"t"} if name == "grunn.js" else set()), name
-        assert len(re.findall(r"(?:inner|outer)HTML|insertAdjacentHTML|document\.write|DOMParser|createContextualFragment", code)) == {"reise.js": 1, "tabell.js": 1, "tidslinje.js": 2}.get(name, 0), name
+        assert len(re.findall(r"(?:inner|outer)HTML|insertAdjacentHTML|document\.write|DOMParser|createContextualFragment", code)) == {"reise.js": 1, "sprak.js": 1, "tabell.js": 1, "tidslinje.js": 2}.get(name, 0), name
         assert not re.search(r"\[ ?[\"'`](?:src|srcset)[\"'`] ?\]|[\"'`](?:src|srcset)[\"'`] ?:", code), name
         assert not re.search(r'setAttribute\( ?"(?:src|href)",(?! ?"#)', code), name
 
@@ -102,7 +102,7 @@ def test_a_column_ai_filled_keeps_its_mark_on_every_surface():
             mark = "ki: 1" if re.search(r"\bKIs?\b", words) else "pr: 1" if re.search(r"\b[Ee]t program\b", words) else ""
             # The mark stands in the same braces as the explanation.
             own = code[code.rfind("{", 0, tip.start()) : code.find("}", tip.end())]
-            assert mark in own, f"{name}: {tip[0][:90]}"
+            assert mark in own or mark == "ki: 1" and "ki: 2" in own, f"{name}: {tip[0][:90]}"
 
 
 def test_no_amount_or_count_is_written_into_a_sentence():
