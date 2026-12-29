@@ -139,7 +139,7 @@ async function getLag(k) {
               ["Kan yte", nf(q[3], 1) + " MW"],
               ["I drift siden", q[4] ? String(q[4]) : "Ikke oppgitt"],
             ],
-            link: "https://www.nve.no/energi/energisystem/vannkraft/vannkraftdatabase/vannkraftverk/?id=" + q[6],
+            link: "https://www.nve.no/energi/energisystem/vannkraft/vannkraftverk/?id=" + q[6],
           },
           q,
         ),
@@ -342,17 +342,35 @@ const tale = (x) =>
 const HAZ4 = ["flood", "slide", "clay", "surge"],
   dayRead = (d) => (d ? "Lest " + say(num(d)) + "." : "Vi mangler dato for når det ble lest."),
   lagRead = (k) => dayRead(HAZ4.includes(k) ? MAP?.read : ABOUT?.outside_files?.["lag-" + k + ".json"] || ABOUT?.outside_read_on);
+/* The file each layer is drawn from. A layer whose file this build lacks is left out of the menu, and is back by itself when the file is. */
+const lagFile = (k) =>
+    HAZ4.includes(k) ? "../data/farekart/*.json" : k === "oil" ? "oil.json" : KR[k] ? "krets-*.json" : "lag-" + k + ".json",
+  dropLags = () => {
+    const lacks = new Set((ABOUT?.missing || []).map((m) => m.file)),
+      stays = (k) => !lacks.has(lagFile(k));
+    for (const g of OVER) g[1] = g[1].filter((l) => stays(l[0]));
+    OVER.splice(0, OVER.length, ...OVER.filter((g) => g[1].length)); // no heading over nothing
+    lagOrder.splice(0, lagOrder.length, ...lagOrder.filter(stays));
+    MQ.splice(0, MQ.length, ...MQ.filter((q) => stays(q[0])));
+  };
 function lagInfo() {
   for (const [, L] of OVER)
-    for (const [k, , src, say, refs] of L) {
+    for (const [k, , src0, say, refs] of L) {
+      const src = (k === "kabel" && LAG.kabel?.by) || src0; // the cables have two sources, and the file says which one it is from
       const b = $("inf-" + k);
       if (!b) continue;
       b.hidden = !S.over.has(k);
       if (b.hidden) continue;
-      const D = k === "oil" ? { L: [] } : LAG[k];
+      const D = k === "oil" || KR[k] ? { L: [] } : LAG[k]; // these two have files of their own, and say what they show without them
       b.replaceChildren(
         ...[
-          say ? (D && !D.wait ? say(D.L) + " " : NOLAG.has(k) ? "Dette laget mangler akkurat nå. " : "Henter … ") : null,
+          say
+            ? D && !D.wait
+              ? say(D.L) + " "
+              : NOLAG.has(k)
+                ? "Dette laget kom ikke fram. Slå det av og på for å prøve igjen. "
+                : "Henter … "
+            : null,
           ...refs
             .filter((q) => REF?.[q])
             .flatMap((q) => [

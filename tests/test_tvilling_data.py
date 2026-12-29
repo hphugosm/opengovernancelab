@@ -10,9 +10,10 @@ from typing import Any
 import pytest
 
 from ogl_publish import outsidelinks, privacy, tvilling
+from ogl_publish.portal import served
 from ogl_publish.tvilling import bodies, check, kommuner, maps, marks, money, rules, texts
 from ogl_publish.tvilling.common import Files, Source, TvillingError, day, key, last_written, models_of, tail
-from ogl_publish.tvilling.pack import FILES, PARTS, Pack
+from ogl_publish.tvilling.pack import FILES, JOB_OF, PARTS, Pack
 from ogl_publish.tvilling.supervisors import supervisors_in
 
 
@@ -173,7 +174,7 @@ def test_a_publisher_has_a_day_only_when_every_input_has_one(tmp_path: Path):
 
 def test_without_a_pack_everything_it_brings_is_named_as_missing():
     missing = Pack(None).missing()
-    assert len(missing) == len(FILES) + len(PARTS) and all(row["what"] and row["source"] for row in missing)
+    assert len(missing) == len(FILES) + len(PARTS) and all(row["what"] and row["source"] and row["why"] is None for row in missing)
     assert {row["file"] for row in missing if row["file"]} == {*FILES, "lag-folk.json"}
 
 
@@ -183,6 +184,22 @@ def test_a_pack_is_copied_and_only_what_it_lacks_is_missing(tmp_path: Path):
     pack, files = Pack(tmp_path / "pack"), Files(tmp_path / "t")
     pack.copy(files, Source(tmp_path))
     assert list(files.written) == ["krets-03.json"] and "krets-*.json" not in {row["file"] for row in pack.missing()} and len(pack.missing()) == len(FILES) + len(PARTS) - 2
+
+
+def test_a_missing_part_says_why_only_when_the_pack_does(tmp_path: Path):
+    put(tmp_path, "pack.json", {"read_on": "2026-12-28", "not_read": [{"job": "cables", "why": "TimeoutError"}, {"job": "places", "why": "lag-bhg.json named somebody and was left out"}]})
+    why = {row["file"]: row["why"] for row in Pack(tmp_path).missing()}
+    assert (why["lag-kabel.json"], why["lag-bhg.json"], why["lag-skole.json"]) == ("not_read", "names_somebody", None)
+    assert {why[file] for file in why if file not in ("lag-kabel.json", "lag-bhg.json")} == {None}, "a job with no line about it gives no reason, and one layer taken out says nothing of the others"
+    said = (Path(__file__).resolve().parents[1] / "site" / "tvilling" / "src" / "tilstand.js").read_text("utf-8")
+    assert '  names_somebody: "Vi tok dette ut, fordi det kunne vise navn på privatpersoner.",' in said and "  not_read: " in said
+
+
+def test_every_part_of_the_pack_has_the_job_that_brings_it():
+    from datetime import date
+
+    from tvilling_pack.__main__ import jobs
+    assert set(JOB_OF) == {*FILES, *PARTS} and set(JOB_OF.values()) == set(jobs(None, date(2026, 12, 29)))  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(("name", "content"), [("strange.json", {}), ("pack.json", {"parts": {"strange": 1}})])
@@ -236,6 +253,26 @@ def test_a_file_named_as_missing_is_no_fault_and_one_that_is_there_must_not_be_n
 
 def test_a_new_family_of_files_is_not_let_through_unseen(tmp_path: Path):
     assert any("new-" in f for f in check.faults(folder(tmp_path, 'getF("new-" + n + ".json")', []), tmp_path))
+
+
+def test_every_family_the_page_itself_asks_for_is_known(tmp_path: Path):
+    """The page as it is joined, not a line written for the test: a fetch in a new part would else stop the first real publish (QA on PR 1266)."""
+    page = served(Path(__file__).resolve().parents[1] / "site" / "tvilling")[0]
+    assert {"../data/doc/", "../data/legal_sources/", "../data/outside_text/", "t-"} <= set(check.ASKED_WITH_A_PART.findall(page))
+    assert [f for f in check.faults(folder(tmp_path, page, []), tmp_path) if "does not know" in f] == []
+
+
+def test_the_files_behind_the_rows_are_asked_for_where_the_document_says_it_has_them(tmp_path: Path):
+    page = " ".join(f'fetch("../data/{name}/" + id + ".json");' for name in ("doc", "legal_sources", "outside_text"))
+    dist = folder(tmp_path, page, [])
+    put(dist / "tvilling", "win.json", {"shard": {"l1": 0, "f2": 0, "f3": 0}, "per": 18, "forms": [], "tj": [], "demo": {}})
+    put(dist / "data", "doc/law-1.json", {"legal_sources": ["circular_requirements"], "outside_texts": [{"characters": 0, "withheld": None}]})
+    put(dist / "data", "doc/forskrift-2.json", {"legal_sources": ["bill_remarks"], "outside_texts": [{"characters": 5, "withheld": None}]})
+    asked = lambda: [f.split(" asks for ")[1].split(",")[0] for f in check.faults(dist, dist)]  # noqa: E731
+    assert asked() == ["../data/doc/forskrift-3.json", "../data/legal_sources/law-1.json", "../data/outside_text/forskrift-2.json"]
+    for name in ("doc/forskrift-3", "legal_sources/law-1", "outside_text/forskrift-2"):
+        put(dist / "data", f"{name}.json", {})
+    assert asked() == []
 
 
 def test_a_real_build_that_loses_a_file_the_page_rests_on_is_a_fault(tmp_path: Path):
@@ -325,7 +362,7 @@ def test_an_om_json_that_does_not_say_what_was_read_is_a_fault(tmp_path: Path):
 # Where a file may be opened without ``Source.read``, how many times, and what is read there. One more is a line to look at, and to add here when it reads no words of ``data/``.
 OPENED = {"common.py": 3,  # ``read``, ``each``, and ``days_read``, which lets only days out
           "marks.py": 2,  # looks for the marks
-          "check.py": 3,  # what is written, and how many laws there are
+          "check.py": 4,  # what is written, how many laws there are, and which files each document says it has
           "pack.py": 2,  # the pack, whose marks are in pack.json
           "texts.py": 2}  # the pages of the demos
 
@@ -335,6 +372,18 @@ def test_nothing_reads_data_past_the_note_of_what_was_read():
     opens = re.compile(r"\bread_text\(|\bread_bytes\(|\bopen\(|\bjson\.load\(")
     found = {path.name: len(opens.findall(path.read_text("utf-8"))) for path in Path(marks.__file__).parent.glob("*.py")}
     assert {name: count for name, count in found.items() if count} == OPENED
+
+
+
+def test_every_export_in_the_tests_is_looked_through_for_marks_without_a_place(tmp_path: Path):
+    """``conftest.py`` does it. A field nobody thought of stops a publish, so it must stop the pull request that adds it."""
+    from conftest import without_a_place
+
+    from ogl_publish.export import export
+    assert export.__name__ == "export" and export.__wrapped__.__module__ == "ogl_publish.export"
+    put(tmp_path / "ministry", "a.json", {"issues": [{**MARK, "topics": [{"points": [{"facts": [{"retold": MARK}]}]}], "new": MARK}]})
+    put(tmp_path, "form_links.json", [{"repeal": MARK}])
+    assert without_a_place(tmp_path) == ["data/ministry/a.json /issues[]/new"]
 
 
 # --- nobody named, and no wider door than needed (rule 3)
