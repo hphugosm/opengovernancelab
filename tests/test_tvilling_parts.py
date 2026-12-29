@@ -73,7 +73,7 @@ def test_what_ai_made_says_so_in_words_with_the_model_and_the_date():
     code = {name: _squeezed(_code(name)) for name in PARTS if name.endswith(".js")}
     marks, table = code["forslag.js"], code["tabell.js"]
     assert 'kiWords = (when = "28. desember 2026", model = OPUS) => "Laget av KI (" + model + ", " + when + "). Ikke validert"' in marks
-    kib = 'kib = (what, when, model) => el("span", { class: "kig" }, kiSign(what, when, model), el("small", { class: "kiw" }, kiWords(when, model))),'
+    kib = 'kib = (what, when, model, from) => el("span", { class: "kig" }, kiSign(what, when, model, from), el("small", { class: "kiw" }, kiWords(when, model))),'
     assert marks.count(kib) == 1
     assert 'el("div", { class: "aih" }, kib(), el("h2", {}, on ? "Hva nå? KI foreslår" : "KI-hypoteser"))' in marks, "the suggestions begin with the mark"
     assert sum(text.count("kiSign") for text in code.values()) == 2, "kiSign is defined once and used once, in kib"

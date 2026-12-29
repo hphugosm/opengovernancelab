@@ -115,7 +115,7 @@ const fresh = () => ({
   area: "",
   q: "",
   sort: A.sort,
-  desc: true,
+  desc: !A.asc,
   view: 0,
   only: "",
   money: true,

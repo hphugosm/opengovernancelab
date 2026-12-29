@@ -312,7 +312,7 @@ function fullBack(R) {
       f.err.length ? el("li", {}, times(f.err.length, "mulig feil", "mulige feil") + " i reglene bør avklares.") : null,
     ),
     chainB(i, "w"),
-    kib(FP.how, LDAY),
+    kib(FP.how, LDAY, undefined, MADEUP),
   );
 }
 function fullDraw(B) {
@@ -328,6 +328,7 @@ function fullDraw(B) {
       "header",
       {},
       el("div", {}, el("small", {}, "Prototype"), el("h2", { tabindex: "-1" }, fixAt(PRO.i)[0])),
+      notReal(),
       el(
         "span",
         { class: "seg2", role: "group", "aria-label": "Hvem du er" },

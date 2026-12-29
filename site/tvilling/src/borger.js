@@ -73,7 +73,7 @@ function lifeSurface() {
         T
           ? [
               about(yr("sum")(T)),
-              "steg i året " + (T.e.id === "dod" ? "ved " : "når man ") + low(T.name) + ". Det er den tyngste",
+              "steg i året " + (T.e.id === "dod" ? "ved " : "når man ") + low(T.name) + ", slik KI teller",
               null,
               "form",
             ]
@@ -107,8 +107,9 @@ function lifeSurface() {
         tip: "Andelen voksne som sier at det skjedde dem siste 12 måneder. SSB spurte om tolv hendelser i " + LIFE.negy + ".",
         wd: 138,
       },
-      num("Byrde for én", "Tjenester", (r) => one(r).sum, {
-        tip: "Skjemaer, koordineringer, det man oppgir på nytt og det som sjekkes dobbelt, lagt sammen. På det meste.",
+      num("Steg for én", "Tjenester", (r) => one(r).sum, {
+        ki: 1,
+        tip: "KIs telling av hva tjenestene ber om, på det meste: skjemaer, koordineringer, det man oppgir på nytt og det som sjekkes dobbelt, lagt sammen. De fire står hver for seg i egne kolonner.",
         wd: 146,
       }),
       { h: "Forslaget", g: "Forenkling", v: (r) => fixAt(r.liv)[0], go: (r) => lifeGo("a" + r.liv), wd: 272 },
@@ -126,8 +127,8 @@ function lifeSurface() {
         wd: 138,
       }),
       num("Sjekkes dobbelt", "Tjenester", (r) => one(r).twice, { tip: "Ganger enda et organ sjekker det samme, på det meste.", wd: 142 }),
-      many("Byrde i året", "Tjenester", yr("sum"), { tip: most, wd: 128 }),
-      many("Timer i året", "Tjenester", (r) => (n(r) ? (all(r).forms * formMin() * n(r)) / 60 : null), {
+      many("Steg i året", "Tjenester", yr("sum"), { ki: 1, tip: most, wd: 128 }),
+      many("Timer i året", "Tjenester", (r) => (n(r) && formMin() ? (all(r).forms * formMin() * n(r)) / 60 : null), {
         tip: most + " Tiden er medianen per skjema i Oppgaveregisteret, som gjelder bedrifter.",
         wd: 126,
       }),
@@ -173,7 +174,8 @@ function lifeSurface() {
       num("Lover og forskrifter", "Lover", (r) => ev(r).law.length, { off: 1, wd: 168 }),
       num("Feil funnet av KI", "Lover", (r) => ev(r).err.length, { off: 1, wd: 150 }),
     ],
-    sort: 6,
+    sort: 0,
+    asc: 1, // from the cradle to the grave, as in the picture
     views: [
       ...["liv", "pyr", "rom", "sky"].map((k) => [RSTYLE.find((x) => x[0] === k)[1], "reise", "", "life", k]),
       ...(QOL ? [["Livskvalitet", "qol", ""]] : []),
@@ -206,7 +208,12 @@ function lifeSurface() {
       ["Tjenester man møter", ev(r).K.map((k) => surf("tjenester").rows[k])],
       ["Mulige feil i reglene", ev(r).err.map((x) => RG.err0[x])],
     ],
-    mark: ["KI har valgt de fleste hendelsene, koblet alle til tjenestene og talt", HOWB + " Hvor mange det gjelder, er SSBs tall.", LDAY, OPUS],
+    mark: [
+      "KI har valgt de fleste hendelsene, koblet alle til tjenestene og talt",
+      HOWB + " Hvor mange det gjelder, er SSBs tall.",
+      LDAY,
+      OPUS,
+    ],
     actions: [
       {
         id: "digdir",

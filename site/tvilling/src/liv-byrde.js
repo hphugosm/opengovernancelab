@@ -7,7 +7,7 @@ const /* The middle time of a form in Oppgaveregisteret. It is for businesses, a
       .map((r) => r[4])
       .filter((x) => x > 0)
       .sort((a, b) => a - b);
-    return L[L.length >> 1] || 20;
+    return L[L.length >> 1] || null;
   },
   asks = (slug) => ASKS[slug] || { how: "t", alt: "", know: [] },
   /* What it takes, for the services that are named: those that are instead of each other count once, with all that either of them asks */
@@ -44,8 +44,11 @@ const /* The middle time of a form in Oppgaveregisteret. It is for businesses, a
     BUR.set(key, b);
     return b;
   },
-  hm = (min) => {
-    const t = Math.floor(min / 60);
+  /* The time so many forms take. Without the register there is no time to show, and none is guessed. */
+  hm = (n, m = formMin()) => {
+    if (!m) return "ukjent";
+    const min = n * m,
+      t = Math.floor(min / 60);
     return [t ? nf(t) + " t" : "", min % 60 || !t ? nf(min % 60) + " min" : ""].filter(Boolean).join(" ");
   },
   HOWB =
@@ -107,7 +110,7 @@ const burdenFacts = (i) => {
     ["koordineringer mellom organer", nf(b.co)],
     ["ganger man oppgir det samme på nytt", nf(b.again)],
     ["ganger forvaltningen sjekker det samme", nf(b.twice)],
-    ["med skjemaer", hm(b.forms * formMin())],
+    ["med skjemaer", hm(b.forms)],
   ]);
 };
 /* The proposal (a) and the prototype (w) as cards in the rooms */

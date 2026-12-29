@@ -205,7 +205,7 @@ def test_borgerreisen_is_one_table_with_what_two_boards_had():
     """The owner on 29 December 2026: the two boards are one table, on a surface of its own."""
     code = (SRC / "borger.js").read_text("utf-8")
     heads = set(re.findall(r'(?:h: |num\(\s*|many\(\s*)"([^"]+)"', code))
-    assert {"Alder", "I året", "Skjemaer", "Koordineringer", "Oppgis på nytt", "Sjekkes dobbelt", "Byrde for én", "Byrde i året", "Timer i året", "Forslaget", "Prototype",
+    assert {"Alder", "I året", "Skjemaer", "Koordineringer", "Oppgis på nytt", "Sjekkes dobbelt", "Steg for én", "Steg i året", "Timer i året", "Forslaget", "Prototype",
             "Takt", "I det nå", "Blir i, år", "Organer", "Overleveringer i året", "Tjenester", "Lover og forskrifter", "Feil funnet av KI", "Om 30 år"} <= heads
     assert '["Borgerreisen", ["borgerreisen"]],' in (SRC / "pyramide.js").read_text("utf-8")
     assert """if (!EVF || (ABOUT?.missing || []).some((m) => m.file === "life.json"))\n      NAV.splice(""" in (SRC / "om.js").read_text("utf-8"), "without the numbers there is no button that leads nowhere"
@@ -238,10 +238,34 @@ console.log(JSON.stringify([Object.values(LKS).map((s) => s[2]), Object.values(L
     assert "SSB har ikke tall her" in code and "ikke bare til denne gruppen." in code
 
 
-def test_a_change_within_chance_is_not_called_a_change():
-    sure = _run(_part("livskvalitet.js", "const lkSure", "const lkSaid") + "\nconsole.log(JSON.stringify([lkSure(2, 80, 363), lkSure(9, 45, 4814), lkSure(-1, 24, 16100), lkSure(-6, 50, 363)]));")
-    assert sure == [False, True, False, False]
-    assert 'fact("Svarte", nf(QOL.n[g]))' in (SRC / "livskvalitet.js").read_text("utf-8")
+def test_the_quality_of_life_shows_ssbs_figures_alone_and_ranks_nobody():
+    """QA on #1294: no test of our own, no number of people reckoned from a share, no group first because it is the worst off, and no square chosen for the reader."""
+    code = (SRC / "livskvalitet.js").read_text("utf-8")
+    assert "1.96" not in code and "mennesker" not in code and "sikker endring" not in code and "Hvem har det vanskelig" not in code
+    others = code[code.index("others = Object.keys(LKG)"): code.index("close = (f)")]
+    assert ".sort(" not in others and 'lkPick("' not in code
+    assert 'LKN = "Svarte på spørsmålet om livet"' in code and code.count("nf(QOL.n[g])") == code.count("LKN, nf(QOL.n[g])") == 2
+
+
+def test_every_screen_of_a_prototype_says_that_the_case_is_thought_up():
+    words = (SRC / "liv-proto.js").read_text("utf-8")
+    assert '"Et tenkt eksempel, ikke en ekte sak eller tjeneste. Ingenting blir sendt."' in words
+    for name in ("liv-proto.js", "liv-full.js"):
+        code = (SRC / name).read_text("utf-8")
+        head = code[code.index('"header",', code.index("B.replaceChildren(")):]
+        assert "notReal()," in head[: head.index('"button"')], f"{name}: in the head, which stands on every screen"
+
+
+def test_what_takes_time_is_unknown_without_the_register():
+    code = _part("liv-byrde.js", "const /* The middle time", "  asks = ") + _part("liv-byrde.js", "  hm = ", "  HOWB =").rstrip().rstrip(",") + ";"
+    assert _run("const nf = String, SIX = {};" + code + "console.log(JSON.stringify([formMin(), hm(3)]));") == [None, "ukjent"]
+    assert _run("const nf = String, SIX = {skjema: [[0, 0, 0, 0, 25]]};" + code + "console.log(JSON.stringify([formMin(), hm(3)]));") == [25, "1 t 15 min"]
+
+
+def test_the_table_of_the_events_goes_from_the_cradle_to_the_grave_and_the_sum_is_said_to_be_ais():
+    code = (SRC / "borger.js").read_text("utf-8")
+    assert "sort: 0," in code and "asc: 1," in code and "desc: !A.asc," in (SRC / "tilstand.js").read_text("utf-8")
+    assert '", slik KI teller"' in code and "tyngste" not in code and "KIs telling av hva tjenestene ber om, på det meste" in code
 
 
 def test_a_death_is_worked_out_from_the_words_of_the_inheritance_act():
@@ -280,4 +304,4 @@ def test_every_full_prototype_says_what_it_is_and_uses_services_that_are_on_the_
         assert "KI har laget prototypen" in code and "ingenting blir sendt eller lagret" in code and "localStorage" not in code, name
         used = set(re.findall(r'ruleOf\(\s*"\w+",\s*"([\w-]+)"', code)) | set(re.findall(r'\bR\(\s*"\w+",\s*"([\w-]+)"', code))
         assert len(used) >= 12 and used <= set(slugs), (name, used - set(slugs))
-    assert "kib(FP.how, LDAY)" in (SRC / "liv-full.js").read_text("utf-8")
+    assert "kib(FP.how, LDAY, undefined, MADEUP)" in (SRC / "liv-full.js").read_text("utf-8")
