@@ -39,6 +39,7 @@ const PLACE = (i) => {
   COSTS = () => DATA.geo.fn.map((f) => "f" + f[0]);
 /* The ministry of an EU rule is a program's guess, and that of a law is not: the column has the mark only where a row with a guess is shown */
 const DEPG = {
+  h: "Departement",
   pr: 1,
   prIf: (r) => r.guess,
   tip: "For EU-regler er departementet gjettet av et program, ut fra norske regler EU-regelen berører. Hører de til flere departementer, står det «Uten departement».",
