@@ -354,6 +354,7 @@ def test_there_are_two_ways_into_the_house():
     assert 'startsWith("1814-05-17")' in house and 'onclick: () => ride("d" + CONST())' in room
     assert "Gå inn i Stortinget. Grunnloven åpnes" in room and 'RV.style !== "rom" || CONST() < 0' in room, "no button to a law the build does not have"
     assert 'title: "Et tenkt menneske: " + n + ", " + a + " år. Gå inn her"' in river and 'onclick: () => ride("q" + k)' in river
+    assert '"aria-label": "Et tenkt menneske: " + n + ", " + a + " år. Gå inn her"' in river, "where the group is narrow, only a letter is seen"
     # one person for each part of life, in the same order as the groups they stand in front of
     ages = [int(a) for a in re.findall(r'^    \["[A-Z][a-z]+", (\d+), "', life[life.index("const PERS = ["):], re.M)]
     segs = re.search(r"SEG = \[(.*?)\n  ?\]", "".join((SRC / f).read_text("utf-8") for f in ("reise-folk.js", "senere.js", "folk.js", "reise.js")), re.S)[1]
