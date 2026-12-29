@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from ..portal import served
-from . import bodies, kommuner, lists, maps, marks, money, rules, texts, topics
+from . import bodies, kommuner, lists, maps, marks, money, rules, simpler, texts, topics
 from .common import Files, Source, TvillingError
 from .pack import Pack
 
@@ -77,6 +77,8 @@ def write(out: Path, site: Path, portal_site: Path, pack_folder: Path | None = N
     topics.write_table(files, every, folk)
     topics.write_work_surface(files, every)
     missing = pack.missing()
+    if not simpler.write(files, source):
+        missing.append({"file": simpler.FILE, "what": "Forenkling: hvor reglene kan bli enklere", "source": "Forvaltningstvilling Norge"})
     if not maps.write_map(files, source, bydeler.get("shapes", {})):
         missing.append({"file": "map.json", "what": "Kartet: grensene til kommunene", "source": "Kartverket"})
     if not source.has("farekart.json"):

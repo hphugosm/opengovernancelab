@@ -387,7 +387,7 @@ const THUMB = {
     t.setAttribute("aria-hidden", "true");
     t.innerHTML =
       THUMB[k] ||
-      (k === "desk"
+      (k === "desk" || k === "easy"
         ? '<g fill="var(--accent)"><rect x="8" y="8" width="20" height="11" rx="2"/><rect x="32" y="8" width="20" height="11" rx="2" opacity=".55"/><rect x="8" y="22" width="20" height="11" rx="2" opacity=".55"/><rect x="32" y="22" width="20" height="11" rx="2" opacity=".3"/></g>'
         : THUMB.groups);
     return t;
@@ -443,7 +443,7 @@ function mark() {
     );
   }
   $("stage").classList.toggle("map", A.views[S.view][1] === "map");
-  $("stage").classList.toggle("folk", isFolk() || /^(draft|desk)$/.test(A.views[S.view][1]));
+  $("stage").classList.toggle("folk", isFolk() || /^(draft|desk|easy)$/.test(A.views[S.view][1]));
   requestAnimationFrame(() => {
     $("say").style.maxWidth = isFolk() ? Math.max(160, W - $("views").offsetWidth - 36) + "px" : "";
   });

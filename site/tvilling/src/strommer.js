@@ -706,8 +706,8 @@ function sixSurfaces() {
           name: (L) => nf(L.length) + (L.length === 1 ? " forskrift" : " forskrifter") + " er ikke endret på 30 år",
           rows: (r) => r.kind === 1 && r.changed != null && r.changed < OLD,
           fact: (L) => nf(L.length) + " av " + nf(d.regs) + " forskrifter ble laget eller sist endret før " + iso(OLD).slice(0, 4) + ".",
-          read: "Noen er trolig fullført eller ute av bruk.",
-          ask: "Gå gjennom dem samlet, og opphev dem som ikke trengs.",
+          read: "Alder er ingen grunn til å ta bort en regel. Mange av de viktigste har stått urørt lenge.",
+          ask: "Se under Forenkle i Lovverk. Der er det andre tegn som teller.",
         },
         {
           id: "nyttar",

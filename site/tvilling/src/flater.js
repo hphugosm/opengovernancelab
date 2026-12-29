@@ -410,8 +410,8 @@ function surfaces() {
           rows: (r) => r.kind === 1 && r.changed != null && r.changed < OLD,
           fact: (L) =>
             nf(L.length) + " forskrifter som fortsatt ligger hos Lovdata, ble laget eller sist endret før " + iso(OLD).slice(0, 4) + ".",
-          read: "Mange kan være fullført eller ute av bruk. Det gjør regelverket større enn det trenger å være.",
-          ask: "Be departementet si hvilke som fortsatt trengs. Vi vet ikke om de er i bruk.",
+          read: "Alder er ingen grunn til å ta bort en regel. Mange av de viktigste har stått urørt lenge.",
+          ask: "Se under Forenkle i Lovverk. Der er det andre tegn som teller.",
         },
         {
           id: "nyttar",

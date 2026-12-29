@@ -83,4 +83,6 @@ The samples are small. Two models that agree are not proof.
 
 ## Files
 
-In [`results/simplification`](results/simplification/): `engine.py` (the logic), `build_facts.py`, `base.py` and `lti.py` (the inputs from the packs), `surv.py` (age and repeal), `control.py`, `proposals.py` (17 proposals written by AI, unreviewed) and `readings.jsonl` (the 319 readings). They are research scripts that expect the inputs in the working folder. They are not part of the build.
+The logic is now part of the build: [`simplification.py`](../../core/publish/ogl_publish/simplification.py) finds the signs, [`steps/simplification.py`](../../core/publish/ogl_publish/steps/simplification.py) makes the tables, and the 17 proposals written by AI (unreviewed) are lines in `core/publish/drafts/model_drafts.jsonl`. The page is "Forenkle" under Lovverk. The sign "repeats a general law" was left out, since it was right in 1 of 12. The 41 laws of the control are now never proposed cleared away.
+
+In [`results/simplification`](results/simplification/): `readings.jsonl` (the 319 readings; a test counts them), and three research scripts that are not part of the build and expect their inputs in the working folder: `lti.py`, `surv.py` (age and repeal) and `control.py`.

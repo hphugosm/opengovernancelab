@@ -94,6 +94,7 @@ def _build(args: argparse.Namespace) -> int:
         serviceproduction,
         services,
         serviceuse,
+        simplification,
         simulator,
         stategrants,
         statemore,
@@ -482,6 +483,8 @@ def _build(args: argparse.Namespace) -> int:
     steps.append(comingchanges.run)  # after both duty steps: it says which changes touch a section with a possible duty
     if args.model_drafts:
         steps.append(changetexts.run)  # after the changes it writes about
+    if args.repeals:
+        steps.append(simplification.run)  # after the references that are gone, the forms and the court's decisions: where the law could be simpler (issue #1267)
     steps.append(rulepower.run)  # who the basis of each regulation lets make it
     steps.append(pastyear.run)  # what changed in the last twelve months, and where each change came from
     if any(i.name == lawstack.INPUT for i in inputs):

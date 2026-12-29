@@ -228,6 +228,9 @@ function standOut(M) {
   return L.sort((a, b) => b.d - a.d);
 }
 function deskDraw() {
+  if (isEasy()) return easyDraw();
+  $("stage").classList.remove("ez");
+  $("app").classList.remove("ez");
   const B = $("desk"),
     on = isDesk();
   B.hidden = !on;

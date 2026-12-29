@@ -24,7 +24,7 @@ AI = {
     "hvem-hvor.js": {"OCOL": 1, '"Offentlige organer"': 1, '"Tema"': 1, "PCOL": 1},
 }
 FOUND = {"strommer.js": {'"Kan angå kommuner"': 1}, "temaer.js": {'"Mulige plikter for kommuner"': 2}, "samme-tid.js": {'"Mulige plikter"': 1},
-         "rader.js": {'"Endrer"': 1, '"Kan angå kommuner"': 1}, "hvem-hvor.js": {'"Brukergrupper"': 1}}
+         "rader.js": {'"Endrer"': 1, '"Kan angå kommuner"': 1}, "hvem-hvor.js": {'"Brukergrupper"': 1}, "forenkling.js": {'"Hva er funnet"': 1}}
 
 
 def _code(name: str) -> str:
@@ -145,6 +145,7 @@ YEARS = {
     "flere-bilder.js": {f'"{number}"' for number in (
         "2005-06-17-64", "2023-06-09-30", "2003-07-04-84", "2024-03-08-9", "2021-06-18-97", "2011-06-24-30", "1999-07-02-63", "1999-07-02-61", "1999-07-02-62")},
     "kart-filter.js": set(),
+    "forenkling.js": {'"29. desember 2026"'},   # when AI wrote the proposals
     # the same column names, and the day AI wrote the questions
     "sporsmal.js": {
         '"18–66 år i 2040"', '"28. desember 2026"', '"80+ i 2026"', '"80+ i 2040"', '"Brukere til 2040"', '"Folketall til 2040"', '"Innbyggere 2026"', '"Under 18 år i 2026"', '"Under 18 år i 2040"',
@@ -513,7 +514,7 @@ def test_the_marks_get_their_models_and_dates_from_the_data():
     read, years, surfaces = (start.index(what) for what in ('[WHEN, MIXED] = madeBy("data.json services", WHEN, MIXED);', "[QS, GMAP, ASET, ASRT].forEach(fillYears);", "U = surfaces()"))
     assert start.index("ABOUT = await aboutFile; if (ABOUT?.law_read_to) setToday(ABOUT.law_read_to);") < read < years < surfaces, "the day, the marks and the years are there before the first surface"
     asked = {part for path in SRC.glob("*.js") for part in re.findall(r'madeBy\( ?"([^"]+)"', _code(path.name))}
-    assert asked == {"data.json services", "six.json feil", "six.json lab.laws", "six.json sim.assumptions", "six.json sol", "win.json tj.app", "lag-kabel.json links"}
+    assert asked == {"data.json services", "six.json feil", "six.json lab.laws", "six.json sim.assumptions", "six.json sol", "win.json tj.app", "lag-kabel.json links", "forenkling.json proposals", "forenkling.json signs"}
     if not shutil.which("node"):
         pytest.skip("no node")
     source = (SRC / "forslag.js").read_text("utf-8")
@@ -549,6 +550,7 @@ SAID = {
     "detaljer.js": 2,
     "flere-bilder.js": 5,
     "flere-valg.js": 3,
+    "forenkling.js": 1,   # one function that makes the mark over the analysis and over the proposal
     "forslag.js": 4,
     "kommune.js": 12,
     "om.js": 3,

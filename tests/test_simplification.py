@@ -1,0 +1,273 @@
+"""Where the law could be simpler (issue #1267): the signs a program looks for, the guards on them, what an AI model may say from them, the route, the files and the workbench's own file."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from collections import Counter
+from pathlib import Path
+
+import pytest
+
+from ogl_publish import simplification as simple
+from ogl_publish.api import SIMPLIFICATION_IS, Api
+from ogl_publish.build import Input
+from ogl_publish.export import export
+from ogl_publish.steps import modeltext, outdatedreferences
+from ogl_publish.steps import simplification as step
+from ogl_publish.store import load
+from ogl_publish.tvilling import simpler
+from node_script import run_node
+from test_publish import LAW, LOVTIDEND, REG, S1, TIES, get, make_build, small_graph
+
+ROOT = Path(__file__).resolve().parents[1]
+DRAFTS = [json.loads(line) for line in (ROOT / "core/publish/drafts/model_drafts.jsonl").read_text("utf-8").splitlines() if '"kind": "simplification_' in line]
+READINGS = [json.loads(line) for line in (ROOT / "docs/lab/results/simplification/readings.jsonl").read_text("utf-8").splitlines()]
+# The names the signs had when the samples were read.
+READ_AS = {"never_in_force": "aldri_i_kraft", "expired": "utlopt", "year_over": "aret_er_over", "temporary": "midlertidig", "old_decision": "gammelt_vedtak", "basis_repealed": "uten_hjemmel", "dead_references": "dode_henvisninger",
+           "body_renamed": "borte_organ", "near_copies": "samme_regel", "many_small": "mange_sma", "same_rule_other_numbers": "ulike_tall", "same_word_other_meaning": "ulike_begrep", "asks_for_paper": "papirkrav", "heavy_form": "tungt_skjema",
+           "heavy_text": "tung_tekst", "no_trace_of_use": "stille"}
+
+
+def rule(key: str, title: str, **header) -> tuple[dict, dict]:
+    kind, lov_id = key.split(":")
+    return {"id": key, "kind": kind, "title": title, "short_title": None, "lov_id": lov_id, "ministries": ["Prøvedepartementet"]}, {"in_force": "", "changed_on": "", "basis": [], "eea": False, "words": 5000, **header}
+
+
+def section(key: str, number: str, text: str, title: str = "Om prøving") -> dict:
+    return {"id": f"section:{key.split(':')[1]}:paragraf-{number}", "document_id": key, "number": number, "title": title, "text": text}
+
+
+def found(*rules: tuple[dict, dict], sections: tuple[dict, ...] = (), **more) -> list[dict]:
+    rows = simple.find(simple.Sources(today="2026-12-29", documents=[d for d, _ in rules], sections=sections, references=more.pop("references", ()), headers={d["id"]: h for d, h in rules}, **more))
+    assert not [f for r in rows for f in simple.faults(r)]
+    return rows
+
+
+def leaning(on: str, n: int) -> tuple[list[tuple[dict, dict]], list[dict]]:
+    """That many regulations that point to a rule."""
+    rules = [rule(f"forskrift:2020-01-01-{i}", f"Forskrift om sak {i}") for i in range(1, n + 1)]
+    return rules, [{"from_document_id": d["id"], "from_id": d["id"], "to_document_id": on, "to_id": on, "type": "VISER"} for d, _ in rules]
+
+
+def test_age_is_never_a_sign():
+    """The owner's own example: an old law that has never been changed, that others lean on. Nothing is found, and the same law from last year gives the same answer."""
+    for year in ("1814", "1932", "1996", "2025"):
+        key = f"law:{year}-05-17-1"
+        others, references = leaning(key, 2)
+        assert [r for r in found(rule(key, "Lov om prøving"), *others, sections=(section(key, "1", "Enhver kan prøve."),), references=references) if r["document_id"] == key] == [], year
+
+
+def test_the_year_only_stands_on_a_finding_as_a_fact():
+    """The same sign in an old and in a new regulation is the same finding with the same weight."""
+    old, new = (found(rule(f"forskrift:{y}-02-02-9", "Forskrift om prøving"), sections=(section(f"forskrift:{y}-02-02-9", "1", "Søknaden sendes i tre eksemplarer."),)) for y in (1950, 2024))
+    papers = [next(r for r in rows if r["sign"] == "asks_for_paper") for rows in (old, new)]
+    assert [p["made"] for p in papers] == [1950, 2024]
+    assert len({(p["lane"], p["size"], p["why"], str(p["guards"])) for p in papers}) == 1
+
+
+@pytest.mark.parametrize("text, lane", [("Kommunen fører et register.", "clear"), ("Alle har rett til prøving.", "ask")])
+def test_a_rule_that_gives_a_right_becomes_a_question(text, lane):
+    key = "forskrift:2020-03-03-3"
+    [row] = [r for r in found(rule(key, "Midlertidig forskrift om prøving", changed_on="01.04.2020"), sections=(section(key, "1", text),)) if r["sign"] == "temporary"]
+    assert row["lane"] == lane and ("right" in row["guards"]) == (lane == "ask")
+
+
+def test_a_rule_many_lean_on_is_never_cleared_away():
+    key = "forskrift:2020-03-03-3"
+    for n, lane in ((simple.LEANED_ON_BY - 1, "clear"), (simple.LEANED_ON_BY, "ask")):
+        others, references = leaning(key, n)
+        [row] = [r for r in found(rule(key, "Midlertidig forskrift om prøving"), *others, sections=(section(key, "1", "Kommunen fører et register."),), references=references) if r["sign"] == "temporary"]
+        assert (row["lane"], row["used_by"]) == (lane, n)
+
+
+def test_none_of_the_laws_the_country_rests_on_is_cleared_away():
+    """The control was chosen before the signs were tried. Each law is given a sign that would clear away any other rule; one is so new that the sign does not take."""
+    assert len(simple.FOUNDATIONS) == 41 and simple.CONSTITUTION <= simple.FOUNDATIONS
+    rows = found(*(rule(key, "Midlertidig lov om prøving") for key in sorted(simple.FOUNDATIONS)))
+    signs = [r for r in rows if r["sign"] == "temporary"]
+    assert len(signs) == 40 and {r["lane"] for r in signs} == {"ask"}
+    assert simple.faults({**signs[0], "lane": "clear"}) and simple.faults({**signs[0], "lane": "merge"})
+
+
+def test_the_same_rule_with_other_numbers_shows_both():
+    text = "Klage på avgjørelsen må være kommet fram til kontoret innen {} uker etter at den som klager fikk vite om avgjørelsen. Kontoret kan gi lengre frist når det er særlige grunner til det, og skal da si fra skriftlig til alle som er part i saken."
+    a, b = "forskrift:2010-01-01-1", "forskrift:2011-01-01-1"
+    [row] = [r for r in found(rule(a, "Forskrift om prøving"), rule(b, "Forskrift om lek"), sections=(section(a, "4", text.format("tre")), section(b, "7", text.format("seks")))) if r["sign"] == "same_rule_other_numbers"]
+    said = {row["document_id"]: row["quotes"][0], **{x["document_id"]: x["words"] for x in row["also"]}}
+    assert row["lane"] == "align" and "tre uker" in said[a] and "seks uker" in said[b]
+
+
+def test_nothing_is_called_repealed_only_because_it_is_not_there():
+    """A regulation whose basis is not in the data gives no finding. It takes an act in Lovtidend that says so, and its words are quoted."""
+    key, basis = "forskrift:1990-01-01-1", "lov/1980-02-02-2"
+    one = rule(key, "Forskrift om prøving", basis=[basis])
+    assert "basis_repealed" not in {r["sign"] for r in found(one)}
+    said = {"document": "law:1980-02-02-2", "act": "lov/2015-06-19-65", "act_title": "Lov om ny prøving", "words": "Lov 2. februar 1980 nr. 2 oppheves.", "date_in_force_raw": "01.01.2016"}
+    [row] = [r for r in found(one, repeals=[said]) if r["sign"] == "basis_repealed"]
+    assert row["lane"] == "settle" and row["quotes"] and simple.faults({**row, "quotes": []}) == ["called repealed without the words"]
+
+
+def test_the_quick_look_for_a_body_misses_none():
+    """A section is read closely only when it has one of the beginnings, so every name has to begin with one."""
+    for words, old, _, _ in simple.BODIES:
+        assert simple._names_a_body(old.lower()) and words.search(old), old
+
+
+def test_what_is_said_of_the_samples_is_what_the_readers_answered():
+    """The last sample read of each sign counts: some signs were made better after the first."""
+    assert set(READ_AS) == set(simple.SIGNS) == set(simple.SAMPLE)
+    for sign, name in READ_AS.items():
+        rows = [r for r in READINGS if r["signal"] == name]
+        said = Counter(r["both"] for r in rows if r["round"] == max(x["round"] for x in rows))
+        assert simple.SAMPLE[sign] == {"read": said.total(), "both_yes": said["ja"], "both_no": said["nei"], "split": said["delt"]}, sign
+
+
+# --- what the model wrote ------------------------------------------------------------------------------------------
+
+
+def test_the_drafts_are_whole_and_marked():
+    signs, proposals = ([d for d in DRAFTS if d["kind"] == k] for k in (step.SIGN_KIND, step.PROPOSAL_KIND))
+    assert {d["sign"] for d in signs} == set(simple.SIGNS) and len(proposals) >= 15
+    assert not [(d["id"], w) for d in signs if (w := step.sign_made_wrong(d))] + [(d["id"], w) for d in proposals if (w := step.proposal_made_wrong(d))]
+    assert all(d["loses"].strip() and d["con"].strip() for d in proposals)
+
+
+@pytest.mark.parametrize("change", [{"loses": ""}, {"con": " "}, {"lane": "delete"}, {"review_status": "reviewed"}, {"rests_on": {"sign": "old"}}, {"sources": [{"title": "X", "url": "http://x.no", "read_on": "2026-12-29"}]}, {"extra": 1}])
+def test_a_proposal_without_its_marks_or_what_speaks_against_is_refused(change):
+    line = next(d for d in DRAFTS if d["kind"] == step.PROPOSAL_KIND)
+    assert not step.proposal_made_wrong(line) and step.proposal_made_wrong({**line, **change})
+
+
+# --- the build, the route and the files ----------------------------------------------------------------------------
+
+
+MADE = {"written_on": "2026-12-29", "generated_by": {"model": "Prøvemodell", "version": "1"}, "review_status": "unreviewed"}
+
+
+def proposal(sign: str, **change) -> dict:
+    return {"id": "simplification-proposal-x", "kind": step.PROPOSAL_KIND, "place": 1, "lane": "digital", "rests_on": {"sign": sign}, "quotes": [{"section_id": S1, "words": "Loven skal sikre prøving."}], "sources": [], "documents": [LAW],
+            "title": "Gjør det enklere", "fact": "Vi fant {n}.", "purpose": "Den sikrer prøving.", "loses": "Ingen vi vet om.", "what": "Spør.", "pro": "Raskere.", "con": "Noen vil ha papir.", **MADE, **change}
+
+
+def graph() -> dict:
+    """The small graph with a section that asks for paper, and the name of each file."""
+    out, files = small_graph(), {LAW: "nl/nl-20010101-001.xml", REG: "sf/sf-20020202-0002.xml"}
+    for node in out["nodes"]:
+        if node["id"] in files:
+            node["source_path"] = files[node["id"]]
+        if node.get("text") == "Andre ledd.":
+            node["text"] = "Søknaden sendes kontoret i tre eksemplarer."
+    return out
+
+
+def built(tmp: Path, *lines: dict, fewest: int = 1):
+    build = make_build(tmp, graph(), drafts=[*TIES, *lines])
+    repeals = tmp / "repeals.jsonl"
+    repeals.write_text("", "utf-8")
+    build.inputs.append(Input(name=outdatedreferences.INPUT, path=str(repeals), **LOVTIDEND))
+    build.input_sha256[outdatedreferences.INPUT] = "0" * 64
+    step.run(build, {"fewest_simplifications": fewest})
+    return build
+
+
+def failed(build) -> list[str]:
+    return [c["check"] for c in build.checks if not c["passed"]]
+
+
+@pytest.fixture(scope="module")
+def sign_here(tmp_path_factory) -> str:
+    """A sign the small build has."""
+    return built(tmp_path_factory.mktemp("sign")).rows("simplification_finding")[0]["sign"]
+
+
+def test_a_figure_the_build_has_not_counted_stops_it(tmp_path, sign_here):
+    assert failed(built(tmp_path / "a", proposal(sign_here))) == []
+    assert failed(built(tmp_path / "b", proposal(sign_here, fact="Vi fant 900."))) == ["simplification: a figure in a proposal is counted by the build or stands in a section it quotes"]
+
+
+def test_a_proposal_whose_words_are_gone_is_left_out(tmp_path, sign_here):
+    build = built(tmp_path, proposal(sign_here, quotes=[{"section_id": S1, "words": "Ord som ikke står der."}]))
+    assert failed(build) == [] and build.rows("simplification_proposal") == [] and build.notes["simplification"]["left_out"] == [{"id": "simplification-proposal-x", "reason": "words_not_there"}]
+
+
+def test_signs_that_stopped_working_stop_the_build(tmp_path):
+    assert failed(built(tmp_path, fewest=9999)) == ["simplification: the signs still find what they found"]
+
+
+@pytest.fixture(scope="module")
+def served(tmp_path_factory, sign_here):
+    tmp = tmp_path_factory.mktemp("simpler")
+    line = {"id": "simplification-sign-x", "kind": step.SIGN_KIND, "sign": sign_here, "what": "Spør.", "pro": "Kort svar.", "con": "Den kan virke i det stille.", **MADE}
+    build = built(tmp, line, proposal(sign_here))
+    modeltext.guard(build, {})
+    assert failed(build) == []
+    database = load(build.write(tmp / "builds"), tmp / "served")
+    export(database, tmp / "dist", ROOT / "site" / "portal")
+    return database, tmp / "dist"
+
+
+def test_the_route_says_what_it_is_and_the_file_has_the_same(served):
+    database, dist = served
+    answer = get(Api(database), "/v1/simplification")
+    assert SIMPLIFICATION_IS in json.dumps(answer, ensure_ascii=False)
+    data = answer["data"]
+    assert {r["review_status"] for k in ("signs", "proposals", "findings") for r in data[k]} == {"unreviewed"}
+    assert all("KI" in r["mark"] and "Ikke validert" in r["mark"] for k in ("signs", "proposals") for r in data[k])
+    assert data["proposals"][0]["fact"] == f"Vi fant {len(data['proposals'][0]['findings'])}."
+    file = json.loads((dist / "data" / "simplification.json").read_text("utf-8"))
+    assert [f["id"] for f in file["findings"]] == [f["id"] for f in data["findings"]]
+
+
+class Memory(dict):
+    def write(self, name, value):
+        self[name] = value
+
+
+class FromFile:
+    def __init__(self, data, documents):
+        self.data, self.number = data, {d: i for i, d in enumerate(documents)}
+
+    def has(self, name):
+        return self.data is not None
+
+    def read(self, name):
+        return self.data
+
+
+def test_the_workbench_gets_every_finding_with_its_source_and_its_marks(served):
+    data = json.loads((served[1] / "data" / "simplification.json").read_text("utf-8"))
+    files = Memory()
+    assert simpler.write(files, FromFile(data, sorted({f["document_id"] for f in data["findings"]} | {LAW})))
+    file = files[simpler.FILE]
+    assert len(file["rows"]) == len(data["findings"]) and all(r[1] >= 0 and r[4] for r in file["rows"])
+    assert file["lanes"] == list(simple.LANES) and file["guards"] == list(simple.GUARDS) and [s[0] for s in file["signs"]] == list(simple.SIGNS)
+    [p] = file["proposals"]
+    assert p["by"] == MADE["generated_by"] and p["on"] == MADE["written_on"] and p["q"][0][2] == "1" and all(file["rows"][i] for i in p["f"])
+    assert not simpler.write(Memory(), FromFile(None, []))
+
+
+def test_the_page_knows_every_lane_sign_and_guard():
+    """A new sign without a name on the page would show nothing."""
+    page = (ROOT / "site/tvilling/src/forenkling.js").read_text("utf-8")
+    for name in (*simple.LANES, *simple.SIGNS, *simple.GUARDS):
+        assert f"    {name}: " in page, name
+
+
+def test_the_order_on_the_page_does_not_ask_how_old_a_rule_is():
+    """The reader's weight, how often the sign is right, how much hangs on it and the guards. The years are shown and never counted."""
+    page = (ROOT / "site/tvilling/src/forenkling.js").read_text("utf-8")
+    order = page[page.index("function ezSure()"):page.index("const ezDoc =")]
+    assert "r.guards" in order and "r.big" in order and not re.search(r"\.(?:made|last|changed|size)\b", order)
+
+
+def test_two_texts_side_by_side_have_only_their_own_words_marked():
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    page = (ROOT / "site/tvilling/src/forenkling.js").read_text("utf-8")
+    program = ("const el = (tag, _, words) => '[' + words + ']';\n" + page[page.index("function ezDiff("):page.index("const ezLink =")]
+               + "console.log(JSON.stringify(ezDiff('Klage innen tre uker her', 'Klage innen seks uker').map((p) => p.join('').trim())))")
+    done = run_node(program, timeout=30)
+    assert done.returncode == 0, done.stderr[-800:]
+    assert json.loads(done.stdout) == ["Klage innen [tre] uker [her]", "Klage innen [seks] uker"]

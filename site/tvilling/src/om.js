@@ -879,6 +879,7 @@ function setDay() {
     addBills();
     addWho();
     addAlts();
+    if (ABOUT?.missing?.some((m) => m.file === "forenkling.json")) NAV[1][1] = NAV[1][1].filter((id) => id !== EASY);
     if (store.lock) await putMin(store.lock);
     else if (store.last?.Kommune === "min") await readyMin();
   } catch (e) {

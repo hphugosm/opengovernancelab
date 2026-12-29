@@ -90,7 +90,7 @@ OTHER_KINDS = {decisionsheet.KIND: decisionsheet.KIND, kommunebrief.KIND: kommun
                moreduties.KIND: "more_duty", dutyservices.KIND: "duty_service", "service_type": "service_type", "service_build_basis": "service_build_basis", "service_solution": "service_solution",
                "service_type_description": "service_type_description", "service_type_source": "service_type_source", "service_type_field": "service_type", "kommune_service": "service_type_kommune", "state_service": "service_type_state", "state_service_more": "state_service_more", "state_service_basis": "state_service_more", "appeal_rule": "service_type_appeal", "service_type_catalogue_service": "service_type_catalogue_service",
                "section_service_tie": "section_service_tie", "service_count_tie": "service_count",
-               "budget_tie": "budget_tie", "lab_case": "lab_case", "lab_case_section": "lab_case_section", "scenario_law": "scenario_law",
+               "budget_tie": "budget_tie", "lab_case": "lab_case", "lab_case_section": "lab_case_section", "simplification_sign": "simplification_sign", "simplification_proposal": "simplification_proposal", "scenario_law": "scenario_law",
                circularrequirements.KIND: "circular_requirement", "change_brief": "change_text", "change_pattern": "change_text", READING: READING, DOUBT: DOUBT, "service_prototype": "service_prototype", "rule_fault": "rule_fault", "simulator_assumption": "simulator_assumption", "simulator_plan": "simulator_plan", "simulator_event": "simulator_event", "simulator_floor": "simulator_floor"}
 
 MODEL_TEXT = Table(
@@ -185,6 +185,10 @@ NOT_THROUGH_THE_GATE: dict[str, str] = {
                 "steps/labcases.py holds every claim to a section or a source, every number to what the claim rests on, and every row unreviewed, with model, version and day.",
     "lab_case_section": "what a section protects and what it means for a case in Lovlab, and for a few new words: a reading and a proposal, not a list of claims. steps/labcases.py looks the words it rests on up in "
                         "the section and holds every row unreviewed, with model, version and day.",
+    "simplification_sign": "what can be done where a program finds a sign that a rule could be simpler (issue #1267), with what speaks for and against: it is about a kind of finding and says nothing of what one law says. "
+                           "steps/simplification.py holds every row unreviewed, with model, version and day.",
+    "simplification_proposal": "a proposal to make rules simpler (issue #1267): it names acts that are repealed and rests on forms and copies as well as on law, which the gate refuses. steps/simplification.py holds it to the "
+                               "findings it rests on, looks its quotes up in the law, counts its figures itself, and holds every row unreviewed, with model, version and day.",
     "scenario_law": "which section a choice in the simulator touches: it says what would have to change, which is no claim about the law as it stands. steps/scenariolaws.py looks the words it rests on "
                     "up in the section and holds every row unreviewed, with model, version and day.",
     READING: "which place in the law a checklist's words name (issue #637): ids and no sentence. steps/buildingchecklists.py holds every line unreviewed, with model, version and day.",
@@ -240,6 +244,8 @@ MARKS_HELD_BY: dict[str, str] = {
     DOUBT: "building checklists: every reading and every doubt is unreviewed and says which model wrote it and when",
     "service_prototype": "service prototypes: every row is unreviewed and says which model wrote it and when",
     "rule_fault": "rule faults: every row is unreviewed and says which models wrote and checked it, and when",
+    "simplification_sign": "simplification: every text by a model names the model, is unreviewed and says so",
+    "simplification_proposal": "simplification: every text by a model names the model, is unreviewed and says so",
     "service_type": "services: every service type is a line of the drafts given with --model-drafts, and says which model wrote it and when",
     "service_type_source": "services: every source of a service is unreviewed and says what made the entry, and which model placed it and when",
     "service_type_state": "state services: every row is unreviewed and says which model wrote it and when",

@@ -839,6 +839,7 @@ NO_SUCH_TABLE = (
     "/v1/service-types/{id}/appeal",
     "/v1/service-types/{id}/kommune-pages",
     "/v1/service-use",
+    "/v1/simplification",
     "/v1/simulator",
     "/v1/simulator-map",
     "/v1/state-budget",

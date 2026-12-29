@@ -972,6 +972,7 @@ const pack64 = async (o) => {
       s = await new Response(z).text();
     if (s.length > 2e5) throw 0;
     const o = JSON.parse(s);
+    if (o?.i === EASY) await readyEasy();
     if (!o || typeof o !== "object" || !surf(o.i) || typeof o.s !== "object") throw 0;
     return o;
   };
@@ -1158,7 +1159,10 @@ async function route() {
       open("tvillingen");
       toast("Lenken til visningen virker ikke. Be om å få den på nytt.");
     }
-  } else open(h);
+  } else {
+    if (h === EASY) await readyEasy();
+    open(h);
+  }
 }
 /* ---- the menus ---- */
 function viewsMenu() {
