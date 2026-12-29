@@ -237,6 +237,8 @@ function surfaces() {
               ? " Fram til 2018 er det meste av skatten fra selskaper regnet med hos folk, for budsjettet skiller dem ikke."
               : ""),
           a: V[0].map((_, k) => V.reduce((m, v) => m + v[k], 0)),
+          // The first year the budget has the tax from companies apart: the year before it holds something else, so the two are never compared
+          cut: { tax_people: [2019, "Selskaper skilt ut"], tax_companies: [2019, "Skilt ut i 2019"] }[ids[0]],
         };
       }),
     );

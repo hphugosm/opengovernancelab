@@ -73,6 +73,8 @@ YEARS = {
     "flater.js": {
         # from when a source tells something
         '" Fram til 2018 er det meste av skatten fra selskaper regnet med hos folk, for budsjettet skiller dem ikke."',
+        # the first year the budget has the tax from companies apart from people's, said on the picture that year
+        '"Skilt ut i 2019"',
         # the three years of Statistics Norway's occupations
         '"2023"', '"2024"', '"2025"', '" siden 2023"', '"Endring siden 2023"', '" milliarder kroner i administrasjon i 2025."', '" årsverk i 2025."',
         '" administrative yrker har økt mer enn 20 prosent siden 2023. All administrasjon økte "',
@@ -160,7 +162,7 @@ YEARS = {
         '"18–66 år i 2040"', '"28. desember 2026"', '"80+ i 2026"', '"80+ i 2040"', '"Brukere til 2040"', '"Folketall til 2040"', '"Innbyggere 2026"', '"Under 18 år i 2026"', '"Under 18 år i 2040"',
     },
 }
-NUMBERS = {"pyramide.js": ["2023"], "flere-bilder.js": ["2030", "2035", "2050"], "flater.js": ["2023", "2025"], "temaer.js": ["2026", "2040"], "olje.js": ["1996"], "grunn.js": ["2014"]}   # the year the money for Ukraine became a group of its own, the years of the goals in the climate act, the number of the petroleum law and where days are counted from
+NUMBERS = {"pyramide.js": ["2023"], "flere-bilder.js": ["2030", "2035", "2050"], "flater.js": ["2023", "2025", "2019", "2019"], "temaer.js": ["2026", "2040"], "olje.js": ["1996"], "grunn.js": ["2014"]}   # the year the money for Ukraine became a group of its own, the years of the goals in the climate act, the number of the petroleum law and where days are counted from
 STRING = r"\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`"
 BY = 'const bY = (text) => text .replaceAll("{Y}", DATA.money.years.at(-1)) .replaceAll("{Y-1}", DATA.money.years.at(-1) - 1) .replaceAll("{EU}", () => euFrom()) .replaceAll("{ROBEK}", () => (rbOn() ? "ROBEK per " + rbOn() : "ROBEK"));'
 
@@ -552,6 +554,14 @@ def test_the_power_across_the_border_has_the_years_and_the_day_of_the_file():
     assert 'const src = (k === "kabel" && LAG.kabel?.by) || src0;' in _code("kart-lag.js"), "the source under the map is the one the file names"
     assert '"Tilgjengelig for handel" + (l.av_y ? " i " + l.av_y : ""),' in code
     assert 'l.now == null ? "Ikke målt"' in code and "if (kNow() && l.now == null) return null;" in code, "a figure that did not come is not a cable that stands still"
+
+
+def test_ai_text_in_lovlab_and_the_prototypes_says_where_it_stands_that_no_one_has_checked_it():
+    code = {name: _code(name) for name in ("strommer.js", "losninger.js", "tabell.js", "folk.js")}
+    assert '{ h: "Hva saken er", ki: 2, v:' in code["strommer.js"] and '" Ikke validert."' in code["strommer.js"]
+    assert 'o[4] === "demo" ? "Laget av KI. Ikke validert" : o[2]' in code["losninger.js"] and "by: who(o)" in code["losninger.js"] and "own: who(o)" in code["losninger.js"]
+    assert 'c.ki === 2' in code["tabell.js"] and '": " + kiWords(A.mark[2], A.mark[3])' in code["tabell.js"]
+    assert 'else if (!isX()) $("say").replaceChildren();' in code["folk.js"], "the heading of the picture before does not stand above Lovlab"
 
 
 def test_a_year_with_a_month_that_was_not_measured_says_which():
