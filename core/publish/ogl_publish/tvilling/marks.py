@@ -47,6 +47,8 @@ PLACES: dict[tuple[str, str], tuple[str, ...]] = {
     ("life_events.json", "[]/proposals[]"): ("liv.json e.p",),
     ("life_events.json", "[]/services[]"): ("liv.json e.s",),
     ("ministry/", "/brief"): ("six.json dept.h", "six.json dept.k"),
+    # the second list of possible duties, most of it found by AI: its counts are in kom.json (issue #1264)
+    ("more_duties.json", "[]"): ("kom.json duty", "kom.json dl"),
     ("ministry/", "/issues[]"): NOT_COPIED,
     ("ministry/", "/issues[]/topics[]/points[]/facts[]/retold"): NOT_COPIED,
     ("ministry/", "/services[]/more_by"): NOT_COPIED,

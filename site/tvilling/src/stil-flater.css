@@ -2880,7 +2880,8 @@ td .kiw,
   margin: 6px 0;
   padding-left: 18px;
 }
-#abt .kiw {
+#abt .kiw,
+#abt .lists {
   display: block;
   margin-top: 5px;
 }
