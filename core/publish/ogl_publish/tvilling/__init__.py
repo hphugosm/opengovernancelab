@@ -73,7 +73,7 @@ def write(out: Path, site: Path, portal_site: Path, pack_folder: Path | None = N
     files, pack = Files(out / FOLDER), Pack(pack_folder)
     documents = texts.read_documents(source)
     shard = texts.write_texts(files, documents)
-    in_english = english.write_laws(files.write, documents.texts, shard, pack.english) if english.has_words(site) else None
+    in_english = english.write_laws(files.write, documents.texts, shard, english.read_laws(site)) if english.has_words(site) else None
     drawn, drawn_of = texts.write_form_pictures(files, source)
     texts.write_demos(files, portal_site, source.read("service_prototypes.json"))
     laws = {s["id"]: list(dict.fromkeys(texts.key(b["document_id"]) for b in s["legal_basis"] if b.get("document_id"))) for s in source.service_types}

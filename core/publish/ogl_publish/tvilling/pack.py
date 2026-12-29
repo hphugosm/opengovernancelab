@@ -11,7 +11,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-from ..english import DRAFTS
 from .common import Files, Source, TvillingError, joined
 
 # Every file and part the page reads that a pack brings: what a reader misses without it, and who publishes it.
@@ -98,9 +97,7 @@ class Pack:
         jobs = content.get("jobs", {}).values()
         self.read_on: str | None = min((job["read_on"] for job in jobs), default=content.get("read_on"))
         self.file_days: dict[str, str] = {file: job["read_on"] for job in jobs for file in job["files"]}
-        # The laws in English are not a file of the page: they are put beside the laws of this build (english.py)
-        self.english: dict[str, Any] | None = json.loads((folder / DRAFTS).read_text("utf-8")) if folder and (folder / DRAFTS).is_file() else None
-        self.names = sorted(p.name for p in folder.iterdir() if p.is_file() and p.name not in {"pack.json", DRAFTS}) if folder else []
+        self.names = sorted(p.name for p in folder.iterdir() if p.is_file() and p.name != "pack.json") if folder else []
         strange = [name for name in self.names if not any(fnmatch.fnmatch(name, known) for known in FILES)] + sorted(self.parts.keys() - PARTS.keys())
         if strange:
             raise TvillingError(f"the pack holds what the page does not read: {', '.join(strange)}")

@@ -38,12 +38,13 @@ function langLink() {
   return e;
 }
 if (EN) {
+  // The one place that says it: always in sight, so it is not said again at each law
   document.body.prepend(
     el(
       "p",
       { id: "unoff", role: "note" },
-      el("b", {}, "Unofficial translation by AI."),
-      " There may be errors. Laws and some other texts may still be in Norwegian. The Norwegian text applies.",
+      el("b", {}, "Unofficial translation by AI"),
+      " (Claude Opus 5.6, December 2026). Not validated, and some texts are still in Norwegian. The Norwegian text applies.",
     ),
   );
   // What comes from the data is changed when it is put on the page. A text that is not in the list stands as it is.

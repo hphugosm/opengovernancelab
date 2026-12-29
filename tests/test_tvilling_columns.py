@@ -107,7 +107,7 @@ YEARS = {
         '"28. desember 2026"',
         '"Oppgaveregisteret, Altinns ressursregister, Digdirs oversikt over fellesløsninger, KS Digitals nettsider og oversikt fra august 2026, GitHub, Felles datakatalog og prototypene våre. KI har koblet løsningene til tjenestene."',
     },
-    "vindu.js": {'"Translated by AI (Claude Opus 5.6, December 2026). Not validated. The Norwegian text applies."', '"forskrift/2013-10-15-1214"', '"forskrift/2020-06-22-2122"'},   # two regulations by their numbers
+    "vindu.js": {'"forskrift/2013-10-15-1214"', '"forskrift/2020-06-22-2122"'},   # two regulations by their numbers
     # when AI wrote the questions on this page; and what is said of the data's own marks when om.json has none ("desember 2026", and in the files below)
     "forslag.js": {'"28. desember 2026"', '"desember 2026"', '"http://www.w3.org/2000/svg"'},   # when AI wrote it
     "bilde-tabell.js": set(), "senere.js": {'"29. desember 2026"'},
@@ -158,7 +158,7 @@ YEARS = {
     "flere-bilder.js": {f'"{number}"' for number in (
         "2005-06-17-64", "2023-06-09-30", "2003-07-04-84", "2024-03-08-9", "2021-06-18-97", "2011-06-24-30", "1999-07-02-63", "1999-07-02-61", "1999-07-02-62")},
     "kart-filter.js": set(),
-    "sprak.js": set(),
+    "sprak.js": {'" (Claude Opus 5.6, December 2026). Not validated, and some texts are still in Norwegian. The Norwegian text applies."'},   # when AI translated the page
     # the same column names, and the day AI wrote the questions
     "sporsmal.js": {
         '"18–66 år i 2040"', '"28. desember 2026"', '"80+ i 2026"', '"80+ i 2040"', '"Brukere til 2040"', '"Folketall til 2040"', '"Innbyggere 2026"', '"Under 18 år i 2026"', '"Under 18 år i 2040"',
