@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import json
+import socket
+import struct
 import sys
+import threading
 from datetime import date, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -271,6 +275,57 @@ def test_a_source_that_has_changed_its_words_is_not_quoted_from_before(tmp_path:
     fact_words.run(places(), date(2026, 12, 1), str(tmp_path), lambda _: PAGE)
     row = fact_words.run(places(), date(2026, 12, 10), str(tmp_path), lambda _: b"<html><p>Bygget er utsatt.</p></html>")[0]
     assert (row["words"], row["why"], row["read_on"]) == (None, "not_found", None)
+
+
+@pytest.fixture
+def server(monkeypatch):
+    """A site on this machine. It does to each request for a page what stands next in ``answers``: "reset", "close" or a status code."""
+    for name in ("http_proxy", "HTTP_PROXY", "all_proxy", "ALL_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/robots.txt":
+                return self.answer(200, b"User-agent: *\nDisallow: /closed\n")
+            self.server.asked.append(self.path)
+            todo = self.server.answers.pop(0)
+            if isinstance(todo, int):
+                return self.answer(todo, PAGE)
+            if todo == "reset":   # lingering for no time sends a reset instead of an orderly end
+                self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                self.connection.close()
+            self.close_connection = True
+
+        def answer(self, status, body):
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as site:
+        site.asked, site.answers = [], []
+        threading.Thread(target=site.serve_forever, daemon=True).start()
+        yield site
+        site.shutdown()
+
+
+@pytest.mark.parametrize("answers, path, asked, words, why", [
+    (["reset", 200], "/a", 2, [SAID], None),
+    (["reset", "reset"], "/a", 2, None, "not_read"),
+    (["close"], "/a", 1, None, "not_read"),
+    ([403], "/a", 1, None, "not_read"),
+    ([429], "/a", 1, None, "not_read"),
+    ([503], "/a", 1, None, "not_read"),
+    ([], "/closed", 0, None, "not_read"),
+])
+def test_a_reset_connection_is_asked_once_more_and_nothing_else_is(server, answers: list, path: str, asked: int, words, why):
+    server.answers = list(answers)
+    url = f"http://127.0.0.1:{server.server_port}{path}"
+    (row,) = fact_words.run({"k": (url, PLACE)}, date(2026, 12, 27), pause=0)
+    assert (len(server.asked), row["words"], row["why"]) == (asked, words, why)
 
 
 def test_the_ministries_site_and_lovdata_are_never_asked():
