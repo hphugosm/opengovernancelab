@@ -10,6 +10,10 @@ const years2 = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + 
     get work() {
       return years2(+SIX.hours.from, folkY() + 24);
     },
+    // The journey: as far ahead as Statistics Norway has every age, and it starts today
+    get life() {
+      return years2(folkY(), RP ? RP.y + RP.m.length - 1 : folkY() + 24);
+    },
     money: [],
   },
   CK = ["yearly", "from", "to", "min", "max", "yr"];
@@ -33,9 +37,15 @@ function setClock(c) {
     for (const k of CK) Object.defineProperty(A, k, { value: v[k], configurable: true, writable: true, enumerable: true });
     A.clk = c;
     const d2 = (y) => num(y + "-12-31"),
-      Z = { folk: [folkY(), folkY() + 20], work: [folkY() - 10, folkY()], money: [CLOCK.money.at(-1) - 11, CLOCK.money.at(-1) - 1] }[c];
+      Z = {
+        folk: [folkY(), folkY() + 20],
+        work: [folkY() - 10, folkY()],
+        life: [L[0], Math.min(+L[0] + 30, +L.at(-1))],
+        money: [CLOCK.money.at(-1) - 11, CLOCK.money.at(-1) - 1],
+      }[c];
     S.from = d2(Z[0]);
-    S.to = S.t = d2(Z[1]);
+    S.to = d2(Z[1]);
+    S.t = c === "life" ? S.from : S.to;
   } else {
     for (const k of CK) {
       const o = A.own2[k];
@@ -1166,6 +1176,9 @@ function moreViews() {
   add2("skjemaer", ["tree"]);
   add2("kommune", [], ["weave", "calc", "cross"]);
   add2("simnorge", [], ["weave", "calc", "cross"]);
+  // The journey goes on every surface that has rows of the graph. SIM Norge has levers and goals, and no rows to travel between.
+  for (const u of U)
+    if (u.id !== "simnorge" && u.id !== "borgerreisen") u.views.push(...RSTYLE.map(([k, w]) => [w, "reise", "", "life", k]));
   const sim = surf("simnorge");
   sim.views.splice(1, 0, ["Problemene", "ills", ""]);
   sim.views.push(["Arbeidet", "work", "", "work"]);

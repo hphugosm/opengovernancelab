@@ -25,7 +25,7 @@ def test_one_who_comes_from_another_surface_gets_the_picture_of_this_one():
     assert "lands = !clean && open.seen && open.at !== A.id && !putView.hold && !open.keep;" in opened, "a saved or shared view, and a reload, keep what was there"
     assert "let k = clean || lands ? null : was;" in opened
     narrowed = code[code.index("function narrow("): code.index("function sorted()")]
-    assert re.search(r"^  wake\(\);", narrowed, re.M), "what was drawn for the surface before goes at once"
+    assert re.search(r"^  wake\(\);", narrowed, re.M), "else the journey stays on top of the next surface"
 
 
 def test_the_first_column_the_table_is_sorted_by_is_what_the_picture_shows():

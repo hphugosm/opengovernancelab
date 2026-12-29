@@ -14,6 +14,7 @@ from node_script import run_node
 SRC = Path(__file__).resolve().parents[1] / "site" / "tvilling" / "src"
 # file: the headings whose column AI filled ("ki") or a program found ("pr"), as they stand in the code, and how many times.
 AI = {
+    "borger.js": {'"Valgt av"': 1, '"Livsfase"': 1, '"Lite fornøyd med livet"': 1},
     "flater.js": {'bY("Kroner i {Y}")': 1, '"Tjenester"': 1},
     "temaer.js": {'"Største brukergruppe"': 2, '"Brukere til 2040"': 2, '"Området koster"': 1, '"Regnskapsområde"': 1, '"Tjenester på nettsiden"': 1, "s": 1},
     "samme-tid.js": {'"Tema"': 1, '"Tjenester bak"': 1, '"KI spør"': 1},
@@ -109,7 +110,7 @@ YEARS = {
     "vindu.js": {'"forskrift/2013-10-15-1214"', '"forskrift/2020-06-22-2122"'},   # two regulations by their numbers
     # when AI wrote the questions on this page; and what is said of the data's own marks when om.json has none ("desember 2026", and in the files below)
     "forslag.js": {'"28. desember 2026"', '"desember 2026"', '"http://www.w3.org/2000/svg"'},   # when AI wrote it
-    "bilde-tabell.js": set(),
+    "bilde-tabell.js": set(), "senere.js": set(),
     "tabell.js": {'"1999-12-31"', '"Før 2000"'},   # a choice of period
     # the periods one can choose: of the model, the projection, the occupations and all paid work
     "tilstand.js": {
@@ -132,7 +133,15 @@ YEARS = {
     "pyramide.js": set(),
     # the days AI found the faults, wrote the drafts and made the assumptions, and the year the climate act counts cuts in emissions from
     "strommer.js": {'"Kutt i utslipp siden 1990"', '"27. desember 2026"'},
-    "flere-valg.js": set(), "roller.js": set(), "verktoy.js": set(),
+    "flere-valg.js": set(), "roller.js": set(), "reise.js": set(), "reise-rom.js": set(), "reise-hus.js": set(), "reise-folk.js": {'"http://www.w3.org/2000/svg"'},
+    "liv-data.js": {'"29. desember 2026"'}, "liv-elv.js": set(), "liv-byrde.js": set(), "liv-proto.js": set(), "borger.js": set(), "livskvalitet.js": {'"http://www.w3.org/2000/svg"'}, 
+    # the laws by their own names in Lovdata's packs
+    "liv-full.js": set(),
+    "liv-dod.js": {f'"{law}"' for law in ("l1935-06-07-2", "l1996-06-07-32", "l2005-06-03-37", "l2019-06-14-21")},
+    "liv-hjelp.js": {f'"{law}"' for law in ("f1997-04-15-318", "f1997-04-15-320", "f1997-04-15-322", "f1997-04-18-337", "f2011-12-16-1256", "f2014-05-16-648", "f2014-06-25-865", "f2016-03-18-264")},
+    "liv-sykt.js": {f'"{law}"' for law in ("l1997-02-28-19", "l2011-06-24-30", "l1999-07-02-63", "l1999-07-02-64", "f2015-06-25-793", "f2011-12-16-1256", "f2003-03-07-290")},
+ "liv.js": {'"http://www.w3.org/2000/svg"'},
+    "verktoy.js": set(),
     # when AI tied the services to the pages and rules and found the faults, and the year of the projection the kommuner plan for
     "kommune.js": {'"http://www.w3.org/2000/svg"', '"27. desember 2026"', '"2040"', '" % til 2040"', '"er 80 år eller eldre i 2040, "'},
     "samme-tid.js": {'"http://www.w3.org/2000/svg"'},
@@ -244,7 +253,7 @@ WINDOWS = {
     "hvem-hvor.js": {"org": "ki"},
     "kommune.js": {"tema": "ki", "kmreg": "ki"},
     # "": what is downloaded is a source's own figures and texts. What AI wrote or tied stands in the window with its own mark.
-    "vindu-innhold.js": {"law": "", "svcid": "", "formid": "", "svc": "ki", "form": "", "feil": "ki", "bill": "", "sol": "ki", "lab": "ki", "row": "ki"},
+    "vindu-innhold.js": {"law": "", "svcid": "", "formid": "", "svc": "ki", "form": "", "feil": "ki", "bill": "", "sol": "ki", "lab": "ki", "qol": "lkWin", "row": "ki"},
     "samme-tid.js": {"sted": "", "kret": "", "byd": "", "tall": "", "lok": "", "uts": ""},
 }
 
@@ -263,6 +272,9 @@ def test_what_is_downloaded_from_a_window_says_what_ai_made():
         assert set(windows) == set(WINDOWS.get(path.name, {})), f"{path.name}: {sorted(windows)}"
         for window, code in windows.items():
             who = WINDOWS[path.name][window]
+            if who == "lkWin":   # made in livskvalitet.js: SSB's figures, tied to events and rules by AI
+                assert "return lkWin(x);" in code and "ai: [0, HOWQ, LDAY]," in _code("livskvalitet.js")
+                continue
             by_ai = who == "ki"
             assert bool(re.search(r'\bname: [^{}]{1,60}, ai: (?:[VZ]\.mark,|r\.ai \? Z\.mark|\[ ?"", (?:r\.side === "out" \? )?"[^"]{30,})', code)) == by_ai, f"{path.name}: {window}"
             assert who != "pr" or (code.count('norske_regler_koblet_av: "Et program. Ikke validert."') == 1 and code.count("Et program har funnet hvilke norske regler de berører. Ikke validert.") == 1)
@@ -585,6 +597,14 @@ SAID = {
     "kommune.js": 12,
     "om.js": 3,
     "pyramide.js": 1,
+    "reise-folk.js": 5,
+    "liv.js": 7,
+    "liv-byrde.js": 2,
+    "livskvalitet.js": 1,
+    "losninger.js": 1,
+    "liv-proto.js": 1,
+    "liv-full.js": 1,
+    "reise.js": 7,
     "roller.js": 4,
     "samme-tid.js": 3,
     "tilstand.js": 1,

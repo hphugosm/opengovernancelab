@@ -1,5 +1,5 @@
 /* ---- Where every surface starts: today, with today's status. Only the front page plays the last ten years. ---- */
-const nowT = () => (S.to <= TODAY ? S.to : clamp(TODAY, S.from, S.to)),
+const nowT = () => (A.clk === "life" ? S.from : S.to <= TODAY ? S.to : clamp(TODAY, S.from, S.to)),
   ahead = () => !!A.only && !playing && S.from >= TODAY - 1 && S.t <= TODAY + 1;
 /* ---- The two rows of choices in the left bar: which part, and which question ---- */
 Object.assign(ICO, {

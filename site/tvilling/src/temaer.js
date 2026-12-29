@@ -1,6 +1,6 @@
 /* ---- The themes of the table: services, laws, money and people can be chosen on every surface, as far as the data has them ---- */
-const ASP = ["Tjenester", "Lover", "Økonomi", "Demografi", "Annet"],
-  ASPI = { Tjenester: "svc", Lover: "law", Økonomi: "in", Demografi: "guide", Annet: "mute" },
+const ASP = ["Tjenester", "Lover", "Økonomi", "Demografi", "Forenkling", "Annet"],
+  ASPI = { Tjenester: "svc", Lover: "law", Økonomi: "in", Demografi: "guide", Forenkling: "sol", Annet: "mute" },
   GMAP = {
     Tjenester: [
       "Tjenester",
@@ -591,10 +591,10 @@ function aspBar() {
   if (A.id === "kommune") {
     if (places().length) return itemChips(b);
   }
-  if (A.alt || A.dept || A.id === "tvillingen") return kindChips(b);
+  if (A.alt || A.dept || A.id === "tvillingen" || A.id === "borgerreisen") return kindChips(b);
   if (rowsMode()) return altChips(b);
   b.className = "";
-  const has = ASP.slice(2, 6).filter((a) => aspCols(a).length); // one theme alone is no choice
+  const has = ASP.slice(2, -1).filter((a) => aspCols(a).length); // one theme alone is no choice
   b.replaceChildren(
     ...(has.length > 1 ? has : []).map((a) =>
       el(

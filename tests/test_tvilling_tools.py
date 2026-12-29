@@ -75,7 +75,7 @@ def test_the_links_stay_in_the_same_build_and_take_the_kommune_along(tools):
 
 
 def test_every_surface_has_its_tools_and_the_way_to_all_of_them(tools):
-    ids = set(re.findall(r'"(\w+)"', re.search(r"const NAV = \[(.*?)\n  \],", (SRC / "pyramide.js").read_text("utf-8"), re.S)[1])) - {"Tvillingen", "Lovverk", "Tjenester", "Forvaltningen", "Kommune"}
+    ids = set(re.findall(r'"(\w+)"', re.search(r"const NAV = \[(.*?)\n  \],", (SRC / "pyramide.js").read_text("utf-8"), re.S)[1])) - {"Tvillingen", "Borgerreisen", "Lovverk", "Tjenester", "Forvaltningen", "Kommune"}
     assert ids <= set(tools["TOOLS"]) and "min" in tools["TOOLS"]
     assert all(names and set(names) <= set(tools["TOOL"]) for names in tools["TOOLS"].values())
     assert "  toolRail();\n" in (SRC / "tilstand.js").read_text("utf-8") and '["verktoy", "Verktøy"]' in (SRC / "rader.js").read_text("utf-8")

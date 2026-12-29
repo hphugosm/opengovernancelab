@@ -731,7 +731,7 @@ const WT2 = {
       const q = Z.rows[x.k].sol;
       x = { ...x, ...q };
       const o = Z.rows[x.k];
-      if (/^(stat|felles)$/.test(o.sol.ref)) return solWin(o, Z);
+      if (/^(stat|felles|liv)$/.test(o.sol.ref)) return solWin(o, Z);
     }
     const r = (Z && Z.rows.find((o) => o.sol.ref === x.ref && o.sol.v === x.v)) || null,
       T = WD.tj
@@ -957,6 +957,9 @@ const WT2 = {
         ],
       ],
     };
+  },
+  async qol(x) {
+    return lkWin(x);
   },
   async row(x) {
     const r = x.r,

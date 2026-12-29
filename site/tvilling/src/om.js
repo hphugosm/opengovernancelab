@@ -894,9 +894,15 @@ function setDay() {
   try {
     SIX = await sixFile;
     await readSol();
-    addSolutions();
+    await addSolutions();
     U.push(...sixSurfaces());
     addForms();
+    // Without the events, or SSB's numbers of a life, there is no journey through them
+    if (!EVF || (ABOUT?.missing || []).some((m) => m.file === "life.json"))
+      NAV.splice(
+        NAV.findIndex((n) => n[0] === "Borgerreisen"),
+        1,
+      );
     moreViews();
     addRoles();
     KOM = await komFile;

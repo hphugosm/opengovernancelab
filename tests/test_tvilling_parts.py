@@ -31,6 +31,8 @@ def test_what_a_part_fetches_is_named_where_it_is_fetched():
         for call, first in re.findall(r"\b(fetch|getF)\( ?([^\s,)]+)", code):
             ours = re.match(r'"(?!\w+:|//)[\w./-]+"?', first)
             assert ours or (name, call, first) in {("vindu.js", "fetch", "n"), ("vindu.js", "getF", "n"), ("samme-tid.js", "getF", "f")}, f"{name}: {call}({first}"
+        if name == "senere.js":   # the page's own parts, by the names the build wrote; no other name comes in there
+            code = code.replace('el("link", { rel: "stylesheet", href: at }) : el("script", { src: at })', "")
         assert not re.search(r"\.src ?=(?!=)|new (?:Image|Audio|Worker|XMLHttpRequest|EventSource|WebSocket)\b|\bel\( ?[\"'`](?:img|script|link|object|embed|video|audio|source|frame)[\"'`]", code, re.I), name
         # A demo stands in a frame with its own text, never with an address. The one frame there is stands here word for word.
         assert [m[0] for m in re.finditer(r"iframe[^}]*(?:\}\))?", code.replace('"INPUT", "IFRAME", "svg"].includes(', ""), re.I)] == FRAMES.get(name, []), name
@@ -38,7 +40,7 @@ def test_what_a_part_fetches_is_named_where_it_is_fetched():
         assert {tag for tag in re.findall(r"(?<!\w )\bel\( ?([^,)]+?) ?[,)]", code) if not re.fullmatch(r'"[\w-]+"', tag)} <= TAGS.get(name, set()), name
         # Everything drawn goes through ``el``: a tag made in another way, or HTML read from a text, would pass what is said above.
         assert set(re.findall(r"createElement\( ?([^)]*?) ?\)", code)) <= {'"canvas"', '"template"', '"div"'} | ({"t"} if name == "grunn.js" else set()), name
-        assert len(re.findall(r"(?:inner|outer)HTML|insertAdjacentHTML|document\.write|DOMParser|createContextualFragment", code)) == {"tabell.js": 1, "tidslinje.js": 2}.get(name, 0), name
+        assert len(re.findall(r"(?:inner|outer)HTML|insertAdjacentHTML|document\.write|DOMParser|createContextualFragment", code)) == {"reise.js": 1, "tabell.js": 1, "tidslinje.js": 2}.get(name, 0), name
         assert not re.search(r"\[ ?[\"'`](?:src|srcset)[\"'`] ?\]|[\"'`](?:src|srcset)[\"'`] ?:", code), name
         assert not re.search(r'setAttribute\( ?"(?:src|href)",(?! ?"#)', code), name
 

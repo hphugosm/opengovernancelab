@@ -676,6 +676,7 @@ function months(v) {
 }
 function lagBody(o) {
   if (o.kab) return kBody(o.kab);
+  if (o.k === "qol") return lkSide(o).filter(Boolean);
   if (o.k === "folk")
     return [
       el("h2", {}, o.name),
