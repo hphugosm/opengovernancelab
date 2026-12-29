@@ -283,6 +283,7 @@ const THUMB = {
       '<path class="l" d="M10 30 24 12 38 24 52 8"/><circle class="a" cx="24" cy="12" r="4"/><circle class="b" cx="10" cy="30" r="3"/><circle class="c" cx="38" cy="24" r="3.5"/><circle class="b" cx="52" cy="8" r="2.5"/><circle class="b" cx="46" cy="33" r="2"/><circle class="c" cx="8" cy="9" r="2"/>',
     "reise-liv":
       '<path class="b" d="M3 13C14 12 18 8 30 8s18 6 27 11v2C48 26 42 32 30 32S14 28 3 27z"/><path class="a" d="M3 20c14 0 20-4 30-3s16 3 24 3c-9 3-15 6-27 6S14 27 3 27z"/><circle class="c" cx="16" cy="17" r="2"/><circle class="c" cx="30" cy="14" r="2"/><circle class="c" cx="43" cy="18" r="2"/>',
+    qol: '<path class="b" d="M6 6h9v7H6zM17 6h9v7h-9zM28 15h9v7h-9zM39 24h9v7h-9zM6 24h9v7H6z"/><path class="a" d="M28 6h9v7h-9zM39 6h9v7h-9zM17 15h9v7h-9zM28 24h9v7h-9z"/><path class="c" d="M6 15h9v7H6zM39 15h9v7h-9zM17 24h9v7h-9z"/>',
     bills: '<path class="b" d="M8 8h18M8 18h12M8 28h22"/><path class="a" d="M26 6.500h16v3H26zM20 16.500h26v3H20zM30 26.500h10v3H30z"/>',
     who: '<path class="b" d="M8 5C16 5 14 8 22 8V16C14 16 16 15 8 15zM26 8C34 8 32 5 40 5V13C32 13 34 16 26 16zM44 5C48 5 48 9 53 9V15C48 15 48 13 44 13z"/><path class="c" d="M8 19C16 19 14 21 22 21V34C14 34 16 34 8 34zM26 21C34 21 32 18 40 18V34C32 34 34 34 26 34zM44 18C48 18 48 20 53 20V34C48 34 48 34 44 34z"/><path class="a" d="M4 5h4v10H4zM4 19h4v15H4zM22 8h4v8h-4zM22 21h4v13h-4zM40 5h4v8h-4zM40 18h4v16h-4zM53 9h4v6h-4zM53 20h4v14h-4z"/>',
     stream:

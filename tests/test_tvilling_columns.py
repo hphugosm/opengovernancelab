@@ -14,7 +14,7 @@ from node_script import run_node
 SRC = Path(__file__).resolve().parents[1] / "site" / "tvilling" / "src"
 # file: the headings whose column AI filled ("ki") or a program found ("pr"), as they stand in the code, and how many times.
 AI = {
-    "borger.js": {'"Livsfase"': 1},
+    "borger.js": {'"Livsfase"': 1, '"Lite fornøyd med livet"': 1},
     "flater.js": {'bY("Kroner i {Y}")': 1, '"Tjenester"': 1},
     "temaer.js": {'"Største brukergruppe"': 2, '"Brukere til 2040"': 2, '"Området koster"': 1, '"Regnskapsområde"': 1, '"Tjenester på nettsiden"': 1, "s": 1},
     "samme-tid.js": {'"Tema"': 1, '"Tjenester bak"': 1, '"KI spør"': 1},
@@ -130,7 +130,7 @@ YEARS = {
     # the days AI found the faults, wrote the drafts and made the assumptions, and the year the climate act counts cuts in emissions from
     "strommer.js": {'"Kutt i utslipp siden 1990"', '"27. desember 2026"'},
     "flere-valg.js": set(), "roller.js": set(), "reise.js": set(), "reise-rom.js": set(), "reise-hus.js": set(), "reise-folk.js": {'"http://www.w3.org/2000/svg"'},
-    "liv-data.js": set(), "liv-elv.js": set(), "liv-byrde.js": set(), "liv-proto.js": set(), "borger.js": set(), 
+    "liv-data.js": set(), "liv-elv.js": set(), "liv-byrde.js": set(), "liv-proto.js": set(), "borger.js": set(), "livskvalitet.js": {'"http://www.w3.org/2000/svg"'}, 
     # the laws by their own names in Lovdata's packs
     "liv-sykt.js": {f'"{law}"' for law in ("l1997-02-28-19", "l2011-06-24-30", "l1999-07-02-63", "l1999-07-02-64", "f2015-06-25-793", "f2011-12-16-1256", "f2003-03-07-290")},
  "liv-krav.js": {'"29. desember 2026"'}, "liv.js": {'"http://www.w3.org/2000/svg"'},
@@ -563,6 +563,7 @@ SAID = {
     "reise-folk.js": 5,
     "liv.js": 7,
     "liv-byrde.js": 2,
+    "livskvalitet.js": 1,
     "liv-proto.js": 1,
     "liv-sykt.js": 1,
     "reise.js": 7,

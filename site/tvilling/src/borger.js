@@ -127,6 +127,18 @@ function lifeSurface() {
         tip: "SSBs framskriving av folketallet, med samme bruk på hver alder som i dag.",
         wd: 112,
       },
+      {
+        h: "Lite fornøyd med livet",
+        g: "Demografi",
+        n: 1,
+        v: (r) => (QOL ? lkNow(LKE[r.e.id], "liv") : null),
+        f: (r) => (QOL && lkNow(LKE[r.e.id], "liv") != null ? nf(lkNow(LKE[r.e.id], "liv")) + " %" : "–"),
+        off: 1,
+        star: 1,
+        ki: 1,
+        tip: "Blant dem SSB spør som ligner mest på dem i hendelsen. KI har koblet gruppen til hendelsen.",
+        wd: 150,
+      },
       num("Koordineringer", "Tjenester", (r) => one(r).co, { off: 1, wd: 140 }),
       many("I det nå", "Demografi", (r) => (r.e.id === "syk" ? null : evIn(r.e)), { off: 1, wd: 110 }),
       {
@@ -155,6 +167,7 @@ function lifeSurface() {
     sort: 5,
     views: [
       ...["liv", "pyr", "rom", "sky"].map((k) => [RSTYLE.find((x) => x[0] === k)[1], "reise", "", "life", k]),
+      ...(QOL ? [["Livskvalitet", "qol", ""]] : []),
       ["Fordeling", "bars", "Hvor mange hendelser det er i hvert tema."],
       ["Grupper", "groups", "Hver prikk er en livshendelse."],
     ],

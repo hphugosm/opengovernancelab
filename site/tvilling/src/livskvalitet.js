@@ -1,0 +1,306 @@
+/* ---- The quality of life. SSB asks grown-ups each year how content they are with the sides of their lives (qol.json). Here the sides stand against the parts of life and
+   against what one stands in, and each square leads on: to the life events that may lie behind, the rules they meet, and the money those rules steer in the state's budget.
+   The figures are SSB's. That an event has to do with a side of life is AI's reading, and says nothing of what causes what. ---- */
+let QOL = null;
+const isLkv = () => A?.views[S.view]?.[1] === "qol",
+  /* A side of life: [what SSB asks about, how it is said of a group, the life events AI ties to it] */
+  LKS = {
+    liv: ["Livet alt i alt", "er lite fornøyd med livet", ["psyk", "gjeld", "narmest", "vold", "ledig", "alene"]],
+    pen: [
+      "Økonomien",
+      "er lite fornøyd med økonomien",
+      ["gjeld", "ledig", "mister", "brudd", "tohjem", "ufor", "pensjon", "studier", "bolig"],
+    ],
+    fys: ["Fysisk helse", "er lite fornøyd med den fysiske helsen", ["syk", "hjelpem", "skade", "ufor", "hjelp", "sykehjem"]],
+    psy: ["Psykisk helse", "er lite fornøyd med den psykiske helsen", ["psyk", "vold", "narmest", "brudd", "vern", "dod"]],
+    fri: ["Fritiden", "er lite fornøyd med fritiden", ["parorende", "syktbarn", "barn", "hjelpem", "lag", "bhg"]],
+    ven: ["Vennene", "er lite fornøyd med forholdet til venner", ["lag", "ny", "ut", "hjelpem", "alene"]],
+    ens: ["Ensomhet", "er mye plaget av ensomhet", ["alene", "psyk", "ny", "brudd", "hjelp", "ut"]],
+    sted: ["Stedet man bor", "er lite fornøyd med stedet de bor", ["mister", "bolig", "ut", "bygge", "hjelpem"]],
+    men: ["Mening", "opplever lite mening", ["jobb", "voksen", "ledig", "ufor", "lag", "pensjon"]],
+    mes: ["Mestring", "opplever lite mestring", ["hjelpem", "psyk", "ufor", "hjelp", "klage", "voksen"]],
+    opt: ["Tro på framtiden", "har lite tro på framtiden", ["gjeld", "ufor", "psyk", "ledig", "narmest"]],
+  },
+  /* Whom SSB asks: [as a heading, as a subject, from age, to age or the events of the group, the person who stands there] */
+  LKG = {
+    "a18-24": ["18–24 år", "de som er 18–24 år", 18, 24, 2],
+    "a25-44": ["25–44 år", "de som er 25–44 år", 25, 44, 3],
+    "a45-66": ["45–66 år", "de som er 45–66 år", 45, 66, 4],
+    "a67-79": ["67–79 år", "de som er 67–79 år", 67, 79, 5],
+    "a80+": ["80 år +", "de som er 80 år eller eldre", 80, 105, 6],
+    job: ["I jobb", "dem som er i jobb", ["jobb", "firma", "skade", "parorende", "barn"]],
+    stu: ["Student", "studentene", ["studier", "ut", "psyk"]],
+    led: ["Uten jobb", "de arbeidsledige", ["ledig", "gjeld", "voksen", "mister"]],
+    ufo: ["Ufør", "de uføre", ["ufor", "hjelpem", "gjeld", "syk"]],
+    pen: ["Pensjonist", "pensjonistene", ["pensjon", "alene", "hjelp", "hjelpem"]],
+    syk: ["Syk lenge", "dem med langvarige helseproblemer", ["syk", "ufor", "hjelpem", "psyk"]],
+    psy: ["Psykiske plager", "dem med symptomer på psykiske plager", ["psyk", "vold", "narmest", "gjeld"]],
+    inn: ["Innvandrer", "innvandrerne", ["ny", "ledig", "voksen", "jobb"]],
+  },
+  /* The group SSB asks that is nearest to those in an event */
+  LKE = { ledig: "led", ufor: "ufo", pensjon: "pen", studier: "stu", syk: "syk", psyk: "psy", ny: "inn" },
+  LKT = { a: 0, job: 1, stu: 1, led: 1, ufo: 1, pen: 1, syk: 2, psy: 2, inn: 3 },
+  lkUrl = (g, s) =>
+    "https://www.ssb.no/statbank/table/" + QOL.tables[LKT[g[0] === "a" ? "a" : g]][s === "ens" ? 2 : /^(men|mes|opt)$/.test(s) ? 1 : 0],
+  lkRow = (g, s) => QOL?.l[s]?.[g] || [],
+  lkNow = (g, s) => lkRow(g, s).at(-1) ?? null,
+  lkYear = () => QOL.years.at(-1),
+  LKP = { s: "pen", g: "led" },
+  HOWQ =
+    "KI har koblet livshendelsene til sidene ved livet og til gruppene. Tallene er SSBs. At to ting henger sammen, betyr ikke at det ene er årsaken til det andre.";
+/* The events that have to do with both the side and the group come first, then those of the side at the age */
+function lkEvents(g, s) {
+  const G = LKG[g],
+    at = (id) => LIV.findIndex((e) => e.id === id),
+    fits = (id) => {
+      if (Array.isArray(G[2])) return G[2].includes(id);
+      return phasesOf(LIV[at(id)]).some((p) => SEG[p][2] <= G[3] && SEG[p][3] >= G[2]);
+    },
+    L = LKS[s][2].filter(fits);
+  return [...new Set([...L, ...(Array.isArray(G[2]) ? G[2].slice(0, 2) : [])])].map(at).filter((i) => i >= 0);
+}
+/* The rules behind them, those with money in the budget first */
+function lkRules(I) {
+  const n = new Map();
+  for (const i of I) for (const d of evFlow(i).law) if (DATA.docs[d][1] < 2) n.set(d, (n.get(d) || 0) + 1);
+  const kr = (d) => DATA.pay[d]?.[0][1] || 0;
+  return [...n].map(([d, m]) => [d, m, kr(d)]).sort((a, b) => b[2] - a[2] || b[1] - a[1]);
+}
+/* From dark to light by how many there are: the figure stands in every square, so the colour is never alone */
+const LKC = [
+    [27, 52, 98],
+    [104, 60, 140],
+    [214, 84, 112],
+    [255, 184, 92],
+  ],
+  lkCol = (v) => {
+    const t = clamp((v - 5) / 70, 0, 1) * (LKC.length - 1),
+      k = Math.min(LKC.length - 2, Math.floor(t));
+    return "rgb(" + LKC[k].map((x, n) => Math.round(x + (LKC[k + 1][n] - x) * (t - k))).join() + ")";
+  };
+function lkSpark(R) {
+  const Y = QOL.years,
+    ns = "http://www.w3.org/2000/svg",
+    s = document.createElementNS(ns, "svg"),
+    P = R.map((v, i) => [10 + (i / (Y.length - 1)) * 280, v]).filter((p) => p[1] != null),
+    hi = Math.max(...P.map((p) => p[1])),
+    lo = Math.min(...P.map((p) => p[1])),
+    y = (v) => 44 - ((v - lo) / (hi - lo || 1)) * 30,
+    put = (t, o) => {
+      const e = document.createElementNS(ns, t);
+      for (const k in o) e.setAttribute(k, o[k]);
+      s.append(e);
+    };
+  s.setAttribute("viewBox", "0 0 300 54");
+  s.setAttribute("role", "img");
+  s.setAttribute("aria-label", Y.map((q, i) => q + ": " + (R[i] == null ? "ikke tall" : nf(R[i]) + " %")).join(", "));
+  put("polyline", { points: P.map(([x, v]) => x.toFixed(1) + "," + y(v).toFixed(1)).join(" ") });
+  for (const [x, v] of [P[0], P.at(-1)]) put("circle", { cx: x, cy: y(v), r: 4 });
+  return s;
+}
+/* A change is said to be one only when it is larger than chance makes it: both years have about as many who answered */
+const lkSure = (d, v, n) => Math.abs(d) > 1.96 * Math.sqrt((2 * v * (100 - v)) / n) * 1.1;
+const lkSaid = (g, s) => nf(lkNow(g, s)) + " % av " + LKG[g][1] + " " + LKS[s][1];
+/* For the card of an event or a person: how those who stand there have it, against everyone */
+function lkSay(g) {
+  if (!QOL || !g || lkNow(g, "liv") == null) return null;
+  return el(
+    "p",
+    { class: "rl" },
+    lkSaid(g, "liv") + ", mot " + nf(lkNow("a18+", "liv")) + " % av alle voksne. ",
+    out(lkUrl(g, "liv"), "SSB, " + lkYear()),
+  );
+}
+const lkOfAge = (a) => Object.keys(LKG).find((g) => g[0] === "a" && a >= LKG[g][2] && a <= LKG[g][3]);
+function lkPanel() {
+  const { g, s } = LKP,
+    v = lkNow(g, s),
+    all = lkNow("a18+", s),
+    R = lkRow(g, s),
+    first = R.find((x) => x != null),
+    d = v - first,
+    I = lkEvents(g, s),
+    L = lkRules(I),
+    G = LKG[g],
+    n = Array.isArray(G[2]) ? null : LIFE.pop[0].slice(G[2], G[3] + 1).reduce((a, b) => a + b, 0),
+    go = (id, ...w) => el("button", { type: "button", class: "lkb", onclick: () => lifeGo(id) }, ...w);
+  if (v == null) return [el("p", { class: "big" }, "SSB har ikke tall for denne ruten.")];
+  return [
+    el("p", { class: "big" }, lkSaid(g, s) + "."),
+    el(
+      "p",
+      {},
+      "Blant alle voksne er det " +
+        nf(all) +
+        " %." +
+        (n ? " I denne aldersgruppen svarer det til om lag " + about((n * v) / 100) + " mennesker." : ""),
+    ),
+    lkSpark(R),
+    el(
+      "p",
+      { class: "sm" },
+      lkSure(d, v, QOL.n[g])
+        ? nf(Math.abs(d)) + " prosentpoeng " + (d > 0 ? "opp" : "ned") + " siden " + QOL.years[R.indexOf(first)] + ". "
+        : "Ingen sikker endring siden " + QOL.years[R.indexOf(first)] + ". ",
+      nf(QOL.n[g]) + " svarte. ",
+      out(lkUrl(g, s), "SSB, " + lkYear()),
+    ),
+    el("h4", {}, "Livshendelser som kan ligge bak"),
+    el(
+      "div",
+      { class: "lkh" },
+      I.map((i) => go("h" + i, nsign("h" + i, 20), el("span", {}, LIV[i].k || LIV[i].w))),
+    ),
+    el("h4", {}, "Regler og penger i statsbudsjettet"),
+    el(
+      "ul",
+      {},
+      L.slice(0, 5).map(([d2, , kr]) =>
+        el(
+          "li",
+          {},
+          go("d" + d2, rsign("law", 18), el("span", {}, DATA.docs[d2][0].split(" – ")[0])),
+          kr ? el("b", {}, nf(kr, kr < 10 ? 1 : 0) + " mrd. kr") : null,
+        ),
+      ),
+    ),
+    el(
+      "p",
+      { class: "sm" },
+      nf(L.length) +
+        " lover og forskrifter i alt. Kronene er alt som deles ut etter loven i " +
+        DATA.money.years.at(-1) +
+        ", ikke bare til denne gruppen.",
+    ),
+    el("h4", {}, "Det kan bli enklere"),
+    el(
+      "ul",
+      {},
+      I.slice(0, 3).map((i) => el("li", {}, go("a" + i, rsign("fix", 18), el("span", {}, fixAt(i)[0])))),
+    ),
+    kib(HOWQ, LDAY),
+  ];
+}
+function lkTable() {
+  const cols = Object.keys(LKG),
+    cell = (g, s) => {
+      const v = lkNow(g, s),
+        on = LKP.g === g && LKP.s === s;
+      return el(
+        "td",
+        {},
+        v == null
+          ? el("span", { title: "SSB har ikke tall her" }, "–")
+          : el(
+              "button",
+              {
+                type: "button",
+                "aria-pressed": on,
+                "aria-label": lkSaid(g, s),
+                style: "background:" + lkCol(v) + ";color:" + (v > 55 ? "#071226" : "#fff"),
+                "data-c": g + "|" + s,
+                onclick: () => {
+                  LKP.g = g;
+                  LKP.s = s;
+                  lkFill();
+                  $("lkv")
+                    .querySelector('[data-c="' + g + "|" + s + '"]')
+                    ?.focus({ preventScroll: true });
+                },
+              },
+              nf(v),
+            ),
+      );
+    };
+  return el(
+    "table",
+    {},
+    el("caption", {}, "Prosent som har det vanskelig, i " + lkYear()),
+    el(
+      "thead",
+      {},
+      el(
+        "tr",
+        {},
+        el("td", {}),
+        el("th", { colspan: 5, scope: "colgroup" }, "Livsfase"),
+        el("th", { colspan: cols.length - 5, scope: "colgroup" }, "Livssituasjon"),
+      ),
+      el(
+        "tr",
+        {},
+        el("td", {}),
+        cols.map((g) =>
+          el(
+            "th",
+            { scope: "col" },
+            LKG[g][4] != null && PERS[LKG[g][4]][1] >= LKG[g][2]
+              ? el(
+                  "button",
+                  {
+                    type: "button",
+                    class: "lkf",
+                    title: "Et tenkt menneske: " + PERS[LKG[g][4]].slice(0, 2).join(", ") + " år",
+                    onclick: () => lifeGo("q" + LKG[g][4]),
+                  },
+                  el("i", { style: "--c:" + SEG[LKG[g][4]][4] }, PERS[LKG[g][4]][0][0]),
+                )
+              : null,
+            el("span", {}, LKG[g][0]),
+          ),
+        ),
+      ),
+    ),
+    el(
+      "tbody",
+      {},
+      Object.keys(LKS).map((s) =>
+        el(
+          "tr",
+          {},
+          el("th", { scope: "row" }, LKS[s][0]),
+          cols.map((g) => cell(g, s)),
+        ),
+      ),
+    ),
+  );
+}
+function lkFill() {
+  $("lkv").replaceChildren(
+    el(
+      "div",
+      { class: "lkt" },
+      el(
+        "div",
+        { class: "lkh" },
+        el("h3", {}, "Hvem har det vanskelig, og med hva?"),
+        el(
+          "button",
+          { type: "button", class: "lkb", onclick: () => ($("full").click(), lkFill()) },
+          $("app").matches(".full") ? "Avslutt fullskjerm" : "Fullskjerm",
+        ),
+      ),
+      lkTable(),
+      el(
+        "p",
+        { class: "sm" },
+        "SSB spør voksne over 18 år hvert år. Barn og unge er ikke med, og ikke alle som blir spurt, svarer. Trykk på en rute for å se hva den henger sammen med. At to ting henger sammen, betyr ikke at det ene er årsaken til det andre.",
+      ),
+    ),
+    el("aside", { "aria-live": "polite", "aria-label": "Det du har valgt" }, lkPanel()),
+  );
+}
+/* It lies over the picture, as the journey does, and is made when it is first asked for */
+function lkvDraw() {
+  const on = isLkv() && !!QOL;
+  let box = $("lkv");
+  $("stage").classList.toggle("lk", on);
+  if (!box && !on) return;
+  if (!box) {
+    box = el("section", { id: "lkv", "aria-label": "Livskvalitet" });
+    $("stage").append(box);
+  }
+  if (box.hidden === !on && box.childElementCount) return;
+  box.hidden = !on;
+  if (on) graph().then(() => isLkv() && lkFill());
+}

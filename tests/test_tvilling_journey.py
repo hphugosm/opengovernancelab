@@ -197,3 +197,21 @@ def test_borgerreisen_is_one_table_with_what_two_boards_had():
             "Takt", "I det nå", "Blir i, år", "Organer", "Overleveringer i året", "Tjenester", "Lover og forskrifter", "Feil funnet av KI", "Om 30 år"} <= heads
     assert '["Borgerreisen", ["borgerreisen"]],' in (SRC / "pyramide.js").read_text("utf-8")
     assert "if (LIFE) U.push(lifeSurface());" in (SRC / "om.js").read_text("utf-8"), "without the numbers there is no button that leads nowhere"
+
+
+def test_the_quality_of_life_leads_only_to_events_that_are_here_and_says_that_ai_tied_them():
+    """The figures are SSB's; which events have to do with a side of life is AI's, and neither may be taken for the other, nor for a cause."""
+    code = (SRC / "livskvalitet.js").read_text("utf-8")
+    sides, groups, near = _run((SRC / "liv-data.js").read_text("utf-8") + "const " + _part("livskvalitet.js", "  LKS = {", "  LKT = {").strip().rstrip(",") + """;
+const here = new Set(LIV.map((e) => e.id));
+console.log(JSON.stringify([Object.values(LKS).map((s) => s[2]), Object.values(LKG).map((g) => g[2]).filter(Array.isArray), LKE].map((x) => JSON.parse(JSON.stringify(x))).concat([[...here]])));""")[:3]
+    events = {e["id"] for e in _run((SRC / "liv-data.js").read_text("utf-8") + "\nconsole.log(JSON.stringify(LIV));")}
+    assert len(sides) == 11 and {i for row in sides + groups for i in row} | set(near) <= events
+    assert "At to ting henger sammen, betyr ikke at det ene er årsaken til det andre." in code and "kib(HOWQ, LDAY)" in code
+    assert "SSB har ikke tall for denne ruten." in code and "ikke bare til denne gruppen." in code
+
+
+def test_a_change_within_chance_is_not_called_a_change():
+    sure = _run(_part("livskvalitet.js", "const lkSure", "const lkSaid") + "\nconsole.log(JSON.stringify([lkSure(2, 80, 363), lkSure(9, 45, 4814), lkSure(-1, 24, 16100), lkSure(-6, 50, 363)]));")
+    assert sure == [False, True, False, False]
+    assert '" svarte. "' in (SRC / "livskvalitet.js").read_text("utf-8")

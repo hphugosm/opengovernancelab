@@ -3,6 +3,7 @@
 let LIFE = null;
 async function readLife() {
   LIFE ||= await getF("life.json").catch(() => null);
+  QOL ||= await getF("qol.json").catch(() => null);
 }
 const hasLife = () => !!LIFE && hasFolk(),
   /* What an event is about, for its sign */
@@ -367,6 +368,7 @@ function tellLiv(id, lev) {
         chainB(n, "h"),
         evFacts(n, 1),
         negSay(e),
+        lkSay(LKE[e.id]),
         el("small", {}, "Dem jeg møter"),
         lanes(n, 5),
         e.id === "syktbarn"
@@ -433,11 +435,12 @@ function tellLiv(id, lev) {
       el("button", { type: "button", class: "rgo2", onclick: () => walkStart(n, 0) }, "Følg livet fra fødselen"),
       el("button", { type: "button", onclick: () => walkStart(n, a) }, "Gå videre fra " + a + " år"),
     );
-  if (lev === 1) return [el("p", { class: "big" }, txt), facts, walkB, kib(HOWP, LDAY)];
+  if (lev === 1) return [el("p", { class: "big" }, txt), facts, lkSay(lkOfAge(a)), walkB, kib(HOWP, LDAY)];
   if (lev === 2)
     return [
       el("p", { class: "big" }, txt),
       facts,
+      lkSay(lkOfAge(a)),
       walkB,
       el("small", {}, "Hva man får og gir gjennom livet"),
       lifeCurve(a),
