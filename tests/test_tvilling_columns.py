@@ -672,3 +672,60 @@ dropLags(); console.log(JSON.stringify([none, unread, ...now()]));"""
     boot = _code("om.js")
     assert boot.index("ABOUT = await aboutFile;") < boot.index("dropLags();") < boot.index("U = surfaces()"), "before the first surface asks which layers it opens with"
     assert "if (on && !ov(k)) return;" in _code("kart-filter.js") and 'k === "grid" && ov("kabel") &&' in _code("kart-filter.js") and "new Set(A.over.filter(ov))" in _code("tilstand.js")
+
+
+def _piece(name: str, begins: str, ends: str) -> str:
+    code = (SRC / name).read_text("utf-8")
+    return code[code.index(begins): code.index(ends, code.index(begins))]
+
+
+def _node(program: str) -> object:
+    if not shutil.which("node"):
+        pytest.skip("node is not here")
+    done = run_node(program)
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+def test_a_bill_that_is_voted_on_is_not_one_the_reader_can_still_influence():
+    """A tester, 29 December 2026: a bill voted on 11 December stood among those still open, and two the committee had finished stood as "I komité"."""
+    steps = [[["SENDT", 10, "Komitebehandling"], ["VOTLOV1", 20, "Første behandling"]],
+             [["VOTLOV1", 20, "Første behandling"], ["PLBEH2", 40, "Andre behandling"]],
+             [["SENDT", 10, "Komitebehandling"], ["AVGITT", 20, "Komitebehandling"], ["PLBEHS", 40, "Første behandling"]],
+             [["SENDT", 10, "Komitebehandling"]]]
+    made = "const " + _piece("strommer.js", "bills = SIX.bills.map(", "    EV = {").rstrip().rstrip(",") + ";\n"
+    said = _node(f"const TODAY = 30, num = (x) => x, SIX = {{ bills: {json.dumps(steps)}.map((e) => ['Lov', '', e, false, '']) }};\n{made}"
+                 "console.log(JSON.stringify(bills.map((b) => [b.done, b.st])))")
+    assert said == [[True, "Behandlet i salen"], [False, "Første behandling"], [False, "Innstilling avgitt"], [False, "Komitebehandling"]]
+    assert "E.rows = E.rows.filter((r) => !(r.wait && r.kind === 3 && by.get(nz(r.name))?.[0].done));" in _code("rader.js")
+
+
+def test_an_old_rule_without_a_day_of_change_is_counted_and_one_that_waits_is_not_in_force():
+    docs = [["", 1, 0, None, "1982-04-23-777"], ["", 1, 0, None, "2020-01-01-1"], ["", 0, 0, None, "2025-06-20-81"]]
+    begins = _piece("roller.js", "const bornOf =", "  longW =").rstrip().rstrip(",")
+    said = _node(f"const DATA = {{ docs: {json.dumps(docs)}, coming: [[null, 2, '', ['starts']], [50, 1, '', ['starts']], [null, 0, '', ['change']]] }},\n"
+                 "  num = (x) => Date.parse(x) / 864e5, OLD = num('1997-01-01');\n" + begins + ";\n"
+                 "console.log(JSON.stringify([[{ i: 0, changed: null }, { i: 0, changed: OLD + 9 }, { i: 1, changed: null }, { changed: null }].map(unchanged30),"
+                 " [0, 1, 2].map((i) => begun(40)({ i })), begun(60)({ i: 1 })]))")
+    assert said == [[True, False, False, False], [True, False, False], True]
+    for name, times in (("flater.js", 1), ("rader.js", 1), ("strommer.js", 2)):
+        assert _code(name).count("unchanged30") == times and "< OLD" not in _code(name), name
+
+
+def test_the_choices_in_sim_norge_say_when_they_change_and_can_be_put_back():
+    model = (SRC.parents[1] / "portal" / "src" / "sim_model.js").read_text("utf-8")
+    terms = re.search(r"const TERMS = (\[.*?\]);", model)[1]
+    words = _piece("strommer.js", "const gapWord =", "const simSt =") + _piece("strommer.js", "const planWord =", "function simSurface()")
+    said = _node(f"const simModel = {{ TERMS: {terms} }}, LEV2 = {{ power: ['', 1, ' TWh'] }}, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), nf = String;\n"
+                 "const levWord = (k, v) => nf(v) + LEV2[k][2], base = () => simModel.TERMS.map((y) => ({ power: y >= 2038 ? 1.2 : 2.4 }));\n"
+                 "const SM = { base, reach: () => [0, 9], codeOf: (p) => JSON.stringify(p) }, st = { plan: 'base', mine: null }, simSt = () => st, simNew = () => {};\n"
+                 "const simRun = () => ({ plan: st.mine ? JSON.parse(st.mine) : base() });\n"
+                 + words + _piece("strommer.js", "function simSet(", "function simNew(") +
+                 "const out = [planWord('power')]; simSet('power', 1.3); out.push(st.plan, planWord('power')); simSet('power', 1.2); out.push(st.plan, planWord('power'));\n"
+                 "console.log(JSON.stringify([...out, gapWord(0.5), gapWord(-4.3)]))")
+    assert said == ["2.4 TWh, 1.2 fra 2038", "mine", "1.3 TWh", "base", "2.4 TWh, 1.2 fra 2038", "over det handlingsregelen tillater", "under det handlingsregelen tillater"]
+
+
+def test_a_problem_is_marked_as_here_only_in_a_year_that_has_it():
+    code = _code("flere-bilder.js")
+    assert "j >= yi && v > least" in code and 'o.from <= yi ? ["Nå"' in code

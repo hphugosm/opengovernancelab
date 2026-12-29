@@ -343,8 +343,8 @@ function addAlts() {
         {
           id: "gamle",
           name: (L2) => nf(L2.length) + (L2.length === 1 ? " forskrift" : " forskrifter") + " er ikke endret på 30 år",
-          rows: (r) => r.kind === 1 && r.changed != null && r.changed < OLD,
-          fact: (L2) => nf(L2.length) + " forskrifter i utvalget ble laget eller sist endret før " + iso(OLD).slice(0, 4) + ".",
+          rows: (r) => r.kind === 1 && unchanged30(r),
+          fact: (L2) => nf(L2.length) + " forskrifter i utvalget ble laget eller sist endret før " + iso(OLD).slice(0, 4) + NODAY,
           read: "Noen kan være fullført eller ute av bruk. Det vet vi ikke.",
           ask: "Spør departementet hvilke som fortsatt trengs.",
         },
@@ -549,13 +549,21 @@ function altChips(b) {
   );
 }
 /* ---- Bills before Stortinget, among the changes. Each is a line from the day it was put forward to its next deadline. ---- */
-const BSTEP = { Lovforslag: "Lagt fram", Komitebehandling: "I komité", Stortinget: "Til debatt" },
+const BSTEP = {
+    Lovforslag: "Lagt fram",
+    Komitebehandling: "I komité",
+    Stortinget: "Til debatt",
+    "Innstilling avgitt": "Ferdig i komiteen, venter på salen",
+  },
   BEV = {
     FREMSATT: "Lagt fram",
     HOERFRIST: "Frist for å bli hørt",
     HOER: "Høring",
     AVGFRIST: "Komiteen ferdig",
     PLBEHS: "Behandles i salen",
+    AVGITT: "Innstilling avgitt",
+    BEH1LOV: "Behandlet i salen",
+    VOTLOV1: "Stemt over i salen",
   },
   billN = (n) => {
     const k = n.replace(/\s+/g, " ").trim(),
@@ -572,6 +580,8 @@ function addBills() {
       .filter((i) => !isAmend(i))
       .map((i) => [i, lawN2(DATA.docs[i][0]).toLowerCase()])
       .filter((x) => x[1].length > 7 && (/(loven|lova)$/.test(x[1]) || /^lov om .{8}/.test(x[1])));
+  // What Stortinget has voted on can no longer be influenced. The list of all bills keeps its order: win.json is read by place in it.
+  E.rows = E.rows.filter((r) => !(r.wait && r.kind === 3 && by.get(nz(r.name))?.[0].done));
   for (const r of E.rows) {
     if (!r.wait || r.kind !== 3) continue;
     const h = by.get(nz(r.name));
