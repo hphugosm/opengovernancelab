@@ -38,7 +38,7 @@ def test_what_a_part_fetches_is_named_where_it_is_fetched():
         assert {tag for tag in re.findall(r"(?<!\w )\bel\( ?([^,)]+?) ?[,)]", code) if not re.fullmatch(r'"[\w-]+"', tag)} <= TAGS.get(name, set()), name
         # Everything drawn goes through ``el``: a tag made in another way, or HTML read from a text, would pass what is said above.
         assert set(re.findall(r"createElement\( ?([^)]*?) ?\)", code)) <= {'"canvas"', '"template"', '"div"'} | ({"t"} if name == "grunn.js" else set()), name
-        assert len(re.findall(r"(?:inner|outer)HTML|insertAdjacentHTML|document\.write|DOMParser|createContextualFragment", code)) == {"tabell.js": 1, "tidslinje.js": 2}.get(name, 0), name
+        assert len(re.findall(r"(?:inner|outer)HTML|insertAdjacentHTML|document\.write|DOMParser|createContextualFragment", code)) == {"reise.js": 1, "tabell.js": 1, "tidslinje.js": 2}.get(name, 0), name
         assert not re.search(r"\[ ?[\"'`](?:src|srcset)[\"'`] ?\]|[\"'`](?:src|srcset)[\"'`] ?:", code), name
         assert not re.search(r'setAttribute\( ?"(?:src|href)",(?! ?"#)', code), name
 

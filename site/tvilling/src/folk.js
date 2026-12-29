@@ -693,6 +693,7 @@ function layout(jump) {
   for (const p of pos.values()) p.on = 0;
   drawLab();
   deskDraw();
+  reiseDraw();
   mapBar();
   if (mode !== "stack") {
     $("lensc").hidden = true;
@@ -1139,6 +1140,8 @@ const euBase = {},
 let drawnow = 0;
 function draw(now) {
   raf = 0;
+  reiseDraw();
+  if (isReise()) return;
   if (A.views[S.view][1] === "stack") xMoves = false;
   const dt = Math.min(60, now - (last || now)) / 1000;
   last = now;

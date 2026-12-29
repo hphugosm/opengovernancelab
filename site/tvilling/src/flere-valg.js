@@ -163,18 +163,15 @@ function drawTree() {
   }
   const lx = W > 760 ? W - 366 - $("views").offsetWidth : -1;
   if (lx > 380 && money)
-    [
-      ["Mer", C.accent],
-      ["Mindre", C.svc],
-      ["Under 2 %", C.mute],
-      ...(L.some((o) => o.t && !o.t[0]) ? [["Nytt", C.guide]] : []),
-    ].forEach(([w, c], i) => {
-      g.fillStyle = c;
-      g.globalAlpha = 0.5;
-      g.fillRect(lx + i * 88, 22, 12, 12);
-      g.globalAlpha = 1;
-      write(w, lx + 17 + i * 88, 33, { z: 12.5, soft: 1, halo: C.stage });
-    });
+    [["Mer", C.accent], ["Mindre", C.svc], ["Under 2 %", C.mute], ...(L.some((o) => o.t && !o.t[0]) ? [["Nytt", C.guide]] : [])].forEach(
+      ([w, c], i) => {
+        g.fillStyle = c;
+        g.globalAlpha = 0.5;
+        g.fillRect(lx + i * 88, 22, 12, 12);
+        g.globalAlpha = 1;
+        write(w, lx + 17 + i * 88, 33, { z: 12.5, soft: 1, halo: C.stage });
+      },
+    );
 }
 function drawLines() {
   const { path, base } = simRun(),

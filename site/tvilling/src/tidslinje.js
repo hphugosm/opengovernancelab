@@ -275,6 +275,8 @@ function openTime(on) {
 }
 // A small drawing of each kind of picture, so that the reader sees what they choose.
 const THUMB = {
+    reise:
+      '<path class="b" d="M30 3 57 37H3z"/><path class="l" d="M30 3v12M3 37l20-12M57 37 37 25"/><rect class="a" x="21" y="14" width="18" height="13" rx="3"/><circle class="c" cx="12" cy="31" r="3"/><circle class="c" cx="48" cy="31" r="3"/><circle class="c" cx="30" cy="34" r="3"/>',
     bills: '<path class="b" d="M8 8h18M8 18h12M8 28h22"/><path class="a" d="M26 6.500h16v3H26zM20 16.500h26v3H20zM30 26.500h10v3H30z"/>',
     who: '<path class="b" d="M8 5C16 5 14 8 22 8V16C14 16 16 15 8 15zM26 8C34 8 32 5 40 5V13C32 13 34 16 26 16zM44 5C48 5 48 9 53 9V15C48 15 48 13 44 13z"/><path class="c" d="M8 19C16 19 14 21 22 21V34C14 34 16 34 8 34zM26 21C34 21 32 18 40 18V34C32 34 34 34 26 34zM44 18C48 18 48 20 53 20V34C48 34 48 34 44 34z"/><path class="a" d="M4 5h4v10H4zM4 19h4v15H4zM22 8h4v8h-4zM22 21h4v13h-4zM40 5h4v8h-4zM40 18h4v16h-4zM53 9h4v6h-4zM53 20h4v14h-4z"/>',
     stream:
@@ -491,7 +493,11 @@ function mark() {
       );
     $("vp").replaceChildren(
       ...[
-        ["Det du har valgt", (v) => !["rooms", "land", "weave", "calc", "cross", "work", "ills", "lines", "money", "goals"].includes(v[1])],
+        ["Reis i grafen", (v) => v[1] === "reise"],
+        [
+          "Det du har valgt",
+          (v) => !["reise", "rooms", "land", "weave", "calc", "cross", "work", "ills", "lines", "money", "goals"].includes(v[1]),
+        ],
         ["Folk, tjenester og arbeid", (v) => ["rooms", "land", "weave", "calc", "cross", "work"].includes(v[1])],
         ["Veien videre", (v) => ["ills", "lines", "money", "goals"].includes(v[1])],
       ].flatMap(([h, f]) => {
