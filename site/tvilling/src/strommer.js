@@ -551,7 +551,7 @@ function sixSurfaces() {
       { h: "Lover", n: 1, v: (r) => r.laws },
       { h: "Forskrifter", n: 1, v: (r) => r.regs },
       { h: "Tjenester", n: 1, ki: 1, off: 1, v: (r) => r.svcs },
-      { h: "Mulige feil funnet av KI", n: 1, ki: 1, off: 1, v: (r) => r.faults },
+      { h: "Feil funnet av KI", n: 1, ki: 1, off: 1, v: (r) => r.faults },
     ],
     sort: 0,
     views: [

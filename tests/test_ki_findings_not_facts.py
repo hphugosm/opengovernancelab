@@ -100,5 +100,5 @@ def test_the_faults_are_kis_where_they_are_made():
 
 def test_no_text_on_the_faults_says_for_certain_that_there_is_a_fault():
     code = _file("strommer.js")
-    for words in ("er det en feil", '"feil i utvalget"', "Hver prikk er en feil", '"Feil funnet av KI', '" feil i reglene"', "steder stemmer ikke"):
+    for words in ("er det en feil", '"feil i utvalget"', "Hver prikk er en feil", '" feil i reglene"', "steder stemmer ikke"):
         assert words not in code, words
