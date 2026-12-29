@@ -456,6 +456,13 @@
   max-width: calc(50% - 370px);
   text-align: right;
 }
+/* Where there is little room, only who chose the events is said: beside the name of the picture, and under it on a phone */
+#reise.whose #rsay {
+  z-index: 2;
+  inset: 10px 350px auto 180px;
+  max-width: none;
+  text-align: left;
+}
 #rhl {
   left: 10px;
   bottom: 54px;
@@ -576,6 +583,15 @@
 }
 #rpp small {
   color: #b9cbe6;
+}
+/* In front of the building the numbers stand under the people themselves. Here is only who they are, on each side of the flag. */
+@media (min-width: 761px) {
+  #reise[data-style="rom"][data-out="1"] #rpp b {
+    display: none;
+  }
+  #reise[data-style="rom"][data-out="1"] #rpp button:nth-child(5) {
+    margin-left: auto;
+  }
 }
 .r4 {
   display: grid;
@@ -1019,8 +1035,13 @@
     font-size: var(--t4);
   }
   #rhl,
-  #rsay {
+  #reise:not(.whose) #rsay {
     display: none;
+  }
+  #reise.whose #rsay {
+    inset: 48px 8px auto;
+    font-size: 12px;
+    line-height: 1.25;
   }
   #rtr {
     max-width: calc(100% - 200px);
@@ -1208,6 +1229,14 @@
   border-radius: 9px;
   border: 1px solid #5a7bab;
   background: rgb(255 255 255 / 0.07);
+}
+.notreal {
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid #ffd24a;
+  border-radius: 9px;
+  color: #ffe9a8;
+  font-size: 13.5px;
 }
 .ppb {
   flex: 1;

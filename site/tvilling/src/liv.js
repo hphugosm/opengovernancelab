@@ -160,8 +160,7 @@ function evFlow(i) {
 const bodiesOf = (f) => f.who.filter(([n]) => n !== "Vet ikke"),
   /* From one body to the next, as many times as it happens in a year. At the most, for not everyone meets them all. */
   handOvers = (i) => (evN(LIV[i]) ? evN(LIV[i]) * Math.max(0, bodiesOf(evFlow(i)).length - 1) : null);
-/* ---- People who are thought up: one for each part of life. The name is the one most children were given in the year they were born, and the rest is what SSB says of
-   those of the same age. Nobody is meant. ---- */
+/* ---- People who are thought up: one for each part of life. The rest is what SSB says of those of the same age. Nobody is meant. ---- */
 const PERS = [
     ["Emma", 3, "Hun er mest opptatt av gravemaskiner. Alt det andre ordner de voksne."],
     ["William", 10, "Han går i femte klasse og lurer på om han får bli med på leirskole."],
@@ -198,7 +197,7 @@ const PERS = [
   penAt = (a) => atAge(FOLK.pen.rate, a),
   svcAt = (a) => FOLK.s.reduce((n, v) => n + atAge(v.rate, a) * v.one, 0),
   HOWL = "KI har valgt regnemåten: et helt liv slik det er i dag, alder for alder. Skatten er den direkte. Tallene er SSBs.",
-  HOWP = "KI har diktet opp personen. Navnet var det vanligste blant dem som ble født det året. Tallene er SSBs for alle på samme alder.",
+  HOWP = "KI har diktet opp personen. Tallene er SSBs for alle på samme alder.",
   HOWE = "KI har valgt hendelsen, skrevet hva man trenger, og koblet den til tjenestene. Tallene er SSBs.";
 /* What one gives and gets, year by year, with a mark at an age */
 function lifeCurve(mark) {
@@ -350,9 +349,7 @@ const chosenBy = (e) =>
   el(
     "p",
     { class: "rl" },
-    ...(e.d
-      ? ["En av de sju livshendelsene Digdir arbeider med. ", out(e.d[1], "Digdir")]
-      : ["KI har valgt denne hendelsen. Ikke validert."]),
+    ...(e.d ? ["En av livshendelsene Digdir arbeider med. ", out(e.d[1], "Digdir")] : ["KI har valgt denne hendelsen. Ikke validert."]),
   );
 function tellLiv(id, lev) {
   const n = +id.slice(1);

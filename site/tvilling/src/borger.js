@@ -30,7 +30,7 @@ function lifeSurface() {
       " livshendelser, hvem man møter når de skjer, og hva som kan bli enklere. Digdir arbeider med " +
       nf(LIV.filter((e) => e.d).length) +
       ". KI har valgt resten, og de er ikke validert.",
-    src: "SSB for hvor mange, Digdir for de sju prioriterte livshendelsene, og lovene og tjenestene i tvillingen.",
+    src: "SSB for hvor mange, Digdir for de prioriterte livshendelsene, og lovene og tjenestene i tvillingen.",
     cats: 1,
     notime: 1,
     noDep: 1,
@@ -73,7 +73,7 @@ function lifeSurface() {
         T
           ? [
               about(yr("sum")(T)),
-              "steg i året " + (T.e.id === "dod" ? "ved " : "når man ") + low(T.name) + ". Det er den tyngste",
+              "steg i året " + (T.e.id === "dod" ? "ved " : "når man ") + low(T.name) + ". Det er flest, slik KI teller",
               null,
               "form",
             ]
@@ -96,7 +96,7 @@ function lifeSurface() {
         h: "Valgt av",
         v: (r) => (r.e.d ? "Digdir" : "KI, ikke validert"),
         ki: 1,
-        tip: "Digdir arbeider med sju livshendelser. KI har valgt resten.",
+        tip: "Digdir har en liste over livshendelser de arbeider med. KI har valgt resten.",
         wd: 146,
       },
       { h: "Tema", v: (r) => r.theme, wd: 158 },
@@ -108,7 +108,8 @@ function lifeSurface() {
         wd: 138,
       },
       num("Byrde for én", "Tjenester", (r) => one(r).sum, {
-        tip: "Skjemaer, koordineringer, det man oppgir på nytt og det som sjekkes dobbelt, lagt sammen. På det meste.",
+        ki: 1,
+        tip: "KIs telling av hva tjenestene ber om, på det meste: skjemaer, koordineringer, det man oppgir på nytt og det som sjekkes dobbelt, lagt sammen. De fire står hver for seg i egne kolonner.",
         wd: 146,
       }),
       { h: "Forslaget", g: "Forenkling", v: (r) => fixAt(r.liv)[0], go: (r) => lifeGo("a" + r.liv), wd: 272 },
@@ -126,8 +127,8 @@ function lifeSurface() {
         wd: 138,
       }),
       num("Sjekkes dobbelt", "Tjenester", (r) => one(r).twice, { tip: "Ganger enda et organ sjekker det samme, på det meste.", wd: 142 }),
-      many("Byrde i året", "Tjenester", yr("sum"), { tip: most, wd: 128 }),
-      many("Timer i året", "Tjenester", (r) => (n(r) ? (all(r).forms * formMin() * n(r)) / 60 : null), {
+      many("Byrde i året", "Tjenester", yr("sum"), { ki: 1, tip: most, wd: 128 }),
+      many("Timer i året", "Tjenester", (r) => (n(r) && formMin() ? (all(r).forms * formMin() * n(r)) / 60 : null), {
         tip: most + " Tiden er medianen per skjema i Oppgaveregisteret, som gjelder bedrifter.",
         wd: 126,
       }),
@@ -173,7 +174,7 @@ function lifeSurface() {
       num("Lover og forskrifter", "Lover", (r) => ev(r).law.length, { off: 1, wd: 168 }),
       num("Feil funnet av KI", "Lover", (r) => ev(r).err.length, { off: 1, wd: 150 }),
     ],
-    sort: 6,
+    sort: 6, // the burden first: it is what the proposals and the prototypes are for
     views: [
       ...["liv", "pyr", "rom", "sky"].map((k) => [RSTYLE.find((x) => x[0] === k)[1], "reise", "", "life", k]),
       ...(QOL ? [["Livskvalitet", "qol", ""]] : []),

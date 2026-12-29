@@ -115,8 +115,8 @@ function lkSpark(R) {
   for (const [x, v] of [P[0], P.at(-1)]) put("circle", { cx: x, cy: y(v), r: 4 });
   return s;
 }
-/* A change is said to be one only when it is larger than chance makes it: both years have about as many who answered */
-const lkSure = (d, v, n) => Math.abs(d) > 1.96 * Math.sqrt((2 * v * (100 - v)) / n) * 1.1;
+/* SSB counts the answers for each question, and they differ by a few. The number we have is of the question about life as a whole. */
+const LKN = "Svarte på spørsmålet om livet";
 const lkSaid = (g, s) => nf(lkNow(g, s)) + " % av " + LKG[g][1] + " " + LKS[s][1];
 /* For the card of an event or a person: how those who stand there have it, against everyone */
 function lkSay(g) {
@@ -134,20 +134,14 @@ function lkFacts(g, s) {
   const v = lkNow(g, s),
     R = lkRow(g, s),
     first = R.find((x) => x != null),
-    d = v - first,
-    G = LKG[g],
-    I = lkEvents(g, s),
-    n = Array.isArray(G[2]) || g === "a80+" ? null : LIFE.pop[0].slice(G[2], G[3] + 1).reduce((a, b) => a + b, 0);
+    I = lkEvents(g, s);
   return {
     v,
     R,
     I,
     L: lkRules(I),
     all: lkNow("a18+", s),
-    people: n && about((n * v) / 100),
-    since:
-      (lkSure(d, v, QOL.n[g]) ? nf(Math.abs(d)) + " prosentpoeng " + (d > 0 ? "opp" : "ned") + " siden " : "Ingen sikker endring siden ") +
-      QOL.years[R.indexOf(first)],
+    since: [QOL.years[R.indexOf(first)], nf(first) + " %"],
   };
 }
 const lkOld = (g) =>
@@ -172,14 +166,7 @@ function lkSide({ g, s }) {
     el("div", { class: "aih" }, kib(HOWQ, LDAY), el("h2", {}, LKS[s][0] + ": " + low(LKG[g][0]))),
     el("p", {}, el("strong", {}, lkSaid(g, s) + ".")),
     lkSpark(F.R),
-    el(
-      "ul",
-      {},
-      fact("Alle voksne", nf(F.all) + " %"),
-      F.people ? fact("Det svarer til", "om lag " + F.people + " mennesker") : null,
-      fact("Over tid", F.since),
-      fact("Svarte", nf(QOL.n[g])),
-    ),
+    el("ul", {}, fact("Alle voksne", nf(F.all) + " %"), fact(...F.since), fact(LKN, nf(QOL.n[g]))),
     lkOld(g),
     el(
       "div",
@@ -222,8 +209,7 @@ function lkWin({ g, s }) {
     all = lkRow("a18+", s),
     others = Object.keys(LKG)
       .map((k) => [k, lkNow(k, s)])
-      .filter((x) => x[1] != null)
-      .sort((a, b) => b[1] - a[1]),
+      .filter((x) => x[1] != null),
     close = (f) => () => {
       $("dlg").close();
       f();
@@ -234,12 +220,7 @@ function lkWin({ g, s }) {
     sub: lkSaid(g, s) + ".",
     ai: [0, HOWQ, LDAY],
     src: [lkUrl(g, s), "SSB, " + lkYear()],
-    facts: [
-      ["Alle voksne", nf(F.all) + " %"],
-      ...(F.people ? [["Det svarer til", "om lag " + F.people + " mennesker"]] : []),
-      ["Over tid", F.since],
-      ["Svarte", nf(QOL.n[g])],
-    ],
+    facts: [["Alle voksne", nf(F.all) + " %"], F.since, [LKN, nf(QOL.n[g])]],
     tabs: [
       [
         "tall",
@@ -273,7 +254,11 @@ function lkWin({ g, s }) {
               ),
             ),
           ),
-          el("p", { class: "soft" }, "SSB spør voksne over 18 år hvert år. Ikke alle som blir spurt, svarer."),
+          el(
+            "p",
+            { class: "soft" },
+            "SSB spør et utvalg av voksne over 18 år hvert år, og ikke alle svarer. En liten endring kan være tilfeldig.",
+          ),
         ],
       ],
       [
@@ -487,7 +472,7 @@ function lkvDraw() {
   graph().then(() => {
     if (!isLkv()) return;
     lkFill();
-    // It opens with the square that is the highest, so that the panel shows what a press gives
+    // It opens with a square chosen, so that the panel shows what a press gives
     if (!sel && !osel && innerWidth > 1100) lkPick("led", "pen");
   });
 }

@@ -3,8 +3,7 @@
    made the proposals. Nobody has checked it (rule 4), and it is said where it stands.
    Here stands only how the page draws them, by the name each has in the build: a short name of the page's own, and then `n` which count of life.json it is, `u` what is counted
    when that is not the event itself, `use` a service SSB counts the users of, `by` how it falls on the ages, and `f` the parts of life (SEG) where one meets it. ---- */
-const LDAY = "29. desember 2026",
-  EVD = {
+const EVD = {
     foedsel: ["fodt", { n: "fodt", by: "birth" }],
     barnehagestart: ["bhg", { use: "kindergarten" }],
     "alvorlig-sykt-barn": ["syktbarn", { f: [0, 1, 2] }],

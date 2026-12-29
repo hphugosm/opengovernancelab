@@ -1,5 +1,8 @@
 /* ---- The prototype: one event, solved for the one it happens to. To the left what the person sees, a few plain questions. To the right what the bodies do behind it, and how much
    of the burden is gone. It is made from the same list for every event (FIX), sends nothing and asks for nothing about anyone. ---- */
+/* On every screen of every prototype, in sight: nobody may take it for a case of somebody's, or for a service one can use */
+const MADEUP = "Saken er tenkt, og tallene i den også. Lovene det lenkes til, er ekte.",
+  notReal = () => el("p", { class: "notreal" }, "Et tenkt eksempel, ikke en ekte sak eller tjeneste. Ingenting blir sendt.");
 const PRO = { i: null, step: 0, ans: [], back: null };
 function protoOpen(i) {
   PRO.back = document.activeElement;
@@ -127,6 +130,7 @@ function protoDraw() {
       "header",
       {},
       el("div", {}, el("small", {}, "Prototype"), el("h2", { tabindex: "-1" }, name)),
+      notReal(),
       el("button", { type: "button", onclick: protoShut }, "Lukk"),
     ),
     el(
@@ -154,7 +158,7 @@ function protoDraw() {
           el(
             "div",
             { class: "wide" },
-            el("b", {}, hm(b.forms * formMin()), el("i", {}, " → "), el("em", {}, hm(formMin()))),
+            el("b", {}, hm(b.forms), el("i", {}, " → "), el("em", {}, hm(1))),
             el("small", {}, "Tid med skjemaer"),
           ),
         ),
@@ -194,6 +198,8 @@ function protoDraw() {
         kib(
           "KI har laget prototypen, forslaget og tellingen. Den sender ikke noe, og den bruker ingen personopplysninger. Loven må tillate at de deler.",
           LDAY,
+          undefined,
+          "Antallene er KIs telling av hva tjenestene ber om. Tiden er medianen for et skjema i Oppgaveregisteret, som gjelder bedrifter.",
         ),
       ),
     ),

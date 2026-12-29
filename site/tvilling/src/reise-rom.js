@@ -1168,12 +1168,7 @@ function rsay() {
     liv2 = RV.style === "liv";
   $("rlb").hidden = !liv2 || !!RV.id || (A.id === "borgerreisen" && !$("app").matches(".full"));
   R0().dataset.out = RV.id ? "" : "1";
-  if (liv2)
-    L.push(
-      "Høyden er hvor mange de er, og fargen er hvor de er",
-      "Figurene viser hvordan de kommer og går",
-      "De merket Digdir, er de sju Digdir arbeider med. KI har valgt de andre. Ikke validert",
-    );
+  if (liv2) L.push("Høyden er hvor mange de er, og fargen er hvor de er", "Figurene viser hvordan de kommer og går", WHOSE());
   else if (!rom2) L.push(RV.style === "sky" ? "Hver stjerne er en rad i utvalget" : "Hvert punkt på veggen er en rad i utvalget");
   if (rom2 && RV.id && RV.direct?.length && RV.crowd?.t !== "mon")
     L.push(RV.direct.length > 260 ? "Hver stol er om lag " + Math.ceil(RV.direct.length / 200) + " koblinger" : "Hver stol er en kobling");
@@ -1192,12 +1187,17 @@ function rsay() {
   if (RV.style === "pyr" && D?.coins) L.push("Hver mynt er " + COIN + " mrd. kr statlige utgifter");
   if (RV.nb.some((x) => x.ki) && RV.id) L.push("Stiplet: KI har koblet dem");
   $("rfs").textContent = $("app").matches(".full") ? "Avslutt fullskjerm" : "Fullskjerm";
-  $("rsay").hidden = rH < 620 || !!RV.walk || (RV.id && rW < 1400);
+  const tight = rH < 620 || small();
+  $("rsay").hidden = (tight && !(liv2 && !RV.id)) || !!RV.walk || (RV.id && rW < 1400);
+  R0().classList.toggle("whose", tight && liv2 && !RV.id);
   $("rhl").hidden = rW < (liv2 ? 1380 : 1120);
   R0().classList.toggle("low", rH < 560);
   R0().classList.toggle("nar", rW < 1420);
-  $("rsay").textContent = L.map((x) => x + ".").join(" ");
+  $("rsay").textContent = (tight ? [WHOSE()] : L).map((x) => x + ".").join(" ");
 }
+/* Who chose the events. It stands in the picture on every screen, also where there is no room for the rest of the words. */
+const WHOSE = () =>
+  "Digdir arbeider med " + nf(LIV.filter((e) => e.d).length) + " av hendelsene. De merket KI har KI valgt, og de er ikke validert";
 /* The types as switches. With all on, a press on one leaves only that one. */
 function rtypes() {
   const n = new Map(RTK.map((t) => [t, 0]));
