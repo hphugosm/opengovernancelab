@@ -31,7 +31,7 @@ def _events() -> str:
     rows = sorted(({"id": "life_event:" + e["id"].removeprefix("life-event-"), "label": e["label_nb"], "short_label": e["short_nb"], "typical_age": e["typical_age"], "needs": e["needs_nb"], "question": e["question_nb"],
                     "priority_list": e["priority_list"], "count": None, "services": [{**s, "service_type_id": s["service_type"]} for s in of("life_event_service", e)],
                     "proposals": [{**p, "label": p["label_nb"], "what": p["what_nb"]} for p in of("simplification_proposal", e)]} for e in lines if e["kind"] == "life_event"), key=lambda e: (e["typical_age"], e["id"]))
-    return (SRC / "liv-data.js").read_text("utf-8") + "\nreadEvents(" + json.dumps({"e": [_event(e) for e in rows]}) + ");\n"
+    return "const asShown = (t) => t;\n" + (SRC / "liv-data.js").read_text("utf-8") + "\nreadEvents(" + json.dumps({"e": [_event(e) for e in rows]}) + ");\n"
 
 
 def _run(program: str) -> object:
@@ -47,6 +47,7 @@ def test_the_paragraphs_a_paragraph_names_are_found_in_the_right_law():
     program = """
 const DATA = {docs: [["Barnehageloven – bhl", 0], ["Opplæringslova", 0], ["Tvillingloven", 0], ["Tvillingloven", 0]]}, RDOC = new Map(), lawN2 = (n) => n.split(" – ")[0];
 """ + _part("reise.js", "let RNAME = null;", "const secAt") + """
+const noOf = (s) => s?.no || [s?.[1] || "", s?.[2] || ""];
 const said = (text) => { RDOC.set(0, {s: [["1", "", text]]}); return refsOf(0, 0).map((r) => r.join(":")); };
 console.log(JSON.stringify([
   said("Se § 10 og § 17 a. "), said("jf. opplæringslova § 4-7."), said("etter tvillingloven § 3."), said("etter ukjentloven § 3."), said("etter § 5 i forskriften om noe."), said("etter § 6 i loven her."),
@@ -373,4 +374,4 @@ def test_what_is_around_a_person_is_said_as_what_may_come():
 def test_a_law_with_a_section_without_words_can_be_read_in_full():
     """662 of the texts have one: the whole law gave way at it."""
     code = (SRC / "reise.js").read_text("utf-8")
-    assert 'prose = (t) => (t || "").split(' in code and 'const L = (t || "").split(' in code
+    assert 'prose = (t, s) => (t || "").split(' in code and 'const L = (t || "").split(' in code

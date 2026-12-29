@@ -40,7 +40,7 @@ def test_what_a_part_fetches_is_named_where_it_is_fetched():
         assert {tag for tag in re.findall(r"(?<!\w )\bel\( ?([^,)]+?) ?[,)]", code) if not re.fullmatch(r'"[\w-]+"', tag)} <= TAGS.get(name, set()), name
         # Everything drawn goes through ``el``: a tag made in another way, or HTML read from a text, would pass what is said above.
         assert set(re.findall(r"createElement\( ?([^)]*?) ?\)", code)) <= {'"canvas"', '"template"', '"div"'} | ({"t"} if name == "grunn.js" else set()), name
-        assert len(re.findall(r"(?:inner|outer)HTML|insertAdjacentHTML|document\.write|DOMParser|createContextualFragment", code)) == {"reise.js": 1, "tabell.js": 1, "tidslinje.js": 2}.get(name, 0), name
+        assert len(re.findall(r"(?:inner|outer)HTML|insertAdjacentHTML|document\.write|DOMParser|createContextualFragment", code)) == {"reise.js": 1, "sprak.js": 1, "tabell.js": 1, "tidslinje.js": 2}.get(name, 0), name
         assert not re.search(r"\[ ?[\"'`](?:src|srcset)[\"'`] ?\]|[\"'`](?:src|srcset)[\"'`] ?:", code), name
         assert not re.search(r'setAttribute\( ?"(?:src|href)",(?! ?"#)', code), name
 
@@ -79,12 +79,14 @@ def test_what_ai_made_says_so_in_words_with_the_model_and_the_date():
     assert sum(text.count("kiSign") for text in code.values()) == 2, "kiSign is defined once and used once, in kib"
     # The drawing itself: in kiSign, and in the table in a heading, in a row and in the words under it.
     drawn = {name: len(re.findall(r"\bkim\(", text)) for name, text in code.items() if re.search(r"\bkim\(", text)}
-    assert drawn == {"forslag.js": 1, "tabell.js": 4}
+    assert drawn == {"forslag.js": 1, "tabell.js": 5}   # and in the words of a surface that is AI's, and of a column that says itself who found it (issue #1264)
     assert [name for name, text in code.items() if '"#kim"' in text or "#kim'" in text] == ["forslag.js"]
     # The words under the table are there whenever a heading or a row has the sign, and name the columns.
     assert "c?.ki ? kim() : null" in table and "r.ai && !A.mark ? kim() : " in table
-    assert "kis = I.map((i) => A.cols[i]).filter((c) => c.ki === 1)" in table and "air = !A.mark && T.some((r) => r.ai);" in table
-    assert table.count('$("kin").hidden') == 1 and '$("kin").hidden = !(kis.length || prs.length || air || own.length);' in table
+    assert "kis = I.map((i) => A.cols[i]).filter((c) => c.ki === 1 && !c.kw)" in table and "air = !A.mark && T.some((r) => r.ai);" in table
+    assert "own = I.map((i) => A.cols[i]).filter((c) => c.ki === 2)" in table
+    assert "kws = I.map((i) => A.cols[i]).filter((c) => c.ki === 1 && c.kw)" in table and '...kws.flatMap((c) => ["Merket ", kim(), ": " + c.h + ", " + c.kw() + " "]),' in table
+    assert table.count('$("kin").hidden') == 1 and '$("kin").hidden = !(kis.length || prs.length || air || own.length || kws.length);' in table
     assert '". Laget eller koblet av KI (" + MIXED + ", " + WHEN + "). Ikke validert. "' in table
     assert '": funnet av et program. Ikke validert."' in table
     assert not [name for name, text in code.items() if name != "tabell.js" and '"kin"' in text]

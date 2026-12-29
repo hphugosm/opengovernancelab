@@ -15,6 +15,7 @@ from ogl_publish.tvilling import bodies, check, kommuner, maps, marks, money, ru
 from ogl_publish.tvilling.common import Files, Source, TvillingError, day, key, last_written, models_of, tail
 from ogl_publish.tvilling.pack import FILES, JOB_OF, PARTS, Pack
 from ogl_publish.tvilling.supervisors import supervisors_in
+from ogl_publish.tvilling.topics import duty_counts
 
 
 def put(folder: Path, name: str, value: Any) -> None:
@@ -93,6 +94,19 @@ def budget(tmp_path: Path) -> Source:
     tie = {"side": "spending", "document_id": "law:2000-01-01-1", "budget_chapter": "0600", "posts": [{"post": 1}]}
     put(tmp_path / "data", "budget_ties.json", [tie, tie])
     return Source(tmp_path)
+
+
+def test_the_duties_of_a_kommune_are_counted_from_both_lists_and_the_page_is_told_which():
+    """Issue #1264: /tvilling/ counted the first list only. The build keeps the lists apart, so the counts of a document are added;
+    a section on the first list is never on the second ("more duties: no section is also a duty candidate")."""
+    more = lambda found, by_model: {"found": found, "found_by_words": found - by_model, "found_by_a_model": by_model}  # noqa: E731
+    ministries = {"duty_candidates": {"law:a": 35, "law:b": 2, "law:gone": 9},
+                  "more_duties": {"law:a": more(18, 5), "law:c": more(4, 0), "law:d": more(0, 0), "law:gone": more(7, 7)}}
+    rules = {"law:a": 0, "law:b": 1, "law:c": 2, "law:d": 3}
+    assert duty_counts(ministries, rules) == ({0: 53, 1: 2, 2: 4}, [37, 22, 5])
+    # A build without the second list counts the first, and says that the second was not there: not that it was empty.
+    assert duty_counts({**ministries, "more_duties": None}, rules) == ({0: 35, 1: 2}, [37, None, None])
+    assert duty_counts({"duty_candidates": None, "more_duties": None}, rules) == ({}, [0, None, None])
 
 
 def test_a_ministry_has_its_own_running_costs_apart_from_its_agencies(tmp_path: Path):
