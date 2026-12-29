@@ -14,8 +14,11 @@ const RT = {
     use: ["Velferdstjeneste", "Velferd", 3],
     form: ["Skjema", "Skjemaer", 3],
     sol: ["Løsning", "Løsninger", 3],
+    evt: ["Livshendelse", "Hendelser", 4],
+    per: ["Person", "Personer", 4],
     seg: ["Mennesker", "Mennesker", 4],
     kom: ["Kommune", "Kommuner", 4],
+    org: ["Organ", "Organer", 4],
     dep: ["Departement", "Departementer", 4],
     mon: ["Budsjett", "Budsjett", 5],
   },
@@ -40,6 +43,9 @@ RSIGN.seg =
   '<circle cx="15" cy="14" r="7"/><circle cx="34" cy="17" r="6"/><path d="M3 42c0-12 5-18 12-18s12 6 12 18zM30 42c0-7-1-12-3-15 2-1 4-2 7-2 6 0 11 5 11 17z"/>';
 RSIGN.use =
   '<path d="M24 22c-9-6-13-10-13-15a6 6 0 0 1 13-3 6 6 0 0 1 13 3c0 5-4 9-13 15zM3 28h8v16H3zM14 30c5-3 9-1 13 1h6c4 0 4 5 0 5h-8l1 2h9l7-6c3-2 6 1 4 4l-9 9H14z"/>';
+RSIGN.evt = '<path d="M22 3h4v42h-4zM26 7h17l-6 7 6 7H26zM22 24H6l5 6-5 6h16z"/>';
+RSIGN.per = '<circle cx="24" cy="14" r="10"/><path d="M6 45c0-13 8-19 18-19s18 6 18 19z"/>';
+RSIGN.org = '<path d="M8 5h22v39H8zM32 17h9v27h-9z"/><path class="k" d="M14 13h4M21 13h4M14 21h4M21 21h4M14 29h4M21 29h4M16 44v-8h6v8"/>';
 RSIGN.reg = RSIGN.par = RSIGN.law;
 const rsign = (t, s = 48) => {
     const e = el("span", { class: "rsg r-" + t, "aria-hidden": "true" });
@@ -60,6 +66,7 @@ async function graph() {
   WD ||= await getF("win.json");
   await getBud().catch(() => {});
   await readPeople().catch((e) => console.error(e));
+  await readLife();
   const D = DATA.docs,
     put = (m, k, v) => (m.has(k) ? m.get(k).push(v) : m.set(k, [v])),
     G2 = {
@@ -123,7 +130,21 @@ function nodeT(id) {
     case "b":
       return "mon";
     default:
-      return { g: "seg", u: "use", p: "par", s: "svc", f: "form", m: "dep", k: "kom", e: "err", l: "sol", v: "bill" }[id[0]];
+      return {
+        h: "evt",
+        q: "per",
+        n: "org",
+        g: "seg",
+        u: "use",
+        p: "par",
+        s: "svc",
+        f: "form",
+        m: "dep",
+        k: "kom",
+        e: "err",
+        l: "sol",
+        v: "bill",
+      }[id[0]];
   }
 }
 const parOf = (id) => id.slice(1).split(".").map(Number),
@@ -138,6 +159,12 @@ function nodeN(id) {
         s = secN(i, j);
       return parN(s?.[0] ?? "") + (s?.[1] ? " " + s[1] : "");
     }
+    case "h":
+      return LIV[+n].w;
+    case "q":
+      return PERS[+n][0] + ", " + PERS[+n][1] + " år";
+    case "n":
+      return ORG.o[+n][0];
     case "g":
       return SEG[+n][0] + " (" + SEG[+n][1] + ")";
     case "u":
@@ -398,6 +425,7 @@ async function ties(id, deep = true) {
     if (r.dep >= 0) depTie(r.dep, "har saken");
   }
   folkTies(id, add);
+  livTies(id, add);
   return uniq(L.sort((a, b) => b.w - a.w)).filter((x) => x.id !== id);
 }
 const isMine = (i) => (store.lock || S.place) && String(komCode(i)) === String(store.lock || S.place);
@@ -536,6 +564,8 @@ async function tell(id, lev) {
     n = +id.slice(1),
     G2 = await graph();
   if (id[0] === "g" || id[0] === "u") return tellFolk(id, lev);
+  if (id[0] === "h" || id[0] === "q") return tellLiv(id, lev);
+  if (id[0] === "n") return tellOrg(id, lev);
   if (id[0] === "d") {
     const r = docRow(n),
       d = DATA.docs[n],

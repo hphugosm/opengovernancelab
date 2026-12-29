@@ -4,6 +4,7 @@ const RSTYLE = [
     ["pyr", "Pyramiden"],
     ["rom", "Rommene"],
     ["sky", "Stjernene"],
+    ["liv", "Livet"],
   ],
   RCOL = {
     law: "#56c8ff",
@@ -15,6 +16,9 @@ const RSTYLE = [
     svc: "#ff9a62",
     use: "#ffbd8f",
     seg: "#9be7ff",
+    evt: "#fff3c4",
+    per: "#ffb3d1",
+    org: "#c3cede",
     form: "#e3b34c",
     sol: "#ff8fc4",
     kom: "#4fe0d0",
@@ -804,12 +808,15 @@ function place() {
   const L = RV.all,
     cw = cardW(),
     top = small() ? 132 : 88,
-    bot = rH - (small() ? 94 : rH > 700 ? 118 : 100),
+    bot = rH - (small() ? 94 : rH > 700 ? 118 : 100) - (RV.walk && !small() ? 62 : 0), // room for the bar of the one who is followed
     nW = small() ? (rW - 28) / 2 : Math.min(236, (rW - cw) / 2 - 34),
     rh = 68;
   RV.nw = nW;
   RV.doors = [];
+  $("rper").hidden = RV.style !== "liv" || !!RV.id;
+  if (!RV.id && RV.style === "liv") return placeLiv(top, bot);
   if (!RV.id) return r_placeOut(top, bot, nW);
+  if (small() && RV.walk) return []; // on a phone the one who is followed has the room of the cards
   if (small()) {
     const y0 = RV.lev > 2 ? bot - rh + 4 : top + (bot - top) * 0.5 + 22,
       rows = Math.max(1, Math.floor((bot - y0 + 6) / (rh + 4))),
@@ -951,7 +958,14 @@ function mixT(L, max, each) {
 }
 /* ---- The ties. A branch for each type leaves the card at its own port, and parts into one line for each node. The arrow points at the one that rests on the other. ---- */
 /* The colour of a node: of its type, and for a part of life its own */
-const colOf = (id) => (id[0] === "g" ? SEG[+id.slice(1)][4] : RCOL[nodeT(id)]),
+const colOf = (id) =>
+    id[0] === "q" && PERS[+id.slice(1)]
+      ? SEG[SEG.findIndex((s) => PERS[+id.slice(1)][1] >= s[2] && PERS[+id.slice(1)][1] <= s[3])][4]
+      : id[0] === "h" && LIV[+id.slice(1)].d
+        ? "#ffd24a"
+        : id[0] === "g"
+          ? SEG[+id.slice(1)][4]
+          : RCOL[nodeT(id)],
   RESTS = new Set(["reg", "guide", "svc", "form", "err", "sol", "bill", "kom", "use", "seg"]); // these rest on a law; from one of them the way to the law goes the other way
 function cables(now) {
   if (!RV.id || small() || !RV.ports) return portsAt(null);
@@ -1230,6 +1244,7 @@ function rdraw(now) {
     rH = B.clientHeight;
     q.width = Math.round(rW * d);
     q.height = Math.round(rH * d);
+    rsay();
     around();
   }
   rg.setTransform(d, 0, 0, d, 0, 0);
@@ -1259,7 +1274,15 @@ function rdraw(now) {
     RV.sx = RV.sx.map((v, i) => (calm ? RV.star[i] : v + (RV.star[i] - v) * Math.min(1, dt * 2.6)));
     if (RV.sx.some((v, i) => Math.abs(v - RV.star[i]) > 0.02)) moving = true;
   }
-  RV.style === "pyr" ? drawPyr() : RV.style === "rom" ? (RV.z < 0.55 ? drawHouse() : drawHall()) : drawSky();
+  RV.style === "pyr"
+    ? drawPyr()
+    : RV.style === "rom"
+      ? RV.z < 0.55
+        ? drawHouse()
+        : drawHall()
+      : RV.style === "liv"
+        ? drawLiv(now, dt)
+        : drawSky();
   if (RV.id) {
     const v = rg.createRadialGradient(rW / 2, rH / 2, rH * 0.2, rW / 2, rH / 2, rW * 0.62);
     v.addColorStop(0, "rgba(5,12,26,.1)");
@@ -1317,7 +1340,7 @@ function rcardNow(still) {
   const head = el(
     "header",
     {},
-    rsign(t, RV.lev > 2 ? 34 : 52),
+    nsign(id, RV.lev > 2 ? 34 : 52),
     el("div", {}, el("small", {}, RT[t][0]), el("h2", { id: "rh" }, nodeN(id))),
   );
   const box = el("div", { class: "rbd", tabindex: "0" }, el("p", { class: "soft" }, "Henter …")),
@@ -1351,7 +1374,11 @@ const rspec = (id) => {
       return specOf(docRow(n));
     case "g":
     case "u":
+    case "h":
+    case "q":
       return null;
+    case "n":
+      return { t: "org", k: ORG.o[n][0] };
     case "p":
       return specOf(docRow(parOf(id)[0]));
     case "s":
@@ -1402,12 +1429,12 @@ function around() {
             onpointerenter: () => hotN(i),
             onfocus: () => hotN(i),
           },
-          rsign(t, 34),
+          nsign(x.id, RV.style === "liv" && !RV.id ? 24 : 34),
           el(
             "span",
             {},
-            el("small", {}, RT[t][0]),
-            el("b", {}, nodeN(x.id)),
+            RV.style === "liv" && !RV.id ? null : el("small", {}, RT[t][0]),
+            el("b", {}, (RV.style === "liv" && !RV.id && x.id[0] === "h" && LIV[+x.id.slice(1)].k) || nodeN(x.id)),
             x.way ? el("small", {}, "forbi " + x.way.map((w) => nodeN(w)).join(" og ")) : x.why ? el("small", {}, x.why) : null,
           ),
         );
@@ -1453,17 +1480,29 @@ function hotN(i) {
 function rsay() {
   const D = rdots,
     L = [];
-  const rom2 = RV.style === "rom";
-  if (!rom2) L.push(RV.style === "sky" ? "Hver stjerne er en rad i utvalget" : "Hvert punkt på veggen er en rad i utvalget");
+  const rom2 = RV.style === "rom",
+    liv2 = RV.style === "liv";
+  $("rlb").hidden = !liv2 || !!RV.id;
+  R0().dataset.out = RV.id ? "" : "1";
+  if (liv2)
+    L.push(
+      "Høyden er hvor mange de er, og fargen er hvor de er",
+      "Figurene viser hvordan de kommer og går",
+      "Gule hendelser er Digdirs sju",
+    );
+  else if (!rom2) L.push(RV.style === "sky" ? "Hver stjerne er en rad i utvalget" : "Hvert punkt på veggen er en rad i utvalget");
   if (rom2 && RV.id && RV.direct?.length && RV.crowd?.t !== "mon")
     L.push(RV.direct.length > 260 ? "Hver stol er om lag " + Math.ceil(RV.direct.length / 200) + " koblinger" : "Hver stol er en kobling");
   if (rom2 && RV.id && RV.crowd) L.push(RV.crowd.w);
-  else if (hasFolk())
+  else if (hasFolk() && !liv2)
     L.push(RV.style === "sky" ? "Melkeveien er menneskene, ett punkt for " + nf(STARP) : "Hver figur er " + nf(FIGURE) + " innbyggere");
   if (RV.style === "pyr" && D?.coins) L.push("Hver mynt er " + COIN + " mrd. kr statlige utgifter");
   if (RV.nb.some((x) => x.ki) && RV.id) L.push("Stiplet: KI har koblet dem");
   $("rfs").textContent = $("app").matches(".full") ? "Avslutt fullskjerm" : "Fullskjerm";
-  $("rsay").hidden = rH < 620;
+  $("rsay").hidden = rH < 620 || !!RV.walk;
+  $("rhl").hidden = liv2 && rW < 1380;
+  R0().classList.toggle("low", rH < 560);
+  R0().classList.toggle("nar", rW < 1420);
   $("rsay").textContent = L.map((x) => x + ".").join(" ");
 }
 /* The types as switches. With all on, a press on one leaves only that one. */
@@ -1533,7 +1572,15 @@ async function load(stay) {
   const my = (RV.ask = (RV.ask || 0) + 1);
   await graph();
   let L;
-  if (!RV.id) {
+  if (!RV.id && RV.style === "liv") {
+    L = RV.direct = hasLife()
+      ? LORD.map((i) => ({
+          id: "h" + i,
+          w: 1,
+          why: evSays(LIV[i]),
+        }))
+      : [];
+  } else if (!RV.id) {
     const seen = new Set();
     L = vis.map((r) => ({ id: nodeId(r), w: r.size || 0 })).filter((x) => x.id && !seen.has(x.id) && seen.add(x.id));
     const top = {};
@@ -1571,6 +1618,7 @@ async function load(stay) {
   rtypes();
   rtrail();
   rpeople();
+  rwalk();
   rsay();
 }
 /* Go to a node */
@@ -1608,6 +1656,7 @@ function outside() {
   RV.id = null;
   RV.lev = 0;
   RV.trail = [];
+  walkEnd();
   RV.grow = calm ? 1 : 0.02;
   RV.crowd = null;
   RV.yawT = Math.round((RV.yawT || 0) / (Math.PI / 2)) * (Math.PI / 2) + 0.5;
@@ -1637,7 +1686,7 @@ function step(dir, at) {
 const RKEY = {
   ArrowRight: () => r_turn(1),
   ArrowLeft: () => r_turn(-1),
-  ArrowUp: () => RV.nb[RV.hot] && ride(RV.nb[RV.hot].id, RV.nb[RV.hot]),
+  ArrowUp: () => (RV.walk && RV.id?.[0] === "h" ? walkTo(RV.walk.i + 1) : RV.nb[RV.hot] && ride(RV.nb[RV.hot].id, RV.nb[RV.hot])),
   ArrowDown: goBack,
   Backspace: goBack,
   "+": () => step(1),
@@ -1674,6 +1723,10 @@ function rbuild() {
     el("canvas", { id: "rtl", "aria-hidden": "true" }),
     el("div", { id: "rpo", role: "group", "aria-label": "Slag av koblinger" }),
     el("div", { id: "rpp", role: "group", "aria-label": "Menneskene", hidden: true }),
+    el("div", { id: "rper", role: "group", "aria-label": "Sju tenkte mennesker", hidden: true }),
+    el("section", { id: "rlean", "aria-label": "Livet som flyt", hidden: true }),
+    el("div", { id: "rwk", role: "group", "aria-label": "Følg ett menneske", hidden: true }),
+    el("button", { type: "button", id: "rlb", hidden: true, onclick: () => ((RV.lean = 1), leanBoard()) }, "Se livet som flyt"),
     el("div", { id: "rnb", role: "group", "aria-label": "Veier videre" }),
     el("article", { id: "rcard", "aria-labelledby": "rh", "aria-live": "polite", hidden: true }),
     el("nav", { id: "rtr", "aria-label": "Veien du har gått" }),
@@ -1691,10 +1744,13 @@ function rbuild() {
               "aria-pressed": RV.style === k,
               onclick: (e) => {
                 RV.style = k;
+                if (k === "liv") roomy();
                 for (const b of $("rst").children) b.setAttribute("aria-pressed", b === e.currentTarget);
                 RV.grow = calm ? 1 : 0.3;
                 rcardNow();
-                around();
+                RV.lean = 0;
+                leanBoard();
+                RV.id ? around() : load();
                 rsay();
               },
             },
@@ -1731,7 +1787,7 @@ function rbuild() {
   B.addEventListener(
     "wheel",
     (e) => {
-      if (e.target.closest("#rty,#rtr,#rpp")) return;
+      if (e.target.closest("#rty,#rtr,#rpp,#rlean,#rwk")) return;
       const box = e.target.closest(".rbd"),
         d = e.deltaMode ? e.deltaY * 30 : e.deltaY,
         now = performance.now();

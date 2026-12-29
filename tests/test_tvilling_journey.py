@@ -70,3 +70,35 @@ const FOLK = {all: [[2, 4, 6, 8, 10, 12, 14]], k: {}, s: [{id: "home", ages: [[0
 """ + people[: people.index("/* Four columns, one for each")] + """
 readPeople().then(() => console.log(JSON.stringify([folkN(2026, ""), segN(6, 2026, ""), segN(6, 2027, ""), segN(6, 2026.5, ""), useN(FOLK.s[0], 2027, "", 6), useN(FOLK.s[0], 2026, "", 4), useN(FOLK.s[0], 2026, ""), FOLK.s[0].rest])));"""
     assert _run(program) == [56, 14, 42, 28, 21, 0, 43, [[0, 66]]]
+
+
+def test_a_life_has_the_seven_events_of_digdir_and_more_and_each_says_what_one_needs():
+    """Every event has three needs, a question and services by their own names, and stands once. Digdir's seven are marked as theirs."""
+    events = _run((SRC / "liv-data.js").read_text("utf-8") + "\nconsole.log(JSON.stringify(LIV));")
+    assert {e["id"] for e in events if e.get("d")} == {"syktbarn", "ny", "barn", "ledig", "firma", "lag", "dod"}
+    assert len(events) == len({e["id"] for e in events}) == 28
+    assert [e["a"] for e in events] == sorted(e["a"] for e in events)
+    for e in events:
+        assert len(e["b"]) == 3 and e["q"].endswith("?") and e["s"] and len(set(e["s"])) == len(e["s"]), e["id"]
+
+
+def test_what_happens_in_a_life_is_counted_from_the_people_and_the_unknown_is_not_filled():
+    """Births and deaths of a later year are read out of the projection, the others happen as often at each age as today, and what nobody has counted stays empty."""
+    program = """
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), nf = String, FOLK = {s: [{id: "school", ages: [[6, 6, 10], [7, 15, 80]]}]}, useN = () => 90, WD = {}, ORG = {};
+const year = (n, old) => Array.from({length: 106}, (_, a) => a === 0 ? n : a === 60 ? old : a === 61 ? old / 2 : a > 61 ? 0 : 100);
+const LIFE = {y: 2026, pop: [year(50, 40), year(60, 40), year(90, 80), year(90, 80)], n: {fodt: 6, dod: 7, gift: 3}, birth: [], dead: [], move: [["20-24", 50]]};
+""" + _part("liv.js", "/* ---- How many ---- */", "/* ---- Who one meets ---- */").replace("handsGrow = ", "handsGrow0 = ") + """
+const E = [{by: "birth", n: "fodt"}, {by: "dead", n: "dod"}, {n: "gift"}, {by: "move", n: "flytt"}, {use: "school"}, {}];
+console.log(JSON.stringify([E.map((e) => evN(e)), E.map((e) => evN(e, 2027)), evStay(E[4]), takt(525600 / 9)]));"""
+    today, later, stay, beat = _run(program)
+    assert today == [6, 7, 3, 50, 10, None]
+    assert later == [9, 3.5, None, 50, 10, None]
+    assert stay == 9 and beat == "én hvert 9. minutt"
+
+
+def test_a_life_is_marked_as_thought_up_and_a_later_year_never_borrows_todays_count():
+    code = (SRC / "liv.js").read_text("utf-8")
+    assert "KI har diktet opp personen." in code and "Et tenkt menneske: " in (SRC / "liv-elv.js").read_text("utf-8")
+    assert 'was = y === LIFE.y ? "" : ", i dag"' in code
+    assert "på det meste, for ikke alle møter alle" in code and "Forslag fra KI. Loven må tillate at de deler." in code
