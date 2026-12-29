@@ -53,7 +53,7 @@ function sixSurfaces() {
             ],
           ];
         })(),
-        [nf(rows.filter((r) => r.changed != null && r.changed < OLD).length), "er ikke endret på 30 år", null, "form"],
+        [nf(rows.filter((r) => r.changed != null && r.changed < OLD).length), "ble sist endret for over 30 år siden", null, "form"],
       ];
     },
     actions: T.actions.filter((a) => ["bredt", "gamle", "nyttar"].includes(a.id)).map((a) => ({ ...a, found: null })),
@@ -704,18 +704,18 @@ function sixSurfaces() {
         })),
         {
           id: "gamle",
-          name: (L) => nf(L.length) + (L.length === 1 ? " forskrift" : " forskrifter") + " er ikke endret på 30 år",
-          rows: (r) => r.kind === 1 && r.changed != null && r.changed < OLD,
-          fact: (L) => nf(L.length) + " av " + nf(d.regs) + " forskrifter ble laget eller sist endret før " + iso(OLD).slice(0, 4) + ".",
+          name: (L) => oldName(L.length),
+          rows: isOld,
+          fact: (L) => oldFact(L.length, d.regs),
           read: "Noen er trolig fullført eller ute av bruk.",
           ask: "Gå gjennom dem samlet, og opphev dem som ikke trengs.",
         },
         {
           id: "nyttar",
-          name: (L) => nf(L.length) + " regler endres 1. januar",
+          name: (L) => nyName(L, "regler"),
           rows: (r) => r.hits.includes(NY),
           span: [YA, NY + 30],
-          fact: (L) => nf(L.length) + " av departementets lover og forskrifter har endringer som gjelder fra " + NYW() + ".",
+          fact: (L) => nyFact(L, "av departementets lover og forskrifter"),
           read: "Veiledere, skjemaer og nettsider må stemme fra første dag.",
           ask: "Sjekk det som bygger på disse reglene.",
         },

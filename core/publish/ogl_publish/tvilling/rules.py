@@ -14,6 +14,7 @@ FIRST_CHANGE = "2006-12-29"  # changes are shown for twenty years
 STACK_FROM = 2013
 STACK_DAY_ZERO = date(2001, 1, 1)  # law_stack.json counts days from here
 CELEX = re.compile(r"3(\d{4})([a-z*])(\d+)\*?")
+LANGUAGE_ONLY = re.compile(r"\bcorrect\w*\b.*\blanguage versions?\b of", re.IGNORECASE)  # an act that only corrects a translation changes no rule
 SHELF = {LAW: "NL", REGULATION: "SF"}  # where at Lovdata most laws and regulations stand; another shelf is written on the row
 
 
@@ -91,8 +92,11 @@ def stack(source: Source) -> list[list[Any]]:
 
 
 def eu_waiting(source: Source) -> dict[str, Any]:
-    acts = source.read("eu_changes.json")["acts"] if source.has("eu_changes.json") else []
-    return {"eu": [[act["designation"], act["subject"], day(act["adopted"]), act["url"], [source.number[i] for i in act["documents"] if i in source.number]] for act in acts],
+    """The new EU acts no Norwegian rule names, but for those that only correct the words of one or more languages (issue #1307).
+    The last field is 1 when a decision of the EEA Joint Committee names the act, and 0 when none we have found does."""
+    acts = [act for act in (source.read("eu_changes.json")["acts"] if source.has("eu_changes.json") else []) if not LANGUAGE_ONLY.search(act["subject"] or "")]
+    return {"eu": [[act["designation"], act["subject"], day(act["adopted"]), act["url"], [source.number[i] for i in act["documents"] if i in source.number], int(bool(act["decisions"]))]
+                   for act in acts],
             "euj": sum(1 for act in acts if act["decisions"])}
 
 

@@ -37,6 +37,68 @@ const PLACE = (i) => {
     return m;
   },
   COSTS = () => DATA.geo.fn.map((f) => "f" + f[0]);
+/* "Hvorfor se på denne" says only what is written for the one row; an action's advice for its whole list is not repeated there (issue #1307) */
+const whyOf = (r) =>
+    A.actions
+      .filter((a) => a.one && actOf(a).includes(r))
+      .map((a) => a.one(r))
+      .filter((w) => w?.length),
+  /* The new EU acts that change an EU act this law or regulation refers to, each with its source and whether a decision of the EEA Joint Committee names it */
+  euOne = (i) => {
+    const L = DATA.eu.filter((e) => e[4].includes(i));
+    if (!L.length) return null;
+    return [
+      (L.length === 1 ? "Én ny EU-regel endrer" : nf(L.length) + " nye EU-regler endrer") +
+        " en EU-regel som denne viser til. Ingen norsk regel nevner " +
+        (L.length === 1 ? "den" : "dem") +
+        " ennå: ",
+      ...L.slice(0, 5).flatMap((e, k) => [
+        k ? "; " : "",
+        out(e[3], e[0]),
+        e[5] ? " (EØS-komiteen har tatt en beslutning)" : " (ingen beslutning i EØS-komiteen funnet)",
+      ]),
+      L.length > 5 ? " og " + nf(L.length - 5) + " til." : ".",
+      " Spør departementet om denne regelen må endres.",
+    ];
+  },
+  /* Regulations last changed before OLD. Those made before it with no change in the data are not among them, and are named beside them: no change
+     in the data does not prove that none was made (issue #1307). The year a regulation was made is the first part of its own number. */
+  oldY = () => +iso(OLD).slice(0, 4),
+  isOld = (r) => r.kind === 1 && r.changed != null && r.changed < OLD,
+  oldNone = (r) => r.kind === 1 && r.changed == null && r.i != null && +String(DATA.docs[r.i][4]).slice(0, 4) < oldY(),
+  oldName = (n) => nf(n) + (n === 1 ? " forskrift" : " forskrifter") + " ble sist endret før " + oldY(),
+  oldFact = (n, of) => {
+    const m = actOf({ rows: oldNone }).length;
+    return (
+      (of == null ? oldName(n) : nf(n) + " av " + nf(of) + " forskrifter ble sist endret før " + oldY()) +
+      "." +
+      (m
+        ? " " +
+          nf(m) +
+          (m === 1 ? " annen er laget" : " andre er laget") +
+          " før " +
+          oldY() +
+          ", men dataene viser ingen endring av " +
+          (m === 1 ? "den" : "dem") +
+          ". Enten er " +
+          (m === 1 ? "den aldri endret" : "de aldri endret") +
+          ", eller så mangler endringen i dataene."
+        : "")
+    );
+  },
+  /* Of the laws and regulations with something on 1 January, those that only begin to apply that day: every part of theirs then is "starts" or
+     "starts_in_part" (issue #1307). The others are changed, repealed in part, or are acts that change others. */
+  nyStarts = (L) => {
+    const k = new Map();
+    for (const c of DATA.coming)
+      if (c[0] === NY) k.set(c[1], (k.get(c[1]) ?? true) && c[3].every((x) => x === "starts" || x === "starts_in_part"));
+    return L.filter((r) => k.get(r.i)).length;
+  },
+  nyName = (L, what) => nf(L.length) + " " + what + (nyStarts(L) ? " endres eller begynner å gjelde 1. januar" : " endres 1. januar"),
+  nyFact = (L, what) => {
+    const s = nyStarts(L);
+    return nf(L.length - s) + " " + what + " blir endret " + NYW() + "." + (s ? " " + nf(s) + " begynner å gjelde den dagen." : "");
+  };
 function surfaces() {
   const D = DATA.docs,
     hits = D.map(() => []);
@@ -132,7 +194,7 @@ function surfaces() {
       hits: [],
       color: "guide",
       origin: 2,
-      what: "Ny EU-regel, ingen norsk regel nevner den",
+      what: "Ny EU-regel, ingen norsk regel nevner den. " + (e[5] ? "EØS-komiteen har tatt en beslutning om den" : "Ingen beslutning i EØS-komiteen funnet"),
       links: [null, e[3]],
       wait: 1,
       size: 0,
@@ -298,7 +360,7 @@ function surfaces() {
             return [
               [
                 nf(e.n),
-                "EU-regler fra " + (e.y0 === e.y1 ? e.y0 : e.y0 + " til " + e.y1) + " er i bruk: en norsk regel viser til dem",
+                "EU-regler fra " + (e.y0 === e.y1 ? e.y0 : e.y0 + " til " + e.y1) + " er nevnt i en norsk regel",
                 e.Y.map((y) => DATA.euin[y] || 0),
                 "guide",
                 at,
@@ -306,8 +368,8 @@ function surfaces() {
               [
                 yearOf(s.t) < euFrom() ? "–" : nf(e.w),
                 yearOf(s.t) < euFrom()
-                  ? bY("EU-regler som venter er bare sjekket fra {EU}")
-                  : "nye EU-regler venter. Ingen norsk regel viser til dem ennå",
+                  ? bY("Nye EU-regler er bare sjekket fra {EU}")
+                  : "nye EU-regler er ikke nevnt i noen norsk regel ennå",
                 e.Y.map((y) => DATA.eu.filter((q) => q[2] != null && yearOf(q[2]) === y).length),
                 "dep",
                 at,
@@ -386,7 +448,7 @@ function surfaces() {
       actions: [
         {
           id: "euv",
-          name: () => nf(DATA.eu.length) + " EU-regler venter på Norge",
+          name: () => nf(DATA.eu.length) + " nye EU-regler er ikke nevnt i norske regler",
           rows: (r) => r.i != null && (euBase.s ||= new Set(DATA.eu.flatMap((e) => e[4]))).has(r.i),
           fact: (L) =>
             nf(DATA.eu.length) +
@@ -394,9 +456,10 @@ function surfaces() {
             nf(L.length) +
             " norske lover og forskrifter. " +
             nf(DATA.euj) +
-            " av dem er tatt opp i en beslutning i EØS-komiteen.",
+            " av dem er tatt opp i en beslutning i EØS-komiteen. For de andre fant vi ingen beslutning i EØS-komiteen. Da vet vi ikke om de skal gjelde i Norge.",
           read: "Når EU endrer en regel Norge har tatt inn, blir den norske regelen gammel til den også endres. Noen av reglene kan være uten betydning for Norge.",
-          ask: "Start med de " + nf(DATA.euj) + " som EØS-komiteen har behandlet, og spør departementet når den norske regelen endres.",
+          ask: "Start med de " + nf(DATA.euj) + " som EØS-komiteen har tatt en beslutning om. Spør departementet om den norske regelen må endres.",
+          one: (r) => euOne(r.i),
         },
         {
           id: "bredt",
@@ -410,19 +473,18 @@ function surfaces() {
         },
         {
           id: "gamle",
-          name: (L) => nf(L.length) + " forskrifter er ikke endret på 30 år",
-          rows: (r) => r.kind === 1 && r.changed != null && r.changed < OLD,
-          fact: (L) =>
-            nf(L.length) + " forskrifter som fortsatt ligger hos Lovdata, ble laget eller sist endret før " + iso(OLD).slice(0, 4) + ".",
+          name: (L) => oldName(L.length),
+          rows: isOld,
+          fact: (L) => oldFact(L.length),
           read: "Mange kan være fullført eller ute av bruk. Det gjør regelverket større enn det trenger å være.",
           ask: "Be departementet si hvilke som fortsatt trengs. Vi vet ikke om de er i bruk.",
         },
         {
           id: "nyttar",
-          name: (L) => nf(L.length) + " lover og forskrifter endres 1. januar",
+          name: (L) => nyName(L, "lover og forskrifter"),
           rows: (r) => r.hits.includes(NY),
           span: [YA, NY + 30],
-          fact: (L) => nf(L.length) + " lover og forskrifter har vedtatte endringer som gjelder fra " + NYW() + ".",
+          fact: (L) => nyFact(L, "lover og forskrifter"),
           read: topDay ? "Ingen annen dag framover i dataene har så mange." : "Mange regler skifter samtidig ved årsskiftet.",
           ask: "Filtrer på departementet ditt, og merk det som angår dere.",
         },
@@ -559,7 +621,7 @@ function surfaces() {
         },
         {
           id: "eu",
-          name: (L) => nf(L.length) + " EU-regler har ventet i over et halvt år",
+          name: (L) => nf(L.length) + " EU-regler ble vedtatt for over et halvt år siden og er ikke nevnt i norske regler",
           rows: (r) => r.wait && r.kind === 2 && r.adopted < TODAY - 180,
           fact: (L) =>
             nf(L.length) +

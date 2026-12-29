@@ -121,6 +121,22 @@ def test_a_law_without_text_is_not_a_law_of_no_length(tmp_path: Path):
     assert rules.stack(Source(tmp_path)) == [[0, "A", [140, 150], [2, 1]], [-1, "B", [-1, -1], [0, 0]]]
 
 
+# --- the new EU acts (issue #1307)
+
+def test_an_eu_act_that_only_corrects_a_language_version_is_not_counted_and_each_act_says_if_a_decision_names_it(tmp_path: Path):
+    put(tmp_path / "data", "twin_time.json", {"to": "2014-06-30"})
+    put(tmp_path / "data", "pyramid.json", {"nodes": [{"id": "law:2000-01-01-1", "t": "law"}]})
+    act = {"designation": "Forordning (EU) 2024/1", "adopted": "2024-01-10", "url": "https://eur-lex.europa.eu/a", "documents": ["law:2000-01-01-1"]}
+    put(tmp_path / "data", "eu_changes.json", {"acts": [
+        {**act, "subject": "correcting the Czech language version of Regulation (EU) 2022/720", "decisions": ["d"]},
+        {**act, "subject": "correcting certain language versions of Implementing Regulation (EU) 2019/773", "decisions": []},
+        {**act, "subject": "amending Regulation (EU) 2019/773", "decisions": ["d"]},
+        {**act, "subject": "on the language versions to be used in procedures", "decisions": []}]})
+    got = rules.eu_waiting(Source(tmp_path))
+    assert [(e[1], e[5]) for e in got["eu"]] == [("amending Regulation (EU) 2019/773", 1), ("on the language versions to be used in procedures", 0)]
+    assert got["euj"] == 1
+
+
 # --- the map
 
 def test_utm_on_the_middle_line_of_the_zone_and_the_same_on_both_sides():

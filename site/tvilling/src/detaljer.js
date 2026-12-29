@@ -115,7 +115,7 @@ function body2(r, whole, A, A1) {
       A.facts(r).map(([a, b]) => el("li", {}, el("span", { class: "soft" }, a + ": "), b)),
     ),
   );
-  const why = A.actions.filter((a) => actOf(a).includes(r));
+  const why = whyOf(r);
   if (why.length)
     H.push(
       el(
@@ -125,7 +125,7 @@ function body2(r, whole, A, A1) {
         el(
           "ul",
           {},
-          why.map((a) => el("li", {}, a.ask)),
+          why.map((w) => el("li", {}, ...w)),
         ),
       ),
     );

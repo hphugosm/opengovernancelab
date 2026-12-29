@@ -306,8 +306,8 @@ const QS = {
     },
     {
       id: "eu",
-      n: "EU som venter",
-      t: "Hvilke EU-regler venter på Norge?",
+      n: "Nye EU-regler",
+      t: "Hvilke nye EU-regler er ikke nevnt i norske regler?",
       who: "Regelutvikling",
       a: "EU-regler fra {EU} til nå som ingen norsk regel viser til ennå. Noen kan være uten betydning for Norge.",
       view: "Departement",
