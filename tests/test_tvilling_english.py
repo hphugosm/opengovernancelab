@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -123,3 +124,53 @@ def test_the_warning_is_in_sight_while_a_law_is_read():
 def test_a_letter_alone_is_a_letter():
     """The "I" of Ida, one of the people in front of Stortinget, was read as the Norwegian for "in"."""
     assert not [word for word in english.read(SITE)["shown"] if len(word) == 1]
+
+
+# As much of a browser as a law needs to be drawn: elements, texts and the ones who watch them.
+DOM = """
+class N { append(...k) { for (const x of k) { const n = typeof x === "object" ? x : new T(String(x)); n.parentElement = this; this.childNodes.push(n); } } }
+class T { constructor(d) { this.nodeType = 3; this.data = d; } get textContent() { return this.data; } }
+class E extends N {
+  constructor(t) { super(); this.nodeType = 1; this.tagName = t.toUpperCase(); this.childNodes = []; this.at = {}; this.style = { setProperty() {} }; this.offsetHeight = 26; }
+  get lang() { return this.at.lang || ""; } get textContent() { return this.childNodes.map((n) => n.textContent).join(""); }
+  setAttribute(k, v) { this.at[k] = String(v); } getAttribute(k) { return this.at[k] ?? null; } addEventListener() {}
+  prepend(x) { x.parentElement = this; this.childNodes.unshift(x); }
+  closest() { let e = this; while (e && !e.lang) e = e.parentElement; return e; }
+  all(t) { return this.childNodes.flatMap((n) => (n.nodeType === 1 ? [...(n.tagName === t ? [n] : []), ...n.all(t)] : [])); }
+}
+const html = new E("html"), body = new E("body"); html.at.lang = "en"; html.append(body);
+globalThis.document = { createElement: (t) => new E(t), getElementById: () => body.childNodes[0], documentElement: html, body };
+globalThis.ResizeObserver = class { observe() {} };
+let seen; globalThis.MutationObserver = class { constructor(f) { seen = (n) => f([{ type: "childList", addedNodes: [n] }]); } observe() {} };
+globalThis.CanvasRenderingContext2D = class {}; globalThis.matchMedia = () => ({ matches: false }); globalThis.location = { hash: "" };
+globalThis.fetch = async () => ({ ok: false }); let A = null;
+"""
+
+
+@pytest.mark.skipif(NODE is None, reason="node is needed")
+def test_the_words_of_a_law_stand_untouched_on_the_english_page():
+    """Single words inside the Norwegian text of a law were changed to English. A law is shown as it is, or in a draft of the whole section, never in between."""
+    change = english.change(SITE)
+    code = "\n".join(change(n, (SITE / "src" / n).read_text("utf-8")) for n in ("grunn.js", "vindu.js", "sprak.js"))
+    known = [w for w in english.read(SITE)["shown"] if re.fullmatch(r"[A-ZÆØÅ][a-zæøå]{4,}", w)][:40]
+    lines = [", ".join(known[:3]), f"{known[3]}: 2 {known[4]} (særlige regler)", *known, f"Loven gjelder {known[5].lower()}, 10 {known[6]}"]
+    law = {"d": "NL/lov/2005-06-17-64", "c": [], "s": [["1", known[0], "\n".join(lines), "a", None, 0, [known[1], f"Endret ved lov, 1 {known[2]}"], 0]]}
+    run = f"""{DOM}{code}
+    {{ const L = {json.dumps(law)}, s = L.s[0], own = el("p", {{}}, {json.dumps(known[0])}), box = el("div", {{}}, parBox(L, s, ""), parBox(L, s, {json.dumps(known[7][:4])}), own);
+    body.append(box); seen(box);
+    const P = box.childNodes.slice(0, 2).map((b) => b.childNodes.filter((n) => n.tagName === "P").map((n) => n.textContent));
+    console.log(JSON.stringify([...P, box.childNodes[0].all("SPAN")[0].textContent, box.childNodes[0].all("DETAILS")[0].all("P").map((n) => n.textContent), own.textContent])); }}"""
+    done = subprocess.run([NODE, "-"], input=run, capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr[-1500:]
+    plain, searched, heading, notes, own = json.loads(done.stdout)
+    assert plain == lines and searched == lines, "each paragraph is the law's own, also when a word is searched for"
+    assert heading == f"§ 1 {known[0]}" and notes == law["s"][0][6]
+    assert own == english.read(SITE)["shown"][known[0]] != known[0], "what is the page's own, is in English"
+
+
+def test_every_place_that_shows_a_law_says_which_language_it_is_in():
+    code = {n: (SITE / "src" / n).read_text("utf-8") for n in ("vindu.js", "vindu-innhold.js", "reise.js", "strommer.js", "flere-valg.js", "forbedring.js", "forbedring-sak.js")}
+    for name, text in code.items():
+        assert not re.search(r'el\("(?:blockquote|q|del|ins)", \{\}, (?!start3)', text), f"a quote without its language in {name}"
+        assert not re.search(r'el\("(?:p|h3|h4|b|li)", \{\}, (?:L\.t\b|[FL]\.c\[|s\[[126]\])', text), f"a text of a law without its language in {name}"
+    assert "ASIS.has(t) &&" in (SITE / "src" / "grunn.js").read_text("utf-8") and "ASIS.add(n2)" in code["reise.js"], "nor is it changed in the pictures"

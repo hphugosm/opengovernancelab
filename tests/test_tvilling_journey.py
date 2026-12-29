@@ -216,8 +216,8 @@ def test_borgerreisen_is_one_table_with_what_two_boards_had():
 def test_the_journey_comes_when_it_is_opened_and_not_before():
     """It is a third of the code. The first page has none of it, and says so when a picture of it does not come."""
     front, later = served(SRC.parent)
-    assert sorted(re.sub(r"-[0-9a-f]{10}", "", name) for name in later) == ["parts/reise.css", "parts/reise.js"]
-    code = next(text for name, text in later.items() if name.endswith(".js"))
+    assert sorted(re.sub(r"-[0-9a-f]{10}", "", name) for name in later) == ["parts/forbedre.css", "parts/forbedre.js", "parts/reise.css", "parts/reise.js"]
+    code = next(text for name, text in later.items() if name.endswith(".js") and "reise" in name)
     assert "function lifeSurface()" in code and "function lifeSurface()" not in front and "#reise {" not in front
     own = set(re.findall(r"^(?:async )?function (\w+)", code, re.M)) - {"step", "load", "reach"}   # names the front has inside functions of its own
     used = {name for name in own if re.search(rf"(?<![\w.$]){name}\(", front)}
@@ -374,4 +374,4 @@ def test_what_is_around_a_person_is_said_as_what_may_come():
 def test_a_law_with_a_section_without_words_can_be_read_in_full():
     """662 of the texts have one: the whole law gave way at it."""
     code = (SRC / "reise.js").read_text("utf-8")
-    assert 'prose = (t) => (t || "").split(' in code and 'const L = (t || "").split(' in code
+    assert 'prose = (t, s) => (t || "").split(' in code and 'const L = (t || "").split(' in code

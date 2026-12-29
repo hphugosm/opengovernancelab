@@ -43,7 +43,11 @@ async function inEnglish(L, k, n) {
       L.s[j][1] = t || L.s[j][1];
       L.s[j][2] = x || L.s[j][2];
     }
-  for (const [j, w] of Object.entries(T.c || {})) if (L.c[j]) L.c[j][1] = w;
+  for (const [j, w] of Object.entries(T.c || {}))
+    if (L.c[j]) {
+      L.c[j].no = [L.c[j][1], ""];
+      L.c[j][1] = w;
+    }
 }
 const ldUrl = (L, n) => "https://lovdata.no/dokument/" + L.d + (n && /^\d/.test(n) ? "/%C2%A7" + encodeURIComponent(String(n)) : ""),
   parN = (n) =>
@@ -79,11 +83,11 @@ function parBox(L, s, q, h = "h4") {
     el(
       h,
       {},
-      [parN(s[0]), s[1]].filter(Boolean).join(" ") || "Uten nummer",
+      parN(s[0]) || s[1] ? el("span", { lang: langIn(s) }, [parN(s[0]), s[1]].filter(Boolean).join(" ")) : "Uten nummer",
       s[5] ? el("span", { class: "tg" }, "Opphevet") : null,
       out(ldUrl(L, s[0]), "Lovdata"),
     ),
-    ...linesOf(s[2]).map((t) => el("p", {}, marked(t, q))),
+    ...linesOf(s[2]).map((t) => el("p", { lang: langIn(s) }, marked(t, q))),
     s.no
       ? el(
           "details",
@@ -99,7 +103,7 @@ function parBox(L, s, q, h = "h4") {
           "details",
           {},
           el("summary", {}, "Slik er den endret"),
-          s[6].map((n) => el("p", { class: "soft" }, n)),
+          s[6].map((n) => el("p", { class: "soft", lang: langOf(n) }, n)),
         )
       : null,
   );
@@ -116,14 +120,14 @@ function refBox(ref, note, start, q) {
         "summary",
         {},
         el("b", {}, [nm, parN(n)].filter(Boolean).join(" ")),
-        ti && !/^§/.test(ti) ? " " + ti : "",
+        ti && !/^§/.test(ti) ? el("span", { lang: langOf(ti) }, " " + ti) : "",
         note ? el("span", { class: "soft" }, " " + note) : null,
       ),
       b,
     );
   if (!k) {
     b.replaceChildren(
-      ...(q ? [el("blockquote", {}, q)] : []),
+      ...(q ? [el("blockquote", { lang: langOf(q) }, q)] : []),
       url ? out(url, "Åpne kilden") : el("p", { class: "soft" }, "Vi har ikke teksten."),
     );
     return d;
