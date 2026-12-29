@@ -3,18 +3,23 @@
 /* On every screen of every prototype, in sight: nobody may take it for a case of somebody's, or for a service one can use */
 const MADEUP = "Saken er tenkt, og tallene i den også. Lovene det lenkes til, er ekte.",
   notReal = () => el("p", { class: "notreal" }, "Et tenkt eksempel, ikke en ekte sak eller tjeneste. Ingenting blir sendt.");
-const PRO = { i: null, step: 0, ans: [], back: null };
+const PRO = { i: null, step: 0, ans: [], back: null, room: false };
 function protoOpen(i) {
   PRO.back = document.activeElement;
   Object.assign(PRO, { i, step: 0, ans: [] });
   fullStart(LIV[i].id);
+  const was = $("app").matches(".full");
   roomy();
+  PRO.room = !was && $("app").matches(".full");
   protoDraw();
   $("rpro").querySelector("h2")?.focus();
 }
 function protoShut() {
   PRO.i = null;
   protoDraw();
+  // The page comes back as it was: full screen that the prototype turned on goes off with it
+  if (PRO.room && $("app").matches(".full")) $("full").click();
+  PRO.room = false;
   PRO.back?.isConnected ? PRO.back.focus() : R0().focus();
 }
 /* The services an answer starts, and those that start by themselves */
@@ -47,6 +52,7 @@ function protoDraw() {
     e = LIV[i],
     [name, what, Q] = fixAt(i),
     b = burden(i),
+    fresh = isNew(i),
     last = Q.length + 3,
     st = PRO.step,
     { now: on, later } = protoOn(),
@@ -64,16 +70,27 @@ function protoDraw() {
         ];
       if (st === 1)
         return [
-          el("h3", { tabindex: "-1" }, "Dette vet vi alt"),
-          el("p", {}, "Du slipper å skrive det. Se over, og si fra hvis noe er feil."),
+          el("h3", { tabindex: "-1" }, fresh ? "Dette kan vi trenge fra deg" : "Dette vet vi alt"),
+          el(
+            "p",
+            {},
+            fresh
+              ? "Du er ny her, så registrene våre vet lite om deg. Hva du må vise, kommer an på hvorfor du kommer. Du viser det én gang, og så deler organene det."
+              : "Du slipper å skrive det. Se over, og si fra hvis noe er feil.",
+          ),
           el(
             "ul",
             { class: "ppk" },
             b.know.map((c) =>
-              el("li", {}, el("i", { "aria-hidden": "true" }, "✓"), el("span", {}, el("b", {}, KNOWN[c][0]), el("small", {}, KNOWN[c][1]))),
+              el(
+                "li",
+                {},
+                el("i", { "aria-hidden": "true" }, fresh ? "•" : "✓"),
+                el("span", {}, el("b", {}, KNOWN[c][0]), fresh ? null : el("small", {}, KNOWN[c][1])),
+              ),
             ),
           ),
-          el("button", { type: "button", class: "ppg", onclick: go(2) }, "Det stemmer"),
+          el("button", { type: "button", class: "ppg", onclick: go(2) }, fresh ? "Gå videre" : "Det stemmer"),
         ];
       if (q < Q.length)
         return [
@@ -162,11 +179,11 @@ function protoDraw() {
             el("small", {}, "Tid med skjemaer"),
           ),
         ),
-        el("h4", {}, st < 1 ? "Opplysningene som blir hentet" : "Hentet én gang, brukt av alle"),
+        el("h4", {}, fresh ? "Vist én gang, brukt av alle" : st < 1 ? "Opplysningene som blir hentet" : "Hentet én gang, brukt av alle"),
         el(
           "div",
           { class: "ppd" },
-          b.know.map((c) => el("span", { class: st >= 1 ? "on" : "" }, el("b", {}, KNOWN[c][0]), el("small", {}, KNOWN[c][1]))),
+          b.know.map((c) => el("span", { class: st >= (fresh ? 2 : 1) ? "on" : "" }, el("b", {}, KNOWN[c][0]), fresh ? null : el("small", {}, KNOWN[c][1]))),
         ),
         el("h4", {}, done ? "Organene er i gang" : "Organene som står klare"),
         el(

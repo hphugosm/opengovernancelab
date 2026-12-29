@@ -635,8 +635,8 @@ function tellOrg(id, lev) {
   ];
 }
 /* ---- To follow one person: event by event, with what is gathered on the way ---- */
-/* The river and the one who is followed need height: in a low pane they open over the whole window */
-const roomy = () => rH < 620 && !small() && !$("app").matches(".full") && $("full").click();
+/* The river, the one who is followed and a prototype need room: in a low or narrow pane they open over the whole window. On a phone the pane is as wide as the window. */
+const roomy = () => (rH < 620 || small()) && innerWidth > 760 && !$("app").matches(".full") && $("full").click();
 function walkStart(p, a) {
   roomy();
   RV.walk = {

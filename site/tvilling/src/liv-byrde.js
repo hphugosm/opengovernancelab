@@ -54,7 +54,9 @@ const /* The middle time of a form in Oppgaveregisteret. It is for businesses, a
   HOWB =
     "KI har lest hva hver tjeneste ber om, og talt. Det er på det meste, for ikke alle trenger alt. Ingen har målt det. Tiden per skjema er medianen i Oppgaveregisteret, som gjelder bedrifter.",
   HOWX = "KI har skrevet forslaget og valgt hva det tar med. Loven må tillate at de deler, og noen må avgjøre det.",
-  fixAt = (i) => FIX[LIV[i].id];
+  fixAt = (i) => FIX[LIV[i].id],
+  /* One who has just come to Norway is not in the registers yet: what the services ask for must be shown, and is not known */
+  isNew = (i) => LIV[i].id === "ny";
 /* Before and after, side by side. After is what the proposal aims at, not what is measured. */
 function beforeAfter(i) {
   const b = burden(i),
@@ -126,12 +128,12 @@ function tellFix(id, lev) {
       el("p", { class: "big" }, f[1]),
       chainB(i, "w"),
       go,
-      lev > 1 ? el("small", {}, "Det den henter, så ingen må si det på nytt") : null,
+      lev > 1 ? el("small", {}, isNew(i) ? "Det du kan bli bedt om å vise, én gang" : "Det den henter, så ingen må si det på nytt") : null,
       lev > 1
         ? el(
             "ul",
             {},
-            b.know.map((c) => el("li", {}, el("b", {}, KNOWN[c][0]), " fra " + KNOWN[c][1])),
+            b.know.map((c) => el("li", {}, el("b", {}, KNOWN[c][0]), isNew(i) ? null : " fra " + KNOWN[c][1])),
           )
         : null,
       kib("KI har laget prototypen. Den sender ikke noe, og den bruker ingen personopplysninger.", LDAY),

@@ -361,11 +361,13 @@ const WD0 = { num: 128, day: 138, cat: 176, text: 270 },
     (c.wd && c.wd + (c.ki ? 30 : 0)) ||
     Math.max(c.role === "dep" ? 236 : WD0[c.t] || 170, Math.min(236, c.h.length * 7.9 + 78));
 function sortBy(i, d) {
+  const held = document.activeElement?.matches("#rows .hs");
   S.sort = i;
   S.desc = d;
   shown = 60;
   $("rows").scrollTop = 0;
   narrow();
+  if (held) $("rows").querySelector("th.on .hs")?.focus({ preventScroll: true }); // the button that was pressed is drawn anew
 }
 function headCell(c, i) {
   const on = S.sort === i,

@@ -152,7 +152,8 @@ function fullMe(R) {
     off.length
       ? el(
           "details",
-          {},
+          // All is drawn anew at each press, and the list stays as the reader left it
+          { open: FS.off ? "" : null, ontoggle: (e) => (FS.off = e.target.open) },
           el("summary", {}, times(off.length, "ordning", "ordninger") + " passer ikke nå"),
           el("ul", { class: "scl" }, off.map(fullCard)),
         )
