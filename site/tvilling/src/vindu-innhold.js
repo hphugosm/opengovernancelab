@@ -28,7 +28,7 @@ const WT2 = {
                 },
               },
               el("option", { value: "" }, "Gå til kapittel"),
-              chs.map((c) => el("option", { value: c }, [L.c[c][0], L.c[c][1]].filter(Boolean).join(". "))),
+              chs.map((c) => el("option", { value: c, lang: langIn(L.c[c]) }, [L.c[c][0], L.c[c][1]].filter(Boolean).join(". "))),
             )
           : null;
     const draw = () => {
@@ -42,7 +42,7 @@ const WT2 = {
         m++;
         if (s[4] !== c && s[4] != null) {
           c = s[4];
-          H.push(el("h3", { "data-c": c }, [L.c[c][0], L.c[c][1]].filter(Boolean).join(". ")));
+          H.push(el("h3", { "data-c": c, lang: langIn(L.c[c]) }, [L.c[c][0], L.c[c][1]].filter(Boolean).join(". ")));
         }
         H.push(parBox(L, s, w));
       }
@@ -70,14 +70,19 @@ const WT2 = {
         el(
           "article",
           { class: "ev" },
-          el("h3", {}, (c[0] ? dn(c[0]) : "Dagen er ikke fastsatt") + ": " + (c[2] || "Hele teksten")),
-          el("p", {}, (what[c[1]] || "Endres") + ". ", el("span", { class: "soft" }, c[3] || "")),
+          el(
+            "h3",
+            {},
+            (c[0] ? dn(c[0]) : "Dagen er ikke fastsatt") + ": ",
+            c[2] ? el("span", { lang: langOf(c[2]) }, c[2]) : "Hele teksten",
+          ),
+          el("p", {}, (what[c[1]] || "Endres") + ". ", el("span", { class: "soft", lang: langOf(c[3]) }, c[3] || "")),
           c[4].map(([sy, wo]) =>
             el(
               "div",
               { class: "new" },
-              el("p", { class: "soft" }, sy),
-              wo.map((p) => el("p", {}, p)),
+              el("p", { class: "soft", lang: langOf(sy) }, sy),
+              wo.map((p) => el("p", { lang: langOf(p) }, p)),
             ),
           ),
           c[5] && ltUrl(c[5]) ? out(ltUrl(c[5]), c[6] || act2(c[5])) : null,
@@ -90,7 +95,12 @@ const WT2 = {
         "article",
         { class: "ev" + (own ? " now" : "") },
         el("h3", {}, dn(a[0])),
-        el("p", {}, a[2] || act2(a[1]), ltUrl(a[1]) ? [" ", out(ltUrl(a[1]), "Endringen hos Lovdata")] : null),
+        el(
+          "p",
+          {},
+          a[2] ? el("span", { lang: langOf(a[2]) }, a[2]) : act2(a[1]),
+          ltUrl(a[1]) ? [" ", out(ltUrl(a[1]), "Endringen hos Lovdata")] : null,
+        ),
         a[3].length
           ? el(
               "p",
@@ -117,10 +127,10 @@ const WT2 = {
             "article",
             { class: "ev" },
             el("h3", {}, dn(x.k.slice(1, 11)) + ": Vedtatt"),
-            el("p", {}, first[0]),
+            el("p", { lang: langOf(first[0]) }, first[0]),
             storting(first, L.p["lov/" + x.k.slice(1)]),
           )
-        : el("article", { class: "ev" }, el("h3", {}, dn(x.k.slice(1, 11)) + ": Vedtatt"), el("p", {}, L.t));
+        : el("article", { class: "ev" }, el("h3", {}, dn(x.k.slice(1, 11)) + ": Vedtatt"), el("p", { lang: langOf(L.t) }, L.t));
     function storting(o, p) {
       return [
         el("p", { class: "soft" }, [o[3] ? "Foreslått av " + o[3] + "." : "", o[4] || ""].filter(Boolean).join(" ")),

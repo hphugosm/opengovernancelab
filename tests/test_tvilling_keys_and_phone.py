@@ -93,6 +93,6 @@ console.log(JSON.stringify([one, JSON.parse(kept[STOREEN])]));""")
 def test_a_label_with_a_colon_is_in_english_and_per_cent_is_written_in_one_way():
     code = _file("grunn.js")
     shown = code[code.index("const asShown = "): code.index("\n};\n", code.index("const asShown = ")) + 4]
-    got = _run('const EN = true, WORDS = { Fylke: "County", "tjenester": "services" };\n' + shown + """
+    got = _run('const EN = true, DRAFT = {}, ASIS = new Set(), WORDS = { Fylke: "County", "tjenester": "services" };\n' + shown + """
 console.log(JSON.stringify(["Fylke:", "Fylke: ", "tjenester.", "4,2 %", "Oslo:"].map(asShown)));""")
     assert got == ["County:", "County: ", "services.", "4,2%", "Oslo:"]

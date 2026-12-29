@@ -2,9 +2,11 @@
    value in the data, or a name in the code. */
 const EN = false,
   WORDS = {};
+const DRAFT = {}, // the English drafts of whole texts of law that stand outside a law (e-data.json)
+  ASIS = new Set(); // names made of a law's own words, for the pictures: they are never changed
 const LOC = EN ? "en-GB" : "nb-NO";
 const asShown = (t) => {
-  if (!EN || typeof t !== "string") return t;
+  if (!EN || typeof t !== "string" || (ASIS.has(t) && !Object.hasOwn(DRAFT, t.trim()))) return t;
   const k = t.trim(),
     one = (s) => (Object.hasOwn(WORDS, s) ? WORDS[s] : /\p{L}/u.test(s) ? null : s);
   if (!k) return t;
@@ -47,6 +49,10 @@ const askFirst = (e) => {
     e.preventDefault();
   } catch {}
 };
+/* The law's words are the law's. On the English page they are marked as Norwegian, and nothing in them is changed (sprak.js), unless the whole text has a draft:
+   langOf for a text that stands alone, langIn for the section or the heading of a law that holds it (vindu.js, inEnglish). */
+const langOf = (t) => (EN && !Object.hasOwn(DRAFT, (t || "").trim()) ? "nb" : null),
+  langIn = (s) => (EN && !s?.no ? "nb" : null);
 const $ = (i) => document.getElementById(i),
   el = (t, a = {}, ...k) => {
     const e = document.createElement(t);
@@ -55,8 +61,6 @@ const $ = (i) => document.getElementById(i),
     e.append(...k.flat(3).filter((x) => x != null && x !== false));
     return e;
   },
-  /* The language of words quoted from a law. On the English page the ones known are changed one by one, and a quotation must not be: it stands in Norwegian unless all of it has an English draft. */
-  langOf = (t) => (EN && !Object.hasOwn(WORDS, (t || "").trim()) ? "nb" : null),
   /* A number in words. One that is not nought is never written as "0": what is too small for the decimals asked for, gets one figure of its own (0,03). */
   nf = (n, d = 0) => {
     const w = n.toLocaleString(LOC, { maximumFractionDigits: d });

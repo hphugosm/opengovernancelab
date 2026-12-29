@@ -192,7 +192,8 @@ function sixSurfaces() {
     id: "feil",
     name: "Feil",
     title: "Hvor er det feil i lover og regler, og hvordan kan de rettes?",
-    about: "Hver prikk er et sted der KI mener det kan være en feil. Ingen har kontrollert dem. Trykk på en for å se ordene, hva KI mener er galt, og et forslag til retting.",
+    about:
+      "Hver prikk er et sted der KI mener det kan være en feil. Ingen har kontrollert dem. Trykk på en for å se ordene, hva KI mener er galt, og et forslag til retting.",
     src: "Ordene er hentet fra Lovdata og utgiverne. KI har pekt på de mulige feilene og skrevet forslagene. Ingen jurist har sett på dem.",
     rows: faults,
     // Every row is a fault KI believes it has found, so what the actions count is KI's and is never shown under "Fakta" (issue #1314).
