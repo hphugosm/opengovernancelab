@@ -256,14 +256,16 @@ function bar() {
       ),
       el(
         "button",
-        { type: "button", class: "btn ib", title: "Last ned", id: "get", onclick: pack },
+        { type: "button", class: "btn ib", id: "get", "aria-describedby": "gett", onclick: () => pack() },
         ico("load", 16),
         el("span", { id: "getw" }),
+        el("span", { id: "getf" }),
       ),
       el("div", { id: "fl", role: "group", "aria-label": "Filtre som er på" }),
     ].filter(Boolean),
   );
   $("colb").onclick = () => (colAt = $("colb"));
+  fitTip($("get"));
   aspBar();
 }
 function pills() {
@@ -331,6 +333,7 @@ function count() {
         ]),
   );
   $("getw").textContent = checked.size ? "Last ned " + nf(checked.size) : "Last ned";
+  fitSoon();
 }
 /* ---- the table itself ---- */
 const WD0 = { num: 128, day: 138, cat: 176, text: 270 },
@@ -657,12 +660,14 @@ function table() {
   );
   body3.querySelectorAll("tr").forEach((t) => (t.querySelector("input").checked = checked.has(t.dataset.id)));
   // The sign in a heading or a row has no room for words, so the words stand under the table, with the names of the columns.
-  // A column with words of its own (kw) says who found it and when itself: the count of duties, where a program and AI both found rows (issue #1264).
-  const own = I.map((i) => A.cols[i]).filter((c) => c.ki && c.kw),
-    kis = I.map((i) => A.cols[i]).filter((c) => c.ki && !c.kw),
+  // ki: 1 is AI's, ki: 2 AI's own words on a surface that is AI's. A column with words of its own (kw) says itself who found it and when:
+  // the count of duties, where a program and AI both found rows (issue #1264).
+  const kis = I.map((i) => A.cols[i]).filter((c) => c.ki === 1 && !c.kw),
+    own = I.map((i) => A.cols[i]).filter((c) => c.ki === 2), // AI's own words on a surface that is AI's: with the model and the day of the surface
+    kws = I.map((i) => A.cols[i]).filter((c) => c.ki === 1 && c.kw),
     prs = I.map((i) => A.cols[i]).filter((c) => c.pr && !(c.ki && c.kw)),
     air = !A.mark && vis.some((r) => r.ai);
-  $("kin").hidden = !(kis.length || prs.length || own.length || air);
+  $("kin").hidden = !(kis.length || prs.length || air || own.length || kws.length);
   $("kin").replaceChildren(
     ...(kis.length || air
       ? [
@@ -677,7 +682,8 @@ function table() {
             "). Ikke validert. ",
         ]
       : []),
-    ...own.flatMap((c) => ["Merket ", kim(), ": " + c.h + ", " + c.kw() + " "]),
+    ...(own.length ? [kim(), " " + own.map((c) => c.h).join(", ") + ": " + kiWords(A.mark[2], A.mark[3]) + ". "] : []),
+    ...kws.flatMap((c) => ["Merket ", kim(), ": " + c.h + ", " + c.kw() + " "]),
     prs.length ? prs.map((c) => c.h).join(", ") + ": funnet av et program. Ikke validert." : "",
   );
   head2(all, some);
