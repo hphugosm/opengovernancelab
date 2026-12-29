@@ -49,6 +49,17 @@ def _is_real(dist: Path) -> bool:
     return documents.is_file() and len(json.loads(documents.read_text("utf-8"))) >= REAL_BUILD
 
 
+def unmarked_weights(site: Path) -> list[str]:
+    """AI weighs the improvements in the page itself, so its marks stand there too (AGENTS.md rule 4)."""
+    path = site / "src" / "forbedring-vekter.js"
+    text = path.read_text("utf-8") if path.is_file() else ""
+    if not text and not (site / "src" / "forbedring-sak.js").is_file():
+        return []
+    model = re.search(r'^  generated_by: \{ model: "[^"]+", version: "[^"]+" \},$', text, re.M)
+    status = re.search(r'^  review_status: "unreviewed",$', text, re.M)
+    return [] if model and status else ["the weights of the improvements (forbedring-vekter.js) do not say that AI chose them and that nobody has checked them"]
+
+
 def faults(dist: Path, site: Path) -> list[str]:
     """``site`` is ``site/tvilling``: while the page is not in the repository, there is nothing to look at."""
     folder = dist / "tvilling"
@@ -87,4 +98,4 @@ def faults(dist: Path, site: Path) -> list[str]:
             out.append(f"the page of /tvilling/ asks for {name}, which is not there, and om.json does not say so")
         if there and named:
             out.append(f"tvilling/om.json says that {name} is missing, and it is there")
-    return out + marks.faults(dist / "data", said)
+    return out + unmarked_weights(site) + marks.faults(dist / "data", said)
