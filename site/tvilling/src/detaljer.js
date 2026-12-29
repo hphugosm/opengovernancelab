@@ -195,7 +195,7 @@ function body2(r, whole, A, A1) {
       r.links[0]?.includes("ssb") ? out(r.links[0], "SSB") : null,
     ),
   );
-  const h = r.hits.filter((d) => d >= S.from && d <= S.t);
+  const h = r.hits.filter((d) => d >= ownP().from && d <= ownP().t);
   if (!A.yearly && !A.only && !r.level && !A.notime && !r.chap && A.id !== "stortinget")
     if (!r.still)
       H.push(

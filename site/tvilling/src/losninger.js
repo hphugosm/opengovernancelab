@@ -1,6 +1,7 @@
 /* ---- Solutions: a kind of their own, in the twin, with the departments and on a page beside the services ---- */
 /* The classes, from what is in use to what is only tried out. SIXK is the class of each source in six.json. */
-let SOLF = null;
+let SOLF = null,
+  EVF = null; // the life events of the build, with the proposals and prototypes AI has made for them
 const SOLH = "Type løsning",
   SKC = [
     ["Skjemaer", "form"],
@@ -31,10 +32,11 @@ const SOLH = "Type løsning",
   ALTR = "https://platform.altinn.no/resourceregistry/api/v1/resource/resourcelist";
 /* The state's own solutions, as its agencies have entered them in Altinn's register, and the common ones Digdir lists. Read by a program: no name is ours. */
 async function readSol() {
-  SOLF ||= await getF("losninger.json").catch(() => null);
+  [SOLF, EVF] = await Promise.all([getF("losninger.json").catch(() => null), getF("liv.json").catch(() => null)]);
 }
 function solRows() {
-  const V = surf("tjenester").rows;
+  const V = surf("tjenester").rows,
+    P0 = "https://forvaltningstvilling.no/";
   const who = (o) => (o[4] === "demo" ? "Laget av KI. Ikke validert" : o[2]),
     row = (x) => ({ base2: [], dep: -1, kind: 5, hits: [], changed: null, size: 0, color: "sol", still: 1, places: null, ...x });
   const R = SIX.sol.map((o) =>
@@ -70,6 +72,26 @@ function solRows() {
         sol: { ref: "felles", v: R.length, own: "Digdir" },
       }),
     );
+  const at = new Map(DATA.services.map((s, k) => [s[4], k]));
+  for (const e of EVF?.e || []) {
+    const [p] = e.p,
+      I = e.s.map(([s]) => at.get(s)).filter((k) => k != null);
+    R.push(
+      row({
+        name: p.w,
+        by: "Laget av KI. Ikke validert",
+        src: 7,
+        ai: 1,
+        note: p.t,
+        event: e.w,
+        base2: I,
+        size: I.length,
+        dep: I.length ? V[I[0]].dep : -1,
+        links: [null, P0],
+        sol: { ref: "liv", v: e.id, own: "KI" },
+      }),
+    );
+  }
   R.forEach((r, k) => (r.id = "sol" + k));
   return R;
 }
@@ -161,6 +183,7 @@ function solSurface(rows) {
         ["Type løsning", SK[r.kind]],
         ["Status", solState(r)],
         ["Hvem står bak", r.by],
+        ["Livshendelse", r.event],
         ["Hva den er til", r.note],
         ["Timer i året", r.hours ? nf(r.hours) : null],
         ["Kommuner", r.places ? nf(r.places.size) + " har oppgitt den" : null],
@@ -193,7 +216,7 @@ function solSurface(rows) {
         id: "proto",
         name: (L) => nf(L.length) + " prototyper kan prøves nå",
         rows: (r) => r.kind === 7,
-        fact: (L) => "KI har laget " + nf(L.length) + " prototyper av tjenester fra søknad til vedtak.",
+        fact: (L) => "KI har laget " + nf(L.length) + " prototyper av tjenester og livshendelser.",
         read: "De viser hvordan reglene kan bli til en enklere tjeneste. Sakene er oppdiktet.",
         ask: "Prøv en av dem, og skriv ned hva som mangler for deres kommune.",
       },
@@ -237,6 +260,7 @@ function addSolutions() {
           ["Type løsning", SK[r.src]],
           ["Status", solState(r)],
           ["Hvem står bak", r.by],
+          ["Livshendelse", r.event],
           ["Hva den er til", r.note],
           ["Kommuner", r.places ? nf(r.places.size) + " har oppgitt den" : null],
         ].filter((f) => f[1])
@@ -327,23 +351,26 @@ function addForms() {
   X.rows.push(...F.map((x) => ({ ...x, kind: 0, area2: "Skjemaer" })));
   T.rows.push(...F.filter((f) => !f.in));
 }
-/* The window for a solution the state has, or one of Digdir's common ones */
+/* The window for a solution the state has, one of Digdir's common ones, or a prototype of an event */
 function solWin(o, Z) {
-  const felles = o.sol.ref === "felles",
-    [from, at] = SOLF.src[felles ? 1 : 0];
+  const e = o.sol.ref === "liv" ? EVF.e.find((x) => x.id === o.sol.v) : null,
+    felles = o.sol.ref === "felles",
+    T = o.base2.map((i) => surf("tjenester").rows[i]);
   return {
     r: o,
     A: Z,
     type: SK[o.src],
     name: o.name,
-    src: [o.links[1], o.links[1] === ALTR ? "Åpne Altinns register" : "Åpne hos " + (felles ? "Digdir" : o.by)],
+    ai: e ? ["", "KI har laget forslaget og prototypen.", LDAY] : null,
+    src: e ? null : [o.links[1], o.links[1] === ALTR ? "Åpne Altinns register" : "Åpne hos " + (felles ? "Digdir" : o.by)],
     facts: [
       ["Hvem står bak", o.by],
       ["Status", solState(o)],
+      e ? ["Livshendelse", e.w] : null,
       o.group ? ["Gruppe", o.group] : null,
       o.day ? ["Sist oppdatert i registeret", dn(o.day)] : null,
     ].filter(Boolean),
-    raw: { navn: o.name, type: SK[o.src], eier: o.by, status: solState(o), beskrivelse: o.note, lenke: o.links[1] },
+    raw: { navn: o.name, type: SK[o.src], eier: o.by, status: solState(o), beskrivelse: o.note, lenke: e ? null : o.links[1] },
     tabs: [
       [
         "om",
@@ -351,16 +378,50 @@ function solWin(o, Z) {
         0,
         [
           el("p", {}, o.note || "Registeret sier ikke hva den gjør."),
-          el(
-            "p",
-            { class: "soft" },
-            felles
-              ? "Slik beskriver Digdir den. "
-              : "Slik beskriver etaten den i Altinns ressursregister, som fører den som ferdig eller aktiv. Registeret viser hva man kan få tilgang til gjennom Altinn, så etatene har også løsninger som ikke står her. ",
-            out(at, from),
-          ),
+          e
+            ? el(
+                "div",
+                { class: "acts" },
+                el(
+                  "button",
+                  {
+                    type: "button",
+                    class: "pri",
+                    onclick: () => {
+                      $("dlg").close();
+                      protoGo(o.sol.v);
+                    },
+                  },
+                  "Prøv prototypen",
+                ),
+              )
+            : el(
+                "p",
+                { class: "soft" },
+                felles
+                  ? "Slik beskriver Digdir den. "
+                  : "Slik beskriver etaten den i Altinns ressursregister, som fører den som ferdig eller aktiv. Registeret viser hva man kan få tilgang til gjennom Altinn, så etatene har også løsninger som ikke står her. ",
+                out(SOLF.src[felles ? 1 : 0][1], SOLF.src[felles ? 1 : 0][0]),
+              ),
         ],
       ],
+      ...(T.length
+        ? [["tjeneste", "Tjenestene den er for", T.length, [kib("KI har koblet løsningene til tjenestene."), ulist(T, (r) => rowLink(r))]]]
+        : []),
     ],
   };
+}
+/* A prototype of an event lives in the citizen's journey, so one goes there first */
+async function protoGo(id) {
+  if (A.id !== "borgerreisen")
+    await new Promise((r) => {
+      addEventListener("hashchange", () => setTimeout(r, 0), { once: true });
+      location.hash = "borgerreisen";
+    });
+  // The rooms of the journey are built when it is drawn the first time
+  for (let n = 0; n < 60 && !$("rpro"); n++) await new Promise((r) => setTimeout(r, 100));
+  const i = LIV.findIndex((e) => e.at === id);
+  if (!$("rpro") || i < 0) return;
+  lifeGo("h" + i);
+  setTimeout(() => protoOpen(i), 900);
 }

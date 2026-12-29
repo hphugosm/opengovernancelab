@@ -894,9 +894,14 @@ function setDay() {
   try {
     SIX = await sixFile;
     await readSol();
-    addSolutions();
+    await addSolutions();
     U.push(...sixSurfaces());
     addForms();
+    if (!hasJourney())
+      NAV.splice(
+        NAV.findIndex((n) => n[0] === "Borgerreisen"),
+        1,
+      );
     moreViews();
     addRoles();
     KOM = await komFile;
