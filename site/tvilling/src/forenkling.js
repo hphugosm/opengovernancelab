@@ -8,7 +8,7 @@ Object.assign(ICO, {
 });
 const EASY = "forenkling",
   /* by lane: name, colour, icon and what it means */
-  LANE = {
+  EZLANE = {
     clear: ["Rydd bort", "svc", "broom", "Regelen har gjort jobben sin."],
     settle: ["Rett eller avklar", "reg", "check", "Noe i regelen er uavklart, eller peker på det som ikke finnes lenger."],
     merge: ["Slå sammen", "law", "merge", "Nesten samme regler står flere steder."],
@@ -59,7 +59,7 @@ const ez = () => {
   },
   EVEN = 3, // every kind counts the same until the reader says otherwise
   ezWeight = (lane) => ez().w[lane] ?? EVEN,
-  ezOwn = () => ez().low.length > 0 || Object.keys(LANE).some((k) => ezWeight(k) !== EVEN),
+  ezOwn = () => ez().low.length > 0 || Object.keys(EZLANE).some((k) => ezWeight(k) !== EVEN),
   ezAnswer = (id) => ez().a[id]?.v || "";
 /* The order of the list: how many different signs the rule has, and then its id. Only the reader can put a kind before another, or some rules last. No score of ours and no answer from an AI reader is part of it. */
 function ezOrder(a, b) {
@@ -103,7 +103,7 @@ function easySurface(F) {
       changed: null,
       size: signs,
       count: signs,
-      color: LANE[lanes[lane]][1],
+      color: EZLANE[lanes[lane]][1],
       why,
       quotes,
       at,
@@ -138,7 +138,7 @@ function easySurface(F) {
       "Et program har lett etter tegn på at en regel er unødig tung, dobbel eller ferdig med jobben sin. Velg hva som er viktig for deg, og åpne ett forslag om gangen. At en regel er gammel, er aldri en grunn.",
     src: "Teksten er fra Lovdata og Norsk Lovtidend, skjemaene fra Oppgaveregisteret. Et program har funnet tegnene. KI har skrevet forslagene. Ingen jurist har sett på dem, og alle er mulige, ikke sikre.",
     rows: EZ.rows,
-    kinds: lanes.map((k) => [LANE[k][0], LANE[k][1]]),
+    kinds: lanes.map((k) => [EZLANE[k][0], EZLANE[k][1]]),
     kindLabel: "Hva kan gjøres",
     kpis: (rows) => [
       [nf(rows.length), "mulige forenklinger i utvalget", null, "svc"],
@@ -146,7 +146,7 @@ function easySurface(F) {
       [nf(Object.keys(ez().a).length), "har du svart på", null, "law"],
     ],
     cols: [
-      cat("Hva kan gjøres", (r) => LANE[r.lane][0], { role: "kind", pr: 1 }),
+      cat("Hva kan gjøres", (r) => EZLANE[r.lane][0], { role: "kind", pr: 1 }),
       cat("Tegnet", (r) => SIGNN[r.sign], { pr: 1, wd: 210, tip: "Det programmet har funnet. Hvert tegn er prøvd på noen få eksempler." }),
       { h: "Hva er funnet", t: "text", wd: 420, pr: 1, v: (r) => r.why },
       cat("Departement", (r) => depName(r.dep), { role: "dep" }),
@@ -410,7 +410,7 @@ function ezCase(c) {
       : null,
   ];
 }
-const ezChip = (lane) => el("span", { class: "ezc", style: "--c:var(--" + LANE[lane][1] + ")" }, ico(LANE[lane][2], 14), LANE[lane][0]);
+const ezChip = (lane) => el("span", { class: "ezc", style: "--c:var(--" + EZLANE[lane][1] + ")" }, ico(EZLANE[lane][2], 14), EZLANE[lane][0]);
 /* What stands in the list now */
 function ezList() {
   const m = ez().mode || "forslag",
@@ -545,7 +545,7 @@ function ezTiles() {
   return el(
     "div",
     { class: "ezts", role: "group", "aria-label": "Hva kan gjøres" },
-    Object.entries(LANE).map(([k, [name, colour, icon, says]], i) => {
+    Object.entries(EZLANE).map(([k, [name, colour, icon, says]], i) => {
       const w = ezWeight(k),
         on = !all && S.kinds.has(i);
       return el(
@@ -600,7 +600,7 @@ function ezHow() {
       "div",
       {},
       ezOwn()
-        ? el("p", {}, "Dine vekter: " + Object.entries(LANE).map(([k, [name]]) => name.toLowerCase() + " " + ezWeight(k)).join(", ") + ". Typene med høyest vekt står først. De med 0 er ikke med. Ved lik vekt teller " + what + ".")
+        ? el("p", {}, "Dine vekter: " + Object.entries(EZLANE).map(([k, [name]]) => name.toLowerCase() + " " + ezWeight(k)).join(", ") + ". Typene med høyest vekt står først. De med 0 er ikke med. Ved lik vekt teller " + what + ".")
         : el("p", {}, "Det er en ren telling, og ved likt antall følger listen id-en. Alle typer teller likt til du bruker + og −. Hvor gammel regelen er, og hva KI-leserne mente, teller ikke."),
       el("b", {}, "Sett regler som gjelder dette, etter de andre"),
       el(
@@ -698,8 +698,8 @@ function easyDraw() {
               {},
               el(
                 "button",
-                { type: "button", "aria-current": c === now ? "true" : null, style: "--c:var(--" + LANE[c.lane][1] + ")", onclick: () => ezOpen(c) },
-                ico(LANE[c.lane][2], 17),
+                { type: "button", "aria-current": c === now ? "true" : null, style: "--c:var(--" + EZLANE[c.lane][1] + ")", onclick: () => ezOpen(c) },
+                ico(EZLANE[c.lane][2], 17),
                 el("span", {}, el("b", {}, c.rows ? c.title : c.name), el("small", {}, c.rows ? ezOwner(c) : c.why)),
                 v ? el("em", { class: v[0] }, v[1]) : null,
               ),

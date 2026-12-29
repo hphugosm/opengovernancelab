@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from ogl_publish import portal
 from ogl_publish import simplification as simple
 from ogl_publish.api import SIMPLIFICATION_IS, Api
 from ogl_publish.build import Input
@@ -400,10 +401,10 @@ def test_the_order_on_the_page_is_a_plain_count_until_the_reader_changes_it():
     if not shutil.which("node"):
         pytest.skip("no node")
     own = page[page.index("const ez = () =>"):page.index("const ezDoc =")]   # the page's own start weights, not a copy
-    lanes = page[page.index("  LANE = {"):page.index("  SIGNN = {")].strip().rstrip(",")
+    lanes = page[page.index("  EZLANE = {"):page.index("  SIGNN = {")].strip().rstrip(",")
     program = f"const store = {{}}, {lanes};\n" + own + """
 const L = [{id: "b", lane: "clear", count: 3, guards: []}, {id: "a", lane: "digital", count: 2, guards: ["right"]}, {id: "d", lane: "merge", count: 2, guards: ["eea"]}, {id: "c", lane: "ask", count: 4, guards: ["right"]}, {id: "e", lane: "plain", count: 1, guards: []}];
-const now = () => [...L].sort(ezOrder).map((x) => x.id).join(""), out = [now(), ezOwn(), new Set(Object.keys(LANE).map(ezWeight)).size];
+const now = () => [...L].sort(ezOrder).map((x) => x.id).join(""), out = [now(), ezOwn(), new Set(Object.keys(EZLANE).map(ezWeight)).size];
 ez().low = ["right"]; out.push(now(), ezOwn()); ez().low = []; ez().w = {plain: 5}; out.push(now(), ezOwn()); console.log(JSON.stringify(out));"""
     done = run_node(program, timeout=30)
     assert done.returncode == 0, done.stderr[-800:]
@@ -497,3 +498,26 @@ def test_the_words_of_a_law_in_the_surface_are_marked_as_norwegian():
     code = (ROOT / "site/tvilling/src/forenkling.js").read_text("utf-8")
     quotes = re.findall(r'el\("blockquote", (\{[^}]*\})', code)
     assert len(quotes) >= 4 and set(quotes) == {'{ lang: "nb" }'}
+
+
+def test_no_name_of_the_page_is_given_twice_also_not_in_the_parts_that_are_fetched_later():
+    """A name this surface shared with the journey stopped the whole journey, and with it "Forbedre": a part fetched later stands beside the page's own names."""
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    page, later = portal.split(ROOT / "site/tvilling/src")
+    scripts = [*re.findall(r"<script>(.*?)</script>", page, re.S), *(text for name, text in later.items() if name.endswith(".js"))]
+    assert len(scripts) > 1
+    done = run_node("try { new Function(" + json.dumps("\n".join(scripts)) + ") } catch (e) { console.log(e.message) }", timeout=60)
+    assert (done.returncode, done.stdout) == (0, ""), done.stdout + done.stderr[-800:]
+
+
+def test_the_way_to_forbedre_from_here_leads_to_the_part_on_the_laws():
+    ways = re.search(r"const IMPWAY = \{(.*?)\}", (ROOT / "site/tvilling/src/senere.js").read_text("utf-8"), re.S)[1]
+    assert re.search(r"forenkling: 1,", ways) and re.search(r"lover: 1,", ways)
+
+
+def test_that_a_rule_is_old_is_no_improvement_and_the_findings_do_not_change_the_list_of_them():
+    """The owner on 29 December 2026: that a rule has stood for 30 years is no reason to remove it. And "Forbedre" is the same whether or not this surface was opened first."""
+    code = (ROOT / "site/tvilling/src/forbedring.js").read_text("utf-8")
+    out, not_better = (re.search(p, code)[1].split("|") for p in (r"\|\| /\^\((feil\|[^)]*)\)\$/\.test\(u\)", r"/\^\((nyttar\|[^)]*)\)\$/\.test\(a\.id\)"))
+    assert "forenkling" in out and "gamle" in not_better

@@ -6,7 +6,7 @@ const DRAFT = {}, // the English drafts of whole texts of law that stand outside
   ASIS = new Set(); // names made of a law's own words, for the pictures: they are never changed
 const LOC = EN ? "en-GB" : "nb-NO";
 const asShown = (t) => {
-  if (!EN || typeof t !== "string" || ASIS.has(t)) return t;
+  if (!EN || typeof t !== "string" || (ASIS.has(t) && !Object.hasOwn(DRAFT, t.trim()))) return t;
   const k = t.trim(),
     one = (s) => (Object.hasOwn(WORDS, s) ? WORDS[s] : /\p{L}/u.test(s) ? null : s);
   if (!k) return t;

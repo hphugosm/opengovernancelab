@@ -1180,6 +1180,7 @@ async function route() {
     try {
       const o = await unpack64(h);
       if (o.i === "borgerreisen") await lifeGate();
+      if (isImp(o.i || "")) await impGate(o.i);
       if (!A) open(o.i);
       putView(o);
     } catch {
@@ -1189,6 +1190,7 @@ async function route() {
   } else {
     if (h === EASY) await readyEasy();
     if (h === "borgerreisen") await lifeGate();
+    if (isImp(h) && !(await impGate(h))) return void (location.hash = h.startsWith("sak-") && IMPROVE ? "forbedring" : "tvillingen");
     open(h);
   }
 }
@@ -1933,7 +1935,7 @@ const fit = new ResizeObserver((E) => {
 const NAV = [
     ["Tvillingen", ["tvillingen"]],
     ["Borgerreisen", ["borgerreisen"]],
-    ["Lovverk", ["lover", "lovendringer", "stortinget", "feil", "forenkling", "lovlab"]],
+    ["Lovverk", ["lover", "lovendringer", "stortinget", "forbedring", "feil", "forenkling", "prototyper", "lovlab"]],
     ["Tjenester", ["tjenester", "skjemaer", "losninger"]],
     ["Forvaltningen", ["departement"]],
     ["Kommune", ["kommune"]],
@@ -1949,6 +1951,10 @@ const NAV = [
     tjenester: "Tjenester",
     skjemaer: "Skjemaer",
     losninger: "Løsninger",
+    borgerreisen: "Livshendelsene",
+    departement: "Departementene",
+    forbedring: "Alle forbedringer",
+    prototyper: "Prototyper",
   },
   ROLES = [
     [
@@ -1985,7 +1991,7 @@ const NAV = [
   ];
 let SIX = null,
   SM = null;
-const partOf = (id) => (id.startsWith("dep-") ? "departement" : id),
+const partOf = (id) => (id.startsWith("dep-") ? "departement" : id.startsWith("sak-") ? "forbedring" : id),
   slug = (n) =>
     n
       .toLowerCase()
