@@ -124,7 +124,7 @@ function impRows() {
       svc = d == null ? [] : RG.svc.get(d) || [];
     F.sort((a, b) => a.w - b.w);
     put("rydding", {
-      name: "Rett " + (F.length === 1 ? "feilen" : nf(F.length) + " feil") + " i " + (d == null ? F[0].law : lawN2(DATA.docs[d][0])),
+      name: "Rett " + times(F.length, "mulig feil", "mulige feil") + " i " + (d == null ? F[0].law : lawN2(DATA.docs[d][0])),
       kk: [1, ...(svc.length ? [2] : []), ...(svc.some((k) => evOf.has(k)) ? [0] : [])],
       step: ready === F.length ? 2 : 1,
       docs: d == null ? [] : [d],
@@ -253,7 +253,7 @@ function impSurface() {
     id: "forbedring",
     name: "Forbedringer",
     title: "Hva kan bli enklere, og hvem må gjøre noe?",
-    about: "Forslag fra alle flatene på ett sted: livshendelser, feil i lover, ny lovtekst, prototyper og ideer fra KI.",
+    about: "Forslag fra alle flatene på ett sted: livshendelser, mulige feil i lover, ny lovtekst, prototyper og ideer fra KI.",
     src: "Lovdata, SSB, Digdir og tjenesteeierne, slik de er lest i tvillingen. KI har skrevet forslagene.",
     cats: 1,
     notime: 1,
@@ -287,7 +287,7 @@ function impSurface() {
         wd: 104,
         v: (r) => r.w,
         f: (r) => nf(r.w),
-        tip: "KIs vekting, fra 0 til 100: tid, overhead, feil i reglene og hvor vidt den når. Åpne en forbedring for å se hva den består av.",
+        tip: "KIs vekting, fra 0 til 100: tid, overhead, mulige feil i reglene og hvor vidt den når. Åpne en forbedring for å se hva den består av.",
       },
       { h: "Type", v: (r) => IMPT[r.imp][0], wd: 158 },
       { h: "Modenhet", v: (r) => STEPS[r.step][0], wd: 140 },
@@ -337,7 +337,7 @@ function impSurface() {
       [
         ["Type", IMPT[r.imp][0]],
         ["Modenhet", STEPS[r.step][0] + ". " + STEPS[r.step][1]],
-        ["Hva er galt", r.wrong],
+        ["Hva KI mener er galt", r.wrong],
         ["Forslaget", r.fix],
         r.n ? ["Gjelder", about(r.n) + " mennesker i året"] : [],
         r.year ? ["I dag", "opptil " + about(r.year) + " steg i året"] : [],
@@ -370,7 +370,7 @@ function impSurface() {
       },
       {
         id: "begge",
-        name: (L) => nf(L.length) + " regler med feil styrer en livshendelse",
+        name: (L) => nf(L.length) + " regler med mulige feil styrer en livshendelse",
         rows: (r) => r.imp === "rydding" && r.ev.length > 0,
         fact: (L) => nf(L.length) + " regler med mulige feil ligger bak tjenester folk møter i en livshendelse.",
         read: "Her henger lovrydding og enklere tjenester sammen.",
@@ -441,7 +441,7 @@ const impCard = (r) =>
         r.n ? about(r.n) + " i året" : null,
         r.ev.length && r.imp !== "hendelse" ? times(r.ev.length, "livshendelse", "livshendelser") : null,
         r.svc.length ? times(r.svc.length, "tjeneste", "tjenester") : null,
-        r.err.length ? nf(r.err.length) + " feil" : null,
+        r.err.length ? times(r.err.length, "mulig feil", "mulige feil") : null,
         r.docs.length > 1 ? nf(r.docs.length) + " regler" : null,
       ]
         .filter(Boolean)
@@ -651,7 +651,7 @@ WT2.forb = async (x) => {
         "Saken",
         0,
         [
-          el("h3", {}, "Hva er galt"),
+          el("h3", {}, "Hva KI mener er galt"),
           el("p", {}, r.wrong),
           r.fix ? el("h3", {}, "Forslaget") : null,
           r.fix ? el("p", {}, r.fix) : null,

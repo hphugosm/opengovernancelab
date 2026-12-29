@@ -9,7 +9,7 @@ const HOWS =
   WEIGH = {
     tid: [40, "Tid", "Timer folk bruker på skjemaer i året"],
     org: [20, "Overhead", "Koordinering, gjentakelser og dobbeltsjekk i året"],
-    feil: [25, "Feil i reglene", "Feil som kan gi gale svar, tyngst først"],
+    feil: [25, "Mulige feil i reglene", "Feil KI mener kan gi gale svar, tyngst først"],
     vidt: [15, "Rekkevidde", "Regler, tjenester og livshendelser som henger på"],
   },
   /* Every tenfold counts as much as the one before: a million hours is not a thousand times as important as a thousand */
@@ -101,7 +101,7 @@ function caseRows(r) {
       docs: (o) => {
         const f = r.err.filter((k) => surf("feil").rows[k].doc === o).length;
         return [
-          (f ? nf(f) + (f === 1 ? " feil må rettes" : " feil må rettes") : "Styrer en av tjenestene") +
+          (f ? times(f, "mulig feil", "mulige feil") : "Styrer en av tjenestene") +
             (o.size ? ". " + nf(o.size) + " dokumenter bygger på den" : ""),
           o.size,
         ];
@@ -275,7 +275,7 @@ function waysOf(r) {
       d >= 0 && same.length
         ? {
             t: "Ta hele departementet samlet",
-            s: depName(d) + " har " + nf(many) + " feil til, i " + times(same.length, "annen regel", "andre regler") + ".",
+            s: depName(d) + " har " + nf(many) + " mulige feil til, i " + times(same.length, "annen regel", "andre regler") + ".",
             left: 0,
             all: nF,
             best: ready === nF && nF > 2 ? 0 : 1,
@@ -480,7 +480,7 @@ async function caseText(r) {
     ...ASKAI.map((q) => "- " + q),
     "Be den svare bare ut fra det som står her, og si fra når noe mangler.",
   );
-  add("Hva er galt", r.wrong);
+  add("Hva KI mener er galt", r.wrong);
   if (r.fix) add("Forslaget", r.fix);
   add(
     "Tallene",
@@ -530,7 +530,7 @@ async function caseText(r) {
             o.name +
             "\n- Slik står det: «" +
             o.q +
-            "»\n- Hva er galt: " +
+            "»\n- Hva KI mener er galt: " +
             o.wrong +
             "\n- Forslag: " +
             o.fix +
@@ -828,7 +828,7 @@ function caseDraw() {
         { class: "cc c-what" },
         el("small", {}, IMPT[r.imp][0] + (r.sign ? " · Digdir arbeider med den" : "")),
         el("div", { class: "aih" }, kib(howsOf(r), LDAY), el("h3", {}, r.name)),
-        el("h4", {}, "Hva er galt"),
+        el("h4", {}, "Hva KI mener er galt"),
         el("p", {}, r.wrong),
         r.fix ? el("h4", {}, "Forslaget") : null,
         r.fix ? el("p", {}, r.fix) : null,
