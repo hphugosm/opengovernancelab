@@ -66,7 +66,7 @@ def test_an_improvement_knows_what_it_touches():
     assert event["deps"] == [5, 3] and event["docs"] == [0] and event["svc"] == [0] and event["err"] == [0] and event["sol"] == 1 and event["sign"]
     assert law["n"] == "Rett 2 mulige feil i Loven" and law["ev"] == [0] and law["forms"] == [7] and law["svc"] == [0], "tidying of a law is tied to the event it governs"
     assert demo["ev"] == [0] and demo["sol"] == 1 and lab["docs"] == [0]
-    assert regulation["n"] == "Rett feilen i Forskriften" and idea["n"] == "1 gamle", "what only happens on a day is no improvement"
+    assert regulation["n"] == "Rett 1 mulig feil i Forskriften" and idea["n"] == "1 gamle", "what only happens on a day is no improvement"
 
 
 def test_how_far_it_has_come_is_not_said_to_be_more_than_it_is():
