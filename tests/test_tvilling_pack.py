@@ -183,7 +183,7 @@ def test_who_owns_a_barnehage_is_asked_of_the_register():
     rules = {"robots.txt": b"User-agent: *\nCrawl-delay: 10\n"}
     web = Answers({**rules, "/underenheter": {"_embedded": {"underenheter": units}, "page": {}}, "/enheter": {"_embedded": {"enheter": owners}, "page": {}}})
     assert places.owned_by_a_company(web, {"11", "12", "13", "14", "15", "16"}) == {"12", "14"}  # 13: an owner the register does not know. 15: not in it at all. 16: no form
-    assert web.pauses == {"data.brreg.no": 10.0}
+    assert web.pauses["data.brreg.no"] == 10.0
     with pytest.raises(SourceError, match="something else"):
         places.owned_by_a_company(Answers({**rules, "enhet": {"feil": "x"}}), {"11"})
 
@@ -399,7 +399,7 @@ def test_a_site_without_rules_for_the_path_is_open(clock: Clock, said: Any):
     with Fake({"/robots.txt": [said]}) as fake:
         web = Web()
         web.robots(fake.address, "/data")
-    assert fake.asked == ["/robots.txt"] and list(web.pauses.values()) == [7.0 if said and said not in (404, 410) else 0.0]
+    assert fake.asked == ["/robots.txt"] and [pause for host, pause in web.pauses.items() if host != "data.ssb.no"] == [7.0 if said and said not in (404, 410) else 0.0]
 
 
 def test_the_pack_says_when_the_first_source_gave_nothing(clock: Clock, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):

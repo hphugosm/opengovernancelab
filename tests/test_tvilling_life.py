@@ -17,6 +17,7 @@ from ogl_publish.tvilling.common import Files, Source, joined
 from ogl_publish.tvilling.pack import Pack
 from tvilling_pack import __main__ as program
 from tvilling_pack import life
+from tvilling_pack import web as web_module
 from tvilling_pack.web import Patience, SourceError, Web
 
 ONE_YEAR = [f"{age:03d}" for age in range(105)]
@@ -139,6 +140,20 @@ def test_the_pack_marks_the_tie_ai_made_and_the_ages_are_joined_as_the_build_has
 
 def test_the_ages_are_joined_without_losing_anybody():
     assert joined([1, 2, 3, 4], [0, 1, 3]) == [1, 5, 4]
+
+
+def test_ssb_is_never_asked_more_than_thirty_questions_a_minute(monkeypatch: pytest.MonkeyPatch):
+    """QA on PR 1291: the job asked about 80 a minute. The clock is a false one, and every answer comes at once."""
+    now, asked, answers = [0.0], [], Ssb()
+
+    def fetch(address: str, **_: Any) -> bytes:
+        asked.append((urlsplit(address).netloc, now[0]))
+        return answers.bytes(address)
+    monkeypatch.setattr(web_module.time, "sleep", lambda seconds: now.__setitem__(0, now[0] + seconds))
+    monkeypatch.setattr(web_module.asked, "fetch", fetch)
+    life.journey(Web())
+    times = [at for host, at in asked if host == "data.ssb.no"]
+    assert len(times) >= len(life.TABLES) and max(sum(start <= at < start + 60 for at in times) for start in times) <= 30
 
 
 # --- the life events of the build
