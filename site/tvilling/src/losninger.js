@@ -21,11 +21,13 @@ const SOLH = "Type løsning",
       ? "Prototype, ikke i drift"
       : /^under utvikling$/i.test(r.note || "")
         ? "Under utvikling"
-        : r.src === 6
-          ? "Åpen kode"
-          : r.src === 5 && !r.places
-            ? "Ikke oppgitt"
-            : "I bruk",
+        : r.src === 1 || r.src === 2
+          ? "Ferdig eller aktiv"
+          : r.src === 6
+            ? "Åpen kode"
+            : r.src === 5 && !r.places
+              ? "Ikke oppgitt"
+              : "I bruk",
   ALTR = "https://platform.altinn.no/resourceregistry/api/v1/resource/resourcelist";
 /* The state's own solutions, as its agencies have entered them in Altinn's register, and the common ones Digdir lists. Read by a program: no name is ours. */
 async function readSol() {
@@ -125,11 +127,11 @@ function solSurface(rows) {
     kpis: (rows) => [
       [nf(rows.length), "løsninger i utvalget", null, "sol"],
       [nf(new Set(rows.flatMap((r) => r.base2)).size), "tjenester har minst én", null, "svc"],
-      [nf(rows.filter((r) => solState(r) === "I bruk").length), "er i bruk", null, "law"],
+      [nf(rows.filter((r) => /^(I bruk|Ferdig eller aktiv)$/.test(solState(r))).length), "er i bruk eller ført som ferdige", null, "law"],
       [nf(rows.filter((r) => r.kind === 7).length), "er prototyper, ikke i drift", null, "form"],
     ],
     cols: [
-      { h: SOLH, v: (r) => SK[r.kind], wd: 210 },
+      { h: SOLH, role: "kind", v: (r) => SK[r.kind], wd: 210 },
       { h: "Status", v: solState },
       { h: "Hvem står bak", v: (r) => r.by },
       { h: "Hva den er til", t: "text", wd: 300, v: (r) => r.note || "–" },

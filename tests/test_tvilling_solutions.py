@@ -54,7 +54,7 @@ def test_each_class_is_said_with_what_we_know_of_its_use():
     assert all(r[0] for r in rows), "the number in the id is the place in the list: windows and the journey find it by that"
     assert [r[1:4] for r in rows] == [
         ["Prototyper", "Prototype, ikke i drift", 1], ["Fra KS", "Under utvikling", -1], ["Åpen kode", "Åpen kode", -1], ["Skjemaer", "I bruk", 6],
-        ["Systemer i kommunene", "I bruk", 6], ["Systemer i kommunene", "Ikke oppgitt", 6], ["Statens løsninger", "I bruk", 4], ["Datadeling i staten", "I bruk", -1],
+        ["Systemer i kommunene", "I bruk", 6], ["Systemer i kommunene", "Ikke oppgitt", 6], ["Statens løsninger", "Ferdig eller aktiv", 4], ["Datadeling i staten", "Ferdig eller aktiv", -1],
         ["Nasjonale fellesløsninger", "I bruk", 2]]
     assert own == twin == [3, 1, 1, 1, 1, 2, 1, 1], "the twin and the page of the solutions count the same"
 
@@ -70,3 +70,10 @@ def test_the_registers_words_are_said_to_be_the_registers():
     code = _file("losninger.js")
     assert 'o[4] === "demo" ? "Laget av KI. Ikke validert" : o[2]' in code
     assert "Registeret sier ikke hva den gjør." in code and "så etatene har også løsninger som ikke står her." in code
+
+
+def test_the_window_of_a_state_solution_links_to_the_list_it_was_read_from():
+    code = _file("losninger.js")
+    window = code[code.index("solWin"):]
+    assert "[from, at] = SOLF.src[felles ? 1 : 0]" in window and "out(at, from)" in window
+    assert '"Altinns register"' in _file("detaljer.js"), "a solution without a page of its own links to the register, and says so"

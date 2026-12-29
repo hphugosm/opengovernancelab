@@ -42,9 +42,9 @@ def _address(value: Any) -> str:
 
 
 def _unit(web: Web, number: str) -> dict[str, Any] | None:
-    """A number the register does not know (404) is an answer, and is not asked for again."""
+    """A number the register does not know (404) is an answer, and is not asked for again. The pause robots.txt asks for is kept by ``Web``, and is not taken from the time it may use."""
     try:
-        return web.json(f"{ENHET_API}/{number}", patience=Patience(until=time.monotonic() + 60, timeout=20, waits=(2.0, 5.0, 10.0)))
+        return web.json(f"{ENHET_API}/{number}", patience=Patience(until=time.monotonic() + 60 + web.pauses.get("data.brreg.no", 0), timeout=20, waits=(2.0, 5.0, 10.0)))
     except SourceError:
         return None
 
@@ -53,10 +53,17 @@ def owners(web: Web, numbers: set[str]) -> dict[str, str | None]:
     """The owners that are the state's, by their number, and the ministry above each as Enhetsregisteret writes it (None when it does not say)."""
     web.robots(BRREG, "/enhetsregisteret/api/enheter/")
     out: dict[str, str | None] = {}
+    known: dict[str, dict[str, Any] | None] = {}  # the same ministry stands above many agencies
+
+    def unit_of(number: str) -> dict[str, Any] | None:
+        if number not in known:
+            known[number] = _unit(web, number)
+        return known[number]
+
     for number in sorted(numbers):
-        chain = [unit] if (unit := _unit(web, number)) else []
+        chain = [unit] if (unit := unit_of(number)) else []
         while chain and chain[-1].get("overordnetEnhet") and len(chain) < 5:
-            above = _unit(web, chain[-1]["overordnetEnhet"])
+            above = unit_of(chain[-1]["overordnetEnhet"])
             if above is None:
                 break
             chain.append(above)
@@ -80,7 +87,7 @@ def state(items: list[Mapping[str, Any]], ministry_of: Mapping[str, str | None])
         if not title or not agency or CODE.fullmatch(title):
             continue
         words = _nb(item.get("description"))
-        if words.strip(" .") == title or CODE.fullmatch(words) or CONTACT.search(words):  # it says no more, or whom to call
+        if words.strip(" .") in (title, "Beskrivelse") or CODE.fullmatch(words) or CONTACT.search(words):  # it says no more, or whom to call
             words = ""
         row = [title[0].upper() + title[1:], agency, kind, words, address, str(item.get("updatedAt") or "")[:10], ministry_of[number]]
         key = (agency, title.lower(), kind)
