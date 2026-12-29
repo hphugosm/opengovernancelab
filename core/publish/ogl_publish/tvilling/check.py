@@ -84,4 +84,6 @@ def faults(dist: Path, site: Path) -> list[str]:
             out.append(f"the page of /tvilling/ asks for {name}, which is not there, and om.json does not say so")
         if there and named:
             out.append(f"tvilling/om.json says that {name} is missing, and it is there")
+    if (folder / "six.json").is_file():   # a suggestion's link opens its source in a new tab: an address of the portal's own would open /tvilling/ (issue #1312)
+        out += [f"tvilling/six.json: {m['n']} links «{k[0]}» to {src[2]}, which is not a whole address" for m in read("six.json").get("dept", []) for k in m.get("k", []) for src in k[4:5] and k[4] if not src[2].startswith("https://")]
     return out + marks.faults(dist / "data", said)

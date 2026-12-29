@@ -242,6 +242,16 @@ def test_the_check_names_every_file_that_is_not_there(tmp_path: Path):
     assert [f.split(" asks for ")[1].split(",")[0] for f in found] == ["krets-03.json", "oil.json", "skj-1.json", "t-0.json"]
 
 
+def test_the_check_refuses_a_suggestion_linked_to_an_address_of_the_portals_own(tmp_path: Path):
+    """Issue #1312: «#departementer/…» opened /tvilling/ in a new tab, not the figure it names."""
+    dist = folder(tmp_path, "", [])
+    sources = [["SSB", "Tabell 1", "https://www.ssb.no/statbank/table/1"], ["Forvaltningstvilling Norge", "Regnestykke", "#departementer/X/brukere"]]
+    put(dist / "tvilling", "six.json", {"dept": [{"n": "X", "k": [["Hva?", "2027", "Fordi.", [], sources]]}]})
+    assert check.faults(dist, dist) == ["tvilling/six.json: X links «Hva?» to #departementer/X/brukere, which is not a whole address"]
+    put(dist / "tvilling", "six.json", {"dept": [{"n": "X", "k": [["Hva?", "2027", "Fordi.", [], sources[:1]]]}]})
+    assert check.faults(dist, dist) == []
+
+
 def test_a_file_named_as_missing_is_no_fault_and_one_that_is_there_must_not_be_named(tmp_path: Path):
     dist = folder(tmp_path, PAGE, [{"file": "krets-*.json"}, {"file": "oil.json"}, {"file": None}])
     put(dist / "tvilling", "t-0.json", {})

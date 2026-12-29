@@ -434,8 +434,38 @@ def test_the_ministrys_row_in_the_twin_carries_the_source_of_each_decision(serve
 
     row = next(m for m in _ministries(Source(served[0])) if m["n"] == HOD)
     assert [k[4] for k in row["k"]] == [[["Riksrevisjonen", "Prøve", "https://example.no/rapport"]]]
+
+
+def test_a_figure_of_the_build_comes_after_an_outside_source_and_its_link_is_a_whole_address():
+    """Issue #1312: the order decides the link, and the portal's own «#departementer/…» must open the portal, not /tvilling/."""
+    from ogl_publish.tvilling.lists import _on_the_web
+
+    facts = [{"id": "tall", "from": "build", "publisher": "Forvaltningstvilling Norge", "title": "Regnestykke: Elever", "statement": "", "url": f"#departementer/{HOD}/brukere"},
+             {"id": "rr", "from": "source", "publisher": "Riksrevisjonen", "title": "Dokument 3:1", "statement": "", "url": "https://www.stortinget.no/rr"}]
+    both = {"why": a("Det blir færre elever.", "tall", "rr")}
+    assert [s[0] for s in rests_on(both, {"facts": facts})] == ["Riksrevisjonen", "Forvaltningstvilling Norge"]   # neither is named: the outside source first
+    assert [s[0] for s in rests_on({"why": a("Forvaltningstvilling Norge regner med færre elever.", "rr", "tall")}, {"facts": facts})][0] == "Forvaltningstvilling Norge"   # the one the why names first
+    assert _on_the_web(rests_on({"why": a("Det blir færre elever.", "tall")}, {"facts": facts})) == [["Forvaltningstvilling Norge", "Regnestykke: Elever", f"https://forvaltningstvilling.no/#departementer/{HOD}/brukere"]]
+
+
+def test_the_page_links_a_suggestion_to_its_own_first_source_and_not_to_the_newest_report():
+    """Runs the very line of strommer.js that makes a suggestion's link, with a ministry whose newest report is another."""
+    import shutil
+    from node_script import run_node
+
+    if not shutil.which("node"):
+        pytest.skip("no node")
     page = (ROOT / "site" / "tvilling" / "src" / "strommer.js").read_text("utf-8")
-    assert "q[4][0][2]" in page and "Riksrevisjonens rapporter til Stortinget" not in page   # the link is the decision's own, not the ministry's newest report
+    block = page[page.index("...m.k.map((q, k) => ({"):]
+    line = next(x.strip() for x in block.splitlines() if x.strip().startswith("src:"))
+    expression = line.removeprefix("src:").strip().rstrip(",")
+    m = {"a": [["Den nyeste rapporten", "https://www.stortinget.no/nyeste", "Funn."]]}
+    own = ["Riksrevisjonen", "Riksrevisjonen: Dokument 3:16", "https://www.stortinget.no/egen"]
+    cases = [own, ["SSB", "Tabell 07459: Innbyggere", "https://www.ssb.no/statbank/table/07459"]]
+    program = f"const m = {json.dumps(m)};\nconsole.log(JSON.stringify([{json.dumps([[c] for c in cases] + [[]])}].flat().map((s) => ((q) => ({expression}))([0, 0, 0, 0, s]))));"
+    done = run_node(program, timeout=30)
+    assert done.returncode == 0, done.stderr[-800:]
+    assert json.loads(done.stdout) == [["Riksrevisjonen: Dokument 3:16", "https://www.stortinget.no/egen"], ["SSB: Tabell 07459: Innbyggere", "https://www.ssb.no/statbank/table/07459"], None]
 
 # --- the view ----------------------------------------------------------------------------------------------------
 

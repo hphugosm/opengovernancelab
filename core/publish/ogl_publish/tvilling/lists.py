@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from typing import Any
+from urllib.parse import urljoin
 
 from ..ministrybrief import rests_on
 from .common import Files, Source, key, tail
@@ -49,6 +50,11 @@ def _faults(source: Source) -> list[list[Any]]:
              (f["fix"] or {}).get("from"), (f["fix"] or {}).get("to"), f["url"], f["document_id"], f["source_kind"]] for f in _open_faults(source)]
 
 
+def _on_the_web(sources: list[list[str]]) -> list[list[str]]:
+    """The sources of a decision with full addresses: a figure of the build has the portal's own ``#departementer/…``, which /tvilling/ cannot open (issue #1312)."""
+    return [[publisher, title, urljoin(PORTAL, url)] for publisher, title, url in sources]
+
+
 def _ministries(source: Source) -> list[dict[str, Any]]:
     names, out = source.pyramid["ministries"], []
     for _, m in source.each("ministry"):
@@ -61,7 +67,7 @@ def _ministries(source: Source) -> list[dict[str, Any]]:
                     "c": [_pick(c, "chapter", "chapter_title", "before", "now", "url") for c in budget["chapters"]], "f": (m.get("staff") or {}).get("fte") or {},
                     "a": [[a["title"], a["document_url"], (a["conclusions"] or [{"text": ""}])[0]["text"]] for a in m["audits"]], "h": (brief.get("headline") or {}).get("text"),
                     "on": brief.get("edited_on") or brief.get("written_on"), "by": brief.get("generated_by"),
-                    "k": [[d["title"], d["when"], (d.get("why") or {}).get("text", ""), [_pick(o, "title", "field", "gives", "costs") for o in d["options"]], rests_on(d, brief)]
+                    "k": [[d["title"], d["when"], (d.get("why") or {}).get("text", ""), [_pick(o, "title", "field", "gives", "costs") for o in d["options"]], _on_the_web(rests_on(d, brief))]
                           for d in brief.get("decisions", [])],
                     "ap": budget["apart"]})
     return out
