@@ -402,11 +402,16 @@ const THUMB = {
         : THUMB.groups);
     return t;
   };
+/* Bills and rules from the EU wait for something: their days are not days the clock has passed, so there is nothing to play */
+const waiting = () => vis.length > 0 && vis.every((r) => r.wait);
 function mark() {
   keep();
+  if (waiting()) playing = false;
+  $("play").parentElement.hidden = waiting();
   next();
   sign2($("play"), playing ? "pause" : "play", playing ? "Pause" : S.t < S.to && S.t > S.from ? "Fortsett" : "Spill av");
-  const n = vis.reduce((n, r) => n + (lit(r) && !r.still ? 1 : 0), 0);
+  const n = vis.reduce((n, r) => n + (lit(r) && !r.still ? 1 : 0), 0),
+    dated = vis.filter((r) => r.wait && r.due != null).length;
   $("now").replaceChildren(
     el("b", {}, A.measures ? A.yr(S.t) : A.yearly ? iso(S.t).slice(0, 4) : say(S.t)),
     A.clk === "work"
@@ -425,6 +430,10 @@ function mark() {
                 : nf(vis.length) + " yrker"
               : vis.length && vis.every((r) => r.still)
                 ? ""
+                : waiting()
+                  ? dated
+                    ? nf(dated) + " lovforslag har en dato foran seg"
+                    : ""
                 : nf(n - (A.only ? vis.filter((r) => r.wait).length : 0)) +
                   (ahead()
                     ? " endringer fram til " + short(S.to)
@@ -487,7 +496,7 @@ function mark() {
               detail();
             }
             if ((isFolk() || isFM()) && !A.sim && !A.yearly.includes("2050")) setMeasure("old");
-            if (A.id !== "tvillingen") {
+            if (A.id !== "tvillingen" && !A.sim) {
               S.t = nowT();
               S.tf = null;
             }

@@ -1494,7 +1494,9 @@ const near = (e) => {
     d = 1e9;
   for (const p of pos.values())
     if (p.a > 0.4 && p.row) {
-      const q = Math.hypot(p.x - x, p.y - y) - p.r;
+      const q = p.bar
+        ? Math.max(Math.abs(p.x - x) - p.bar[0] / 2, Math.abs(p.y - y) - p.bar[1] / 2)
+        : Math.hypot(p.x - x, p.y - y) - p.r;
       if (q < d) {
         d = q;
         m = p.row;

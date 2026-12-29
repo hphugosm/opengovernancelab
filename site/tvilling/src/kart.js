@@ -1121,9 +1121,11 @@ function drawMap(now) {
                 GEO().fmt(b[i - 1]),
       ]);
     }
-  if (S.over.has("zone")) items.length = 0;
-  for (const k in KR) if (S.over.has(k) && mapCode()) items.splice(0, items.length, ...krLegend(k));
+  if (S.over.has("zone") || hazOnly()) items.length = 0;
+  const kr = krOn();
+  if (kr) items.splice(0, items.length, ...krLegend(kr));
   if (W < 520 && items.length === 6) items.splice(1, 4, items[3]);
+  if (kr) items.unshift([null, krName(kr)]);
   for (const k of S.over)
     if (KR[k]) continue;
     else if (k === "oil") items.push([C.oil, "Mest olje"], [C.gas, "Mest gass"]);
@@ -1142,9 +1144,11 @@ function drawMap(now) {
   g.fill();
   g.globalAlpha = 1;
   items.forEach(([c, w], i) => {
-    g.fillStyle = c;
-    g.fillRect(18, ly + 2 + i * 18, 20, 13);
-    write(w, 46, ly + 13 + i * 18, { z: 13, w: 152, halo: C.panel });
+    if (c) {
+      g.fillStyle = c;
+      g.fillRect(18, ly + 2 + i * 18, 20, 13);
+    }
+    write(w, c ? 46 : 18, ly + 13 + i * 18, { b: !c, z: 13, w: c ? 152 : 180, halo: C.panel });
   });
   if (cam && !panels.length) {
     const km = [1, 2, 5, 10, 20, 50, 100, 200, 500].filter((n) => n * 1000 * cam.k < 130).pop() || 1,

@@ -1168,7 +1168,7 @@ function moreViews() {
   add2("lovlab", ["groups", "tree"]);
   add2("skjemaer", ["groups"]);
   add2("departement", ["groups"], [...all, "work"]);
-  add2("kommune", ["bars", "tree"]);
+  add2("kommune", ["tree"]);
   add2("lover", ["stream", "stack", "tree"]);
   add2("lovendringer", ["stream"]);
   add2("feil", ["tree"]);
