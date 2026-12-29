@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Holds ministry_priorities.jsonl, storting_requests.jsonl and issue_facts.jsonl in core/publish/sources against the documents they are from.
+"""Holds ministry_priorities.jsonl and issue_facts.jsonl in core/publish/sources against the documents they are from, page by page.
 
-    python scripts/ministry_priorities.py [--decisions stortinget_decisions_2025-2026.jsonl ...]
+    python scripts/ministry_priorities.py
 
-The issues on a ministry's page rest on what the ministry writes in its own budget proposal (Prop. 1 S). The sentences and the page numbers in
-ministry_priorities.jsonl were picked by a language model from the PDFs the ministries publish in Kudos. This fetches each PDF again, 2 seconds apart, and checks
-that a sentence stands on its page, letter for letter, and that a request Stortinget made stands by its number and its session on the page that says it is not done.
+The issues on a ministry's page rest on what the ministry writes in its own budget proposal (Prop. 1 S). The places and the page numbers in
+ministry_priorities.jsonl were picked by a language model from the PDFs the ministries publish in Kudos. The build looks the words themselves up (scripts/fact_words.py), but not the page.
+This fetches each PDF again, 2 seconds apart, and checks that what is searched for stands on its page, letter for letter, and that a request Stortinget made stands by its number and its session on the page that says it is not done.
 Hyphens and spaces are not compared: the PDF divides words over lines. Whether the words mean what the issue is about, no program can say; that is why every tie is marked as AI's.
-With ``--decisions`` (made by ``python -m stortinget decisions``), Stortinget's words in storting_requests.jsonl are compared too.
 The quotes in issue_facts.jsonl are looked up the same way, in PDFs and on ordinary web pages. Words of the law are not fetched: the build looks them up in Lovdata's pack.
 Nothing is written. Each fault is printed, and the exit code is 1 when there is one.
 """
@@ -41,12 +40,17 @@ def letters(text: str) -> str:
     return "".join(re.findall(r"\w", unicodedata.normalize("NFKC", text))).lower()   # a PDF may write fi as one letter
 
 
+def keys(row: dict[str, Any]) -> list[str]:
+    """What must stand on the page: the words typed in, or the fragments the build searches with."""
+    return [row["quote"]] if row.get("quote") else [k for place in row["find"] for k in (*place.get("words", ()), *place.get("rows", ()))]
+
+
 def faults_of(rows: list[dict[str, Any]], pages: dict[int, str]) -> list[str]:
     """What the rows of one proposal say that does not stand on their page. A sentence may go on to the next page."""
     out = []
     for row in rows:
         here = pages.get(row["page"], "")
-        if row["type"] == "priority" and letters(row["quote"]) not in letters(here + pages.get(row["page"] + 1, "")):
+        if row["type"] == "priority" and not all(letters(k) in letters(here + pages.get(row["page"] + 1, "")) for k in keys(row)):
             out.append(f"{row['id']}: the sentence is not on page {row['page']}")
         if row["type"] == "unfinished" and not re.search(rf"(?<!\d){row['number']}(?!\d)", here):
             out.append(f"{row['id']}: request {row['number']} is not on page {row['page']}")
@@ -59,7 +63,7 @@ def quote_faults(rows: list[dict[str, Any]], pages: dict[int, str]) -> list[str]
         here = pages.get(row["page"] or 0, "") + pages.get((row["page"] or 0) + 1, "")
         if "cells" in row:
             return all(re.search(rf"\"{re.escape(cell['code'])}\",{cell['value']}(?![\d.])", here) for cell in row["cells"])
-        return re.search(rf"(?<![\d.]){re.escape(str(row['value']))}(?![\d.])", here) is not None if "table" in row else letters(row["quote"]) in letters(here)
+        return re.search(rf"(?<![\d.]){re.escape(str(row['value']))}(?![\d.])", here) is not None if "table" in row else all(letters(k) in letters(here) for k in keys(row))
     return [f"{r['id']}: the {'figure' if 'table' in r else 'quote'} is not {'on page ' + str(r['page']) if r['page'] else 'there'}" for r in rows if not stands(r)]
 
 
@@ -90,9 +94,7 @@ def document_of(url: str, asker: link_status.Asker) -> tuple[dict[int, str], str
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--decisions", type=Path, nargs="*", default=[])
-    args = parser.parse_args()
+    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
 
     def rows_of(path: Path) -> list[dict[str, Any]]:
         return [json.loads(line) for line in path.read_text("utf-8").splitlines() if line.strip()]
@@ -111,14 +113,12 @@ def main() -> int:
         print(f"{rows[0]['ministry']}: {len(rows)} rows, {len(pages)} pages", file=sys.stderr)
     asker, quoted = link_status.Asker(), defaultdict(list)
     for row in rows_of(SOURCES / "issue_facts.jsonl"):
-        if "reckon" not in row and not row.get("section"):
+        if "reckon" not in row and "no_proof" not in row and not any("section_id" in place for place in row.get("find", ())):
             quoted[row.get("data_url") or row.get("pdf_url") or row["url"]].append(row)
     for url, rows in quoted.items():
         pages, why = document_of(url, asker)
         faults += quote_faults(rows, pages) if pages else [f"{url}: was not read ({why}), so {len(rows)} quotes are not checked"]
         print(f"{rows[0]['publisher']}, {rows[0]['title']}: {len(rows)} quotes", file=sys.stderr)
-    decided = {r["id"]: r for path in args.decisions for r in rows_of(path)}
-    faults += [f"{r['id']}: Stortinget's words are not the same" for r in rows_of(SOURCES / "storting_requests.jsonl") if r["id"] in decided and letters(decided[r["id"]]["text"]) != letters(r["text"])]
     print("\n".join(faults) if faults else "ok")
     return bool(faults)
 

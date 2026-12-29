@@ -236,9 +236,13 @@ const SOURCE_PAGES = [
   ["norskpetroleum", "Norskpetroleum.no", "https://www.norskpetroleum.no/"],
   ["nve-kraftmarkedsanalyse", "NVE, langsiktig kraftmarkedsanalyse", "https://www.nve.no/energi/analyser-og-statistikk/langsiktig-kraftmarkedsanalyse/"],
   ["statnett", "Statnett, langsiktig markedsanalyse", "https://www.statnett.no/planer-for-stromnettet/langsiktig-markedsanalyse/"],
+  ["fiskeridir", "Fiskeridirektoratet, statistikk", "https://www.fiskeridir.no/statistikk-tall-og-analyse"],
+  ["dirmin", "Direktoratet for mineralforvaltning, Harde fakta", "https://www.dirmin.no/hardefakta"],
   ["folkehelsestatistikk", "Helsedirektoratet, folkehelsestatistikk", "https://statistikk.fhi.no/nokkel"],
   // Several documents from several publishers: a page that shows them names each with its own link (circularsOf in lists.js), and this is where all of them are listed.
   ["kommune_own_sites", "Kommunenes egne nettsteder", "https://github.com/yazzamanz/opengovernancelab/blob/main/core/publish/sources/kommune_sources.jsonl"],
+  // SIM Norge's figures read by hand: several bodies, each linked at its figure, and this is where all of them are listed.
+  ["public bodies' own pages", "Andre offentlige organer, med lenke ved hvert tall", "https://github.com/yazzamanz/opengovernancelab/blob/main/core/publish/sources/simulator_figures.json"],
   ["circulars_read", "Rundskriv og veiledere lest av KI", "https://github.com/yazzamanz/opengovernancelab/blob/main/docs/lab/2026-12-22-circular-requirements.md"],
 ];
 const sourcePage = source => SOURCE_PAGES.find(([key]) => String(source || "").includes(key)) || null;
@@ -417,6 +421,9 @@ function fetchPart(name) {
 // A law that is passed and not in force is never shown as current law without these words beside it.
 const IT = { law: ["loven", "Loven"], forskrift: ["forskriften", "Forskriften"] };
 const itOf = d => IT[d.kind] || ["dokumentet", "Dokumentet"];
+// A section with no EU act of its own can stand in a document that says it carries some out (issue #1029). `n` is how many; null when there are none.
+const documentCarriesOut = (d, n) => !n ? null : itOf(d)[1] + " sier selv at den gjennomfører " + number(n) + (n === 1 ? " EU-rettsakt. Vi vet ikke om den har noe med paragrafen å gjøre." : " EU-rettsakter. Vi vet ikke hvilke av dem paragrafen gjelder.");
+const euListOf = d => link("document/" + enc(d.id) + "/eu", "Se EU-rettsaktene " + itOf(d)[0] + " lenker til");
 const kindOfId = id => String(id || "").startsWith("law:") ? "law" : "forskrift";
 // A decree in Norsk Lovtidend can have set the law in force while the field lags (issue #283): decree is {state, date, in_part}.
 // "set" replaces the words "ikke i kraft"; "ahead" gives the date the field lacks. Neither says that the whole law is meant.

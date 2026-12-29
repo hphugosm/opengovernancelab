@@ -1,4 +1,4 @@
-"""Oil and gas, and electricity, year by year, with the publishers' own forecasts, as tables (issue #1120). What they are: ``ogl_publish.referenceseries``.
+"""Oil and gas, electricity, fish and minerals, year by year, with the publishers' own forecasts, as tables (issue #1120). What they are: ``ogl_publish.referenceseries``.
 
 A source that could not be read leaves its series out and gets a line among what is not here. It never stops the rest of the portal.
 """
@@ -36,7 +36,7 @@ def records_sha256(path: str | Path, source: str) -> str:
 
 def tables(sources: tuple[str, ...]) -> tuple[Table, Table, Table]:
     return (
-        Table(name=own.VALUES, sources=sources, key=("series", "year"), description="Oil and gas, and electricity: one figure for one series and year, measured or the publisher's own forecast. This project makes no forecast.",
+        Table(name=own.VALUES, sources=sources, key=("series", "year"), description="Oil and gas, electricity, fish and minerals: one figure for one series and year, measured or the publisher's own forecast. This project makes no forecast.",
               columns=(Column("series", nullable=False), Column("year", "integer", nullable=False), Column("value", "real", nullable=False), Column("unit", nullable=False),
                        Column("kind", nullable=False, description="measured, or forecast: always the publisher's own"), Column("publisher", nullable=False),
                        Column("url", nullable=False, description="where a person can open it"), Column("read_on", nullable=False, description="the day it was read"))),

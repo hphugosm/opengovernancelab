@@ -92,7 +92,7 @@ def test_the_build_script_passes_every_input_the_build_takes():
     assert '${fact_words[@]+"${fact_words[@]}"}' in call
     call += " ".join(re.findall(r"fact_words=\((--[a-z-]+) ", script))   # passed when the file was made (issue #669)
     assert '${reference[@]+"${reference[@]}"}' in call
-    call += " ".join(re.findall(r"reference=\((--[a-z-]+) ", script))   # passed when at least one of the three sites was read (issue #1120)
+    call += " ".join(re.findall(r"reference=\((--[a-z-]+) ", script))   # passed when at least one of the sites was read (issue #1120)
     assert '${ministries[@]+"${ministries[@]}"}' in call
     call += " ".join(re.findall(r"ministries\+=\((--[a-z-]+) ", script))   # each passed only when its source could be read (issue #634)
     assert '${previews[@]+"${previews[@]}"}' in call
@@ -441,7 +441,7 @@ def test_a_night_without_the_reference_series_goes_on_and_the_log_says_so(tmp_pa
     assert run.returncode == 7 and "--reference-series " in (tmp_path / "read" / "calls.build").read_text("utf-8") and "[reference] nve: 10 series" in run.stdout
     run, _ = _recorded(tmp_path / "failed", fails="reference_series read")
     assert run.returncode == 7, run.stderr
-    assert "--reference-series" not in (tmp_path / "failed" / "calls.build").read_text("utf-8") and "[reference] none of the three sites could be read" in run.stdout
+    assert "--reference-series" not in (tmp_path / "failed" / "calls.build").read_text("utf-8") and "[reference] none of the sites could be read" in run.stdout
 
 
 @needs_bash

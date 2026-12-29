@@ -48,8 +48,8 @@ const dutyList = (() => {
   // each day, latest first and an unknown one last; `of` has the sentence for each section's card.
   function changesOf(rows, changes, refs) {
     const join = list => list.length > 1 ? list.slice(0, -1).join(", ") + " og " + list[list.length - 1] : list.join(""), few = list => join(list.length > 5 ? [...list.slice(0, 5), number(list.length - 5) + " til"] : list);
-    const grouped = (list, key) => [...new Set(list.map(key))].map(k => list.filter(x => key(x) === k)), more = c => (dayWords(c) ? " " + dayWords(c).trim() : ""), dayKey = c => [c.applies_from, c.day_from, ...c.other_days, c.at_once].join("|");
-    const when = (c, names) => c.at_once && !dayUnknown(c) ? (names ? "For " + names + " oppgir noten" : "Noten oppgir") + " ingen dato. " + actSays(c).trim() : (!c.applies_from ? (names ? "For " + names + " er dagen" : "Dagen er") + " ikke kjent."
+    const grouped = (list, key) => [...new Set(list.map(key))].map(k => list.filter(x => key(x) === k)), more = c => (dayWords(c) ? " " + dayWords(c).trim() : ""), dayKey = c => [c.applies_from, c.day_from, ...c.other_days, ...(c.effect_from || []), ...(c.effect_words || []), c.at_once].join("|");
+    const when = (c, names) => c.at_once && !dayUnknown(c) && !effectWords(c) ? (names ? "For " + names + " oppgir noten" : "Noten oppgir") + " ingen dato. " + actSays(c).trim() : (!c.applies_from ? (names ? "For " + names + " er dagen" : "Dagen er") + " ikke kjent."
       : (names ? "For " + names + (notBegun(c.applies_from) ? " trer endringen i kraft " : " gjelder endringen fra ") : "Endringen" + (notBegun(c.applies_from) ? " trer i kraft " : " gjelder fra ")) + day(c.applies_from) + ".") + more(c);
     return grouped(changes, c => c.act_id).map(all => {
       const act = all[0].act_href ? changeWords("law", all[0].act_href) : "en annen lov", own = all.filter(c => c.roles.includes("amending_act")), hit = rows.flatMap(r => own.filter(c => c.section_id === r.id).map(c => ({ ...c, number: r.number })));

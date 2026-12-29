@@ -14,7 +14,7 @@
 // On each route:
 //   named     the sources of the view stand under its heading, and each is a link.
 //   itself    a page about one law, regulation, section, form, decision or EU act has a link to that very thing, not only to
-//             the publisher's front page. In Utforsk every window over a change, and the details of one law, one regulation and one guidance document, are opened.
+//             the publisher's front page. In Utforsk every window over a change is opened, and for one law, one regulation and one guidance document both the panel and the window with its details.
 //   visible   that link is drawn and not folded away.
 //   address   a link to a law or regulation at Lovdata (ELI) is the one the build holds for that document. It is compared with
 //             the build's own file, since lovdata.no is never asked by a program (AGENTS.md rule 2).
@@ -64,7 +64,7 @@ async function open(context, address, at) {
   return page;
 }
 
-// Utforsk has its sources in windows and in the details beside the pyramid, so each is opened as a reader would.
+// Utforsk has its sources in windows and in the panel beside the pyramid, so each is opened as a reader would.
 async function utforsk(page, windows) {
   const seen = [];
   const take = async (where, root, elsewhere = false) => { await windows(", in " + where); seen.push({ where, elsewhere, links: await page.evaluate(linksIn, root), text: await page.evaluate(r => document.querySelector(r).textContent.replace(/\s+/g, " ").trim().slice(0, 80), root) }); };
@@ -81,9 +81,14 @@ async function utforsk(page, windows) {
     await page.evaluate(() => { location.hash = "utforsk/tabell"; });
     await page.waitForSelector("#xp-ttype", { state: "visible", timeout: 30000 });
     if (!await page.evaluate(t => { const s = document.querySelector("#xp-ttype"); if (![...s.options].some(o => o.value === t)) return false; s.value = t; s.dispatchEvent(new Event("change", { bubbles: true })); return true; }, type)) continue;
-    await page.evaluate(() => document.querySelector("#xp-table [data-go]").click());
-    await page.waitForSelector("#xp-pback", { state: "visible", timeout: 30000 });
-    await take("the details of a «" + type + "»", "#xp-ppanel", type === "Veiledning");
+    const name = await page.evaluate(() => { const b = document.querySelector("#xp-table [data-go]"); b.click(); return b.textContent; });
+    // The panel beside the pyramid says whose it is, and its button opens the window with everything about it.
+    await page.waitForFunction(n => { const h = document.querySelector("#xp-ppanel #xp-pname"); return h && h.textContent === n; }, name, { timeout: 30000 });
+    await take("the panel of a «" + type + "»", "#xp-ppanel", type === "Veiledning");
+    await page.evaluate(() => document.querySelector("#xp-ppanel [data-pmore]").click());
+    await page.waitForSelector("#xp-modal .dlg", { state: "visible", timeout: 30000 });
+    await take("the details of a «" + type + "»", "#xp-modal .dlg", type === "Veiledning");
+    await page.evaluate(() => document.querySelector("#xp-mclose").click());
   }
   return seen;
 }

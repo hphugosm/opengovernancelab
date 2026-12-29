@@ -19,6 +19,12 @@ const ministryIssues = (() => {
   const order = (rows, on = KEYS) => [...rows].sort((a, b) => met(b, on) - met(a, on) || b.amount - a.amount || (a.issue < b.issue ? -1 : 1));
   const listed = (rows, on = KEYS) => order(rows, on).filter(r => met(r, on) >= Math.max(1, Math.min(FEWEST, on.length))).slice(0, MOST);
   const quote = words => "«" + words + "»", kroners = n => kroner(n / 1000);
+  // What a source says, in its own words as the build found them there, or in plain words why they are missing (issue #1103).
+  const wordsOf = said => said.passages.map(quote).join(" "), unread = said => NO_PROOF[said.no_proof] || "Vi mangler ordene fra kilden her.";
+  const words = said => said.passages.length ? wordsOf(said) : [el("strong", {}, PROOF.none + ". "), unread(said)];
+  const TYPED = " KI leste ordene der. Programmet som henter kildenes ord, spør ikke regjeringen.no, så ordene er ikke hentet på nytt.";
+  const readOn = said => said.passages.length && said.read_on ? " (lest " + day(said.read_on) + ")" : "";
+  const NOT_DONE = " skriver at rapporteringen om vedtaket ikke er avsluttet: ", LAWS = "KI har valgt lovene. Vi viser ikke hvilken paragraf valget bygger på.";
   const session = s => s.replace("-", "–");
 
   function auditSign(name, row, m) {
@@ -27,7 +33,7 @@ const ministryIssues = (() => {
       a.conclusions.length > 1 ? el("details", {}, el("summary", {}, "Vis " + number(a.conclusions.length - 1) + " funn til"), el("ul", {}, a.conclusions.filter((c, i) => i !== first).map(c => el("li", {}, ministry.said(c))))) : null); });
   }
   function stortingSign(row) {
-    const one = r => [quote(r.text), " ", outside(r.url, "Vedtak " + r.number + " (" + session(r.session) + ")"), ", " + day(r.decided) + ".", r.unfinished ? [" " + r.unfinished.ministry + " skriver at arbeidet ikke er ferdig: ", outside(r.unfinished.url, r.unfinished.title), ", side " + r.unfinished.page + "."] : null];
+    const one = r => [words(r), " ", outside(r.url, "Vedtak " + r.number + " (" + session(r.session) + ")"), ", " + day(r.decided) + readOn(r) + ".", r.unfinished ? [" " + r.unfinished.ministry + NOT_DONE, words(r.unfinished), " ", outside(r.unfinished.url, r.unfinished.title), ", side " + r.unfinished.page + readOn(r.unfinished) + "."] : null];
     const [first, ...rest] = row.requests;
     return !first ? null : el("li", {}, el("strong", {}, "Stortinget har bedt om: "), one(first), rest.length ? el("details", {}, el("summary", {}, "Vis " + number(rest.length) + " vedtak til"), el("ul", {}, rest.map(r => el("li", {}, one(r))))) : null);
   }
@@ -47,12 +53,12 @@ const ministryIssues = (() => {
   function changeSign(row, m) {
     const at = Object.fromEntries((m.lines || []).map(l => [l.id, l]));
     return row.lines.filter(x => at[x.id]).map(x => { const l = at[x.id]; return el("li", {}, el("strong", {}, l.title + ": "), ministry.amountOf(l, x.value) + " i " + x.year + ". Endring fra " + x.from_year + ": " + signed(x.since, n => pct(n)) + ".",
-      x.ahead_year ? " Fram til " + x.ahead_year + ": " + signed(x.until, n => pct(n)) + (l.kind === "right" ? ", etter SSBs framskriving. " : ". Det er vårt regnestykke, ikke en prognose. ") : " ", outside(l.url, "SSB, tabell " + l.table), "."); });
+      x.ahead_year ? " Fram til " + x.ahead_year + ": " + signed(x.until, n => pct(n)) + (l.kind === "right" ? ", etter SSBs framskriving. " : ". Det er vårt regnestykke, ikke en prognose. ") : " ", outside(l.url, "SSB, tabell " + l.table), ".", kiExact(x)); });
   }
-  const prioritySign = row => !row.priority ? null : el("li", {}, el("strong", {}, "Departementet skriver selv: "), quote(row.priority.quote), " ", outside(row.priority.url, row.priority.title), ", side " + row.priority.page + " i PDF-en.");
+  const prioritySign = row => !row.priority ? null : el("li", {}, el("strong", {}, "Departementet skriver selv: "), words(row.priority), " ", outside(row.priority.url, row.priority.title), ", side " + row.priority.page + " i PDF-en" + readOn(row.priority) + ".");
 
   // What a choice between plans rests on: AI's points, each with the figures and quotes under it. A figure is the source's own, or says how we worked it out.
-  const factLine = f => el("li", {}, el("strong", {}, f.what + ": "), f.figure ? f.figure + ". " : "", f.how ? "Vårt regnestykke: " + f.how + ". " : [f.quote ? quote(f.quote) + " " : "", outside(f.url, f.publisher + ", " + f.title), f.page ? ", side " + f.page + " i PDF-en. " : ". "], f.note || "");
+  const factLine = f => el("li", {}, el("strong", {}, f.what + ": "), f.figure ? f.figure + ". " : "", f.how ? "Vårt regnestykke: " + f.how + ". " : [f.retold ? [kiTag("fakta"), " " + f.retold.text, kiBeside(f.retold), " "] : "", f.passages.length || f.no_proof ? [words(f), " "] : "", outside(f.url, f.publisher + ", " + f.title), (f.page ? ", side " + f.page + " i PDF-en" : "") + readOn(f), (f.also || []).map(a => [". Se også ", outside(a.url, a.title)]), ".", f.typed_in ? TYPED : "", kiExact(f), " "], f.note || "");
   const sources = row => !(row.sources || []).length ? null : [el("h4", {}, "Flere kilder bak teksten"), el("p", { class: "soft" }, "KI har brukt dem i begrunnelsen eller forslagene. De teller ikke som tegn."), el("ul", { class: "di-facts" }, row.sources.map(factLine))];
   const topics = row => !(row.topics || []).length ? null : [el("h4", {}, "Grunnlaget for valget"), el("p", { class: "soft" }, "KI har skrevet punktene og valgt kildene under hvert av dem."),
     row.topics.map(t => el("details", { class: "di-topic" }, el("summary", {}, t.title), el("div", { class: "d-in" }, t.points.map(p => [el("p", {}, kiTag(p.kind), " ", p.text), el("ul", { class: "di-facts" }, p.facts.map(factLine))]),
@@ -69,7 +75,7 @@ const ministryIssues = (() => {
         el("h4", {}, "Måter å løse det på, fra ulike fag"), el("ul", { class: "ki-options" }, row.ways.map(w => el("li", {}, el("p", {}, kiTag("forslag"), " ", el("span", { class: "ki-field" }, w.field + ": "), el("strong", {}, w.what)),
           el("p", {}, el("strong", {}, "For: "), w.gives), el("p", {}, el("strong", {}, "Mot: "), w.costs), w.needs ? el("p", {}, el("strong", {}, "Dette må stemme: "), w.needs) : null))),
         sources(row), topics(row),
-        row.laws.length ? el("p", {}, el("strong", {}, "Lover og regler det gjelder: "), row.laws.map((l, i) => [i ? " · " : "", link("document/" + enc(l.document_id), l.title)])) : null)),
+        row.laws.length ? el("p", {}, el("strong", {}, "Lover og regler det gjelder: "), row.laws.map((l, i) => [i ? " · " : "", link("document/" + enc(l.document_id), l.title)]), ". " + LAWS) : null)),
       el("p", { class: "go" }, link("arbeidsbenk/departement/" + enc(name) + "/" + enc(row.task === "kommunekrav" ? row.task : matterOf(row)), row.task === "kommunekrav" ? "Lag et oppdrag om krav til kommunene" : "Lag et notat eller et oppdrag om dette")));
   }
 
@@ -95,5 +101,5 @@ const ministryIssues = (() => {
         el("p", { class: "soft" }, "En sak må ha minst to tegn. Et tegn viser hvem som har pekt på saken, ikke hvor viktig den er. Det er KI som har koblet kildene til sakene, og det kan være feil. Vi vet ikke hva departementet har gjort etterpå.")),
       said, list, first.length < MOST ? el("p", { class: "soft" }, "Listen har færre enn ti saker fordi vi ikke fant to tegn for flere.") : null, others);
   }
-  return { draw, order, listed, matterOf, lacksOf, paid, postName, NO_POST, factLine, SIGNS };
+  return { draw, order, listed, matterOf, lacksOf, paid, postName, NO_POST, NOT_DONE, LAWS, TYPED, factLine, wordsOf, unread, SIGNS };
 })();

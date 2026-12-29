@@ -14,12 +14,14 @@ VALUES, SERIES, GAP = "reference_series", "reference_series_about", "reference_s
 MEASURED, FORECAST = "measured", "forecast"
 SECTORS = {"oil_gas": "Olje og gass", "electricity": "Strøm", "fish_farming": "Fiskeoppdrett", "fishing": "Fiske", "minerals": "Mineraler"}
 SSB = "ssb"
-SOURCES = {"norskpetroleum": ("oil_gas", "Norskpetroleum.no"), SSB: ("electricity", "SSB"), "nve": ("electricity", "NVE"), "statnett": ("electricity", "Statnett")}
+SOURCES = {"norskpetroleum": ("oil_gas", "Norskpetroleum.no"), SSB: ("electricity", "SSB"), "nve": ("electricity", "NVE"), "statnett": ("electricity", "Statnett"), "fiskeridir": ("fishing", "Fiskeridirektoratet"),
+           "dirmin": ("minerals", "Direktoratet for mineralforvaltning")}
 INPUT_SOURCES = {"nve": "nve-kraftmarkedsanalyse"}   # the name the pages know a source by, where it is another (SOURCE_PAGES in core.js and plainpages.py)
 PAGES = {"norskpetroleum": "https://www.norskpetroleum.no/", SSB: "https://www.ssb.no/statbank/table/08307", "nve": "https://www.nve.no/energi/analyser-og-statistikk/langsiktig-kraftmarkedsanalyse/",
-         "statnett": "https://www.statnett.no/planer-for-stromnettet/langsiktig-markedsanalyse/"}
+         "statnett": "https://www.statnett.no/planer-for-stromnettet/langsiktig-markedsanalyse/", "fiskeridir": "https://www.fiskeridir.no/statistikk-tall-og-analyse", "dirmin": "https://www.dirmin.no/hardefakta"}
 
 # SSB's lines (``ssb_pxweb.reference``): the picture they belong in, what a reader calls them, and what a reader must know.
+_ENDED = "SSB sluttet med disse tallene etter 2019. De kommer fra Fiskeridirektoratet, som har årene etter. De to har litt ulike tall for noen av de samme årene."
 _FIVE = "Før 1960 har SSB bare tall for 1950 og 1955."
 FROM_SSB: dict[str, tuple[str, str, str | None]] = {
     "production": ("power-production", "Strøm laget i Norge", _FIVE),
@@ -35,15 +37,20 @@ FROM_SSB: dict[str, tuple[str, str, str | None]] = {
     "petroleum": ("power-users", "Olje- og gassnæringen", None),
     "transport": ("power-users", "Transport og lagring", "Strøm til biler som lades hjemme, er ikke med her."),
     "information": ("power-users", "Informasjon og kommunikasjon", "Datasentre er ikke skilt ut."),
+    "salmon": ("farmed", "Oppdrettslaks, solgt", _ENDED),
+    "trout": ("farmed", "Regnbueørret fra oppdrett, solgt", _ENDED),
 }
+FARMED = ("salmon", "trout")
 # What issue #1120 asked for and this table does not have, with why, and where a person can look.
 GAPS: tuple[dict[str, str], ...] = (
     {"id": "oil-gas-fields", "sector": "oil_gas", "title": "Tall for hvert felt", "text": "Sokkeldirektoratet har produksjon og reserver for hvert felt. Vi har bare tatt med tallene for hele sokkelen.", "url": "https://factpages.sodir.no/no/field"},
     {"id": "power-by-day", "sector": "electricity", "title": "Strøm dag for dag", "text": "Statnett viser produksjon og forbruk for hver dag. Her har vi bare med hele år, og de er fra SSB.",
      "url": "https://www.statnett.no/for-aktorer-i-kraftbransjen/tall-og-data-fra-kraftsystemet/"},
-    {"id": "fish-farming", "sector": "fish_farming", "title": "Fiskeoppdrett", "text": "Vi har ikke hentet inn tallene ennå. SSB har dem til og med 2019, og Fiskeridirektoratet har årene etter.", "url": "https://www.ssb.no/statbank/table/07326"},
-    {"id": "fishing", "sector": "fishing", "title": "Fiske", "text": "Vi har ikke hentet inn tallene ennå. Fiskeridirektoratet har statistikk over fangsten.", "url": "https://www.fiskeridir.no/statistikk-tall-og-analyse"},
-    {"id": "minerals", "sector": "minerals", "title": "Mineraler", "text": "Vi har ikke hentet inn tallene ennå. Direktoratet for mineralforvaltning har dem i «Harde fakta om mineralnæringen».", "url": "https://www.dirmin.no/hardefakta"},
+    {"id": "fish-farming-ahead", "sector": "fish_farming", "title": "Anslag framover", "text": "Vi har ikke funnet et anslag for årene som kommer hos Fiskeridirektoratet.", "url": "https://www.fiskeridir.no/statistikk-tall-og-analyse/data-og-statistikk-om-akvakultur"},
+    {"id": "fishing-ahead", "sector": "fishing", "title": "Anslag framover", "text": "Vi har ikke funnet et anslag for fangsten. Kvotene for neste år sier hvor mye det er lov å fiske, ikke hvor mye noen venter blir fisket, så de er ikke med.", "url": "https://www.fiskeridir.no/yrkesfiske"},
+    {"id": "fish-stocks", "sector": "fishing", "title": "Hvor mye fisk det er i havet", "text": "Fiskeridirektoratet viser hvor store bestandene er. De tallene er regnet ut av forskere og ikke målt, så de er ikke med her.", "url": "https://www.fiskeridir.no/statistikk-tall-og-analyse/data-og-statistikk-om-yrkesfiske/fiskebestander"},
+    {"id": "minerals-before", "sector": "minerals", "title": "Årene før 2016", "text": "Filene fra Direktoratet for mineralforvaltning har de siste ti årene. Eldre tall står i rapportene fra hvert år, og dem har vi ikke lest.", "url": "https://www.dirmin.no/hardefakta"},
+    {"id": "minerals-ahead", "sector": "minerals", "title": "Anslag framover", "text": "Vi har ikke funnet et anslag for årene som kommer hos Direktoratet for mineralforvaltning.", "url": "https://www.dirmin.no/kunnskap-og-statistikk"},
 )
 
 
@@ -55,7 +62,7 @@ def ssb_series(records: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
         r = lines.get(name)
         values = [{"year": int(y), "value": v, "kind": MEASURED} for y, v in sorted(r["years"].items()) if v is not None] if r else []
         if values:
-            found.append({"id": f"ssb-{name}", "source": SSB, "sector": "electricity", "group": group, "title": title, "unit": r["unit"], "publisher": "Statistisk sentralbyrå",
+            found.append({"id": f"ssb-{name}", "source": SSB, "sector": "fish_farming" if name in FARMED else "electricity", "group": group, "title": title, "unit": r["unit"], "publisher": "Statistisk sentralbyrå",
                           "page": f"https://www.ssb.no/statbank/table/{r['table']}", "data_url": r["provenance"]["source_url"], "scenario": None, "edition": f"oppdatert {_day(r['provenance']['table_updated'])}",
                           "note": note, "summed": None, "read_on": r["provenance"]["retrieved_at"][:10], "values": values})
     return found

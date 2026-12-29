@@ -72,8 +72,8 @@ def test_a_ministry_with_no_storting_decision_is_not_said_to_have_one():
     """One ministry's count: the note says what the file holds, and never that this ministry's count holds each kind (most have no STV)."""
     core, lists = ((SITE / "src" / name).read_text("utf-8") for name in ("core.js", "lists.js"))
     hold = core[core.index("const REGULATIONS_HOLD"):].split("\n", 1)[0]
-    start = lists.index("function ministryLaws(")
-    code = lists[start:lists.index("\n}\n", start) + 3]
+    start = lists.index("const laterFound")   # ministryLaws and the helpers over it
+    code = lists[start:lists.index("\n}\n", lists.index("function ministryLaws(")) + 3]
     m = {"laws": 1, "regulations": 1, "law_duty_candidates": None, "documents": []}
     script = ("const number = String, el = (tag, attrs, ...kids) => kids.flat(9).join('');\n" + hold + "\n" + code +
               f"console.log(ministryLaws({json.dumps(m)}, 'Kunnskapsdepartementet')[0])")

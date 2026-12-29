@@ -31,7 +31,7 @@ ROWS = [{"id": "arbeid", "what": "Saksbehandling i etaten", "value": 1200, "unit
         {"id": "regnet", "what": "SSBs tall for saksbehandlere", "value": 30.8, "unit": "prosent", **SAID, "quote": "et potensial på 30,8 prosent"},
         {"id": "loenn", "what": "Lønn", "value": 5000, "unit": "millioner kroner", **CELL}, {"id": "folk", "what": "Årsverk", "value": 5, "unit": "tusen årsverk", **CELL},
         {"id": "pris", "what": "Ett årsverk", "reckon": {"op": "per", "of": ["loenn", "folk"]}, "unit": "kroner per årsverk", "note": None}]
-HELD = Facts(ROWS, lambda section: None)
+HELD = Facts(ROWS)
 ASSUMED = {"shares": {"low": 5, "mid": 10, "high": 20}, "basis": "Ingen har målt det.", "facts": ["regnet", "loenn", "folk", "pris"], "cost": "pris"}
 WORK = {"id": "vedtak", "agency": "Prøveetaten", "title": "Lettere saksbehandling", "what": "La et program hente opplysningene.", "gives": "Køen blir kortere.", "human": "Et menneske avgjør saken.", "against": "Mange saker krever skjønn.",
         "facts": ["arbeid"], "parts": [{"size": "arbeid", "share": "regnet"}], "lacks": None}
@@ -119,7 +119,7 @@ def test_the_box_says_what_is_measured_what_is_assumed_and_what_follows(served):
 
 
 def test_the_work_in_the_repository_is_marked_and_holds():
-    facts = Facts(lines_of(FACTS_FILE), lambda section: None)
+    facts = Facts(lines_of(FACTS_FILE))
     drafts = [d for d in lines_of(DRAFTS) if d["kind"] == KIND]
     rows, refused = rows_of(drafts, facts)
     assert sorted(d["ministry"] for d in drafts) == sorted(MINISTRIES) and refused == [] and all(marking_faults(d) == [] for d in drafts)

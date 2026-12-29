@@ -1,11 +1,13 @@
 // ---- the workbench for a form's owner (issue #163): from one form to a message that corrects its legal basis ------------------------
 // #arbeidsbenk/skjema lists the forms of one agency, #arbeidsbenk/skjema/etat-<number> is the way straight to an agency, and
-// #arbeidsbenk/skjema/<form> is one form. A basis that is not in the data is told as that and never as repealed, and a form is never
-// said to be without a basis. The ways to solve it are the same for every form; AI has written nothing here, so what speaks for and
+// #arbeidsbenk/skjema/<form> is one form. A basis that is not in the data is told as that and never as repealed: where an act
+// says in its own words that it repeals it, those words are shown with the act (issue #1014). A form is never said to be without a basis.
+// The ways to solve it are the same for every form; AI has written nothing here, so what speaks for and
 // against each is the reader's to write.
 const formMessage = (() => {
   const FACT = "Fakta", FOUND = "Funnet av et program", SUM = "Regnestykke fra Forvaltningstvilling Norge", OWN = "Vår tekst", NAMED = 5;
   const WAYS = [["same", "Fortsette som i dag"], ["correct", "Rette hjemmelen i registeret"], ["share", "Spørre én gang, sammen med en annen etat"], ["simplify", "Forenkle skjemaet"], ["end", "Avvikle skjemaet"]];
+  const NOT_REPEALED = "At en hjemmel ikke finnes i dataene, betyr ikke at den er opphevet, eller at skjemaet er uten hjemmel.", STILL_A_BASIS = "At en hjemmel oppheves, betyr ikke at skjemaet er uten hjemmel. En nyere lov eller forskrift kan gi hjemmelen i dag.";
   const filled = text => text.trim() !== "";
   const written = l => [l.title_as_written ? "«" + l.title_as_written + "»" : "", l.reference_as_written ? "«" + l.reference_as_written + "»" : ""].filter(Boolean).join(", ") || "en hjemmel uten navn";
   // The document the register's reference leads to, as it is cited. A basis is looked up by this and never by its name: an act of today often
@@ -33,14 +35,19 @@ const formMessage = (() => {
     const outside = once(own.filter(l => !l.to_id && statedAct(l).sure), l => l.to_document_id), bare = once(own.filter(l => !l.to_id && l.to_document_id && !statedAct(l).sure), l => l.to_document_id), unread = once(own.filter(l => !l.to_id && !l.to_document_id), nameOf), missing = [...outside, ...bare, ...unread], placed = once(own.filter(l => l.to_id), l => l.to_id);
     const placeName = l => l.to_kind === "section" && l.section_number ? sectionHead(l.section_number) + " i " + docName(l.to_document_title, l.to_document_short_title) : docName(l.to_document_title, l.to_document_short_title);
     const titled = l => l.title_as_written ? "«" + l.title_as_written + "»" : written(l);
-    const found = [...outside.map(l => ({ label: FOUND, text: "Registeret viser til " + actOf(l) + " for " + titled(l) + ". Den finnes ikke i dataene, som har gjeldende lover og sentrale forskrifter.", refs: [of, law] })),
+    const told = outside.filter(l => l.repeal), untold = outside.filter(l => !l.repeal);
+    const repealed = l => { const said = repealSaid(l); return { label: FOUND, text: "Om " + actOf(l) + ": " + said.text + " Ikke validert.", refs: [{ publisher: "Lovdata", title: said.title, url: said.url, date: said.day || law.date }] }; };
+    const found = [...outside.flatMap(l => [{ label: FOUND, text: "Registeret viser til " + actOf(l) + " for " + titled(l) + ". Den finnes ikke i dataene, som har gjeldende lover og sentrale forskrifter.", refs: [of, law] }, ...(l.repeal ? [repealed(l)] : [])]),
       ...bare.map(l => ({ label: FOUND, text: "Lenken i registeret viser til " + actOf(l) + " for " + titled(l) + ". Vi vet derfor ikke om hjemmelen finnes i dataene.", refs: [of] })),
       ...unread.map(l => ({ label: FOUND, text: "Vi klarte ikke å lese hvilken lov eller forskrift registeret viser til for " + titled(l) + ".", refs: [of] })),
       ...placed.map(l => ({ label: FOUND, text: "Oppgitt hjemmel finnes i dataene: " + placeName(l) + ".", refs: [of, law] }))];
     const news = placed.flatMap(l => changed.filter(c => c.section_id === l.to_id).map(c => ({ label: FOUND, text: "Den siste endringen av " + (c.kind === "law" ? "loven" : "forskriften") + (c.applies_from ? (notBegun(c.applies_from) ? ", som trer i kraft " : ", i kraft ") + day(c.applies_from) + "," : (c.other_days || []).length ? ", en del i kraft, dag ikke kjent," : "") + " nevner " + placeName(l) + ". Vi vet ikke om endringen betyr noe for skjemaet.", refs: [law] })));
     // The matter in one sentence, for the first step; the analysis has each basis for itself.
     const all = missing.length + placed.length, listed = (rows, name) => rows.map(name).join(", ");
-    const gone = !outside.length ? "" : (all === 1 ? "Den finnes ikke i dataene: " : number(outside.length) + " av dem finnes ikke i dataene: ") + listed(outside, l => actOf(l) + " (" + titled(l) + ")") + ".";
+    const gone = !outside.length ? "" : (all === 1 ? "Den finnes ikke i dataene: " : number(outside.length) + " av dem finnes ikke i dataene: ") + listed(outside, l => actOf(l) + " (" + titled(l) + ")") + "."
+      + (!told.length ? "" : outside.length === 1 ? " En nyere " + (repealSaid(told[0]).law ? "lov" : "forskrift") + " sier at den oppheves." : " Nyere lover eller forskrifter sier at " + (untold.length ? number(told.length) + " av disse" : "alle disse") + " oppheves.");
+    // What a missing basis does not mean. It is said of those no act was found to repeal; for the others, only that the form may still have a basis.
+    const means = [!untold.length ? "" : (told.length ? "Vi fant ingen lov eller forskrift som opphever " + listed(untold, actOf) + ". " : "") + NOT_REPEALED, told.length ? STILL_A_BASIS : ""].filter(Boolean).join(" ");
     const loose = !bare.length ? "" : (all === 1 ? "Vi vet ikke om den finnes i dataene, fordi lenken i registeret mangler nummer: " : "Vi vet ikke om " + number(bare.length) + " av dem finnes i dataene, fordi lenken i registeret mangler nummer: ") + listed(bare, titled) + ".";
     const dim = !unread.length ? "" : (all === 1 ? "Vi klarte ikke å lese hva registeret viser til: " : number(unread.length) + " av dem klarte vi ikke å lese: ") + listed(unread, titled) + ".";
     const short = { label: FOUND, text: "Skjemaet oppgir " + number(all) + (all === 1 ? " hjemmel. " : " ulike hjemler. ") + (!missing.length ? (all === 1 ? "Den finnes" : "Alle finnes") + " i dataene." : [gone, loose, dim].filter(Boolean).join(" ")), refs: [of, law] };
@@ -51,7 +58,7 @@ const formMessage = (() => {
       const names = away.slice(0, NAMED).map(x => "«" + x.form_title + "» (" + x.owner_name + ")").join(", ");
       return { away: away.length, label: FOUND, text: number(rows.length) + (rows.length === 1 ? " annet skjema oppgir " : " andre skjemaer oppgir ") + name + ". " + (rows.length === 1 ? (away.length ? "Det har en annen eier: " + names : "Det har samme eier") + "." : away.length ? number(away.length) + " av dem har en annen eier: " + names + (away.length > NAMED ? " og " + number(away.length - NAMED) + " til" : "") + "." : "Ingen av dem har en annen eier."), refs: [whole] };
     }).filter(Boolean);
-    return { form, title, short, facts, units, time, stated, found, news, shared, missing: missing.length, outside: outside.length };
+    return { form, title, short, facts, units, time, stated, found, news, shared, means, untold: untold.length, missing: missing.length, outside: outside.length };
   }
   const empty = () => ({ v: 1, when: "", out: [], laws: [], basis: "", ways: Object.fromEntries(WAYS.map(([id]) => [id, { gives: "", costs: "" }])), own: { title: "", gives: "", costs: "" }, choice: "", why: "" });
   const picked = s => s.laws.map(l => l.split("\t")).filter(p => p.length === 2 && /^(law|forskrift):/.test(p[0])).map(([id, title]) => ({ id, title }));   // "id, tab, name", since a draft holds only strings
@@ -76,7 +83,7 @@ const formMessage = (() => {
     if (s.when.trim()) mine(", frist", s.when, "saken"); else p("Frist: ikke fylt ut.", "saken");
     head("OPPGITT HJEMMEL", "hjemmel"); for (const f of m.stated) say(f, "hjemmel");
     head("DETTE FANT VI", "funn"); for (const f of [...m.found, ...m.news]) say(f, "funn");
-    if (m.outside) p("At en hjemmel ikke finnes i dataene, betyr ikke at den er opphevet, eller at skjemaet er uten hjemmel. Det kan være en lokal forskrift, en lov eller forskrift som er avløst av en ny, eller et feil nummer i registeret. En gjeldende lov eller forskrift kan ha samme navn.", "funn");
+    if (m.outside) p(m.means + (m.untold ? " Det kan være en lokal forskrift, en lov eller forskrift som er avløst av en ny, eller et feil nummer i registeret." : "") + " En gjeldende lov eller forskrift kan ha samme navn.", "funn");
     head("ANDRE SKJEMAER MED SAMME HJEMMEL", "andre");
     if (m.shared.length) for (const f of m.shared) say(f, "andre"); else p("Vi fant ingen andre skjemaer med samme oppgitte hjemmel.", "andre");
     head("ALTERNATIVER", "alternativer"); p("Rekkefølgen er ikke en rangering.", "alternativer");
@@ -165,7 +172,7 @@ async function formBench(id) {
     none.addEventListener("click", () => { ui.s.choice = ""; ui.changed("valg"); drawChoice(ui); says.textContent = "Valget er fjernet."; const r = choiceBox.querySelector("input"); if (r) r.focus(); });
     return [
       [facts([m.short, ...m.facts]), ownPart("frist", field("Når må det avgjøres?", () => ui.s.when, v => { ui.s.when = v; }, "saken")), formPage(form)],
-      [el("h3", {}, "Hjemlene registeret oppgir"), facts(m.stated), el("h3", {}, "Dette fant vi i lovdataene"), facts([...m.found, ...m.news]), m.outside ? el("p", { class: "soft" }, "At en hjemmel ikke finnes i dataene, betyr ikke at den er opphevet, eller at skjemaet er uten hjemmel. En gjeldende lov eller forskrift kan ha samme navn.") : null, changes ? null : el("p", { class: "soft" }, "Vi har ikke sjekket om paragrafene er endret."),
+      [el("h3", {}, "Hjemlene registeret oppgir"), facts(m.stated), el("h3", {}, "Dette fant vi i lovdataene"), facts([...m.found, ...m.news]), m.outside ? el("p", { class: "soft" }, m.means + " En gjeldende lov eller forskrift kan ha samme navn.") : null, changes ? null : el("p", { class: "soft" }, "Vi har ikke sjekket om paragrafene er endret."),
         el("h3", {}, "Andre skjemaer med samme hjemmel"), m.shared.length ? facts(m.shared) : el("p", {}, "Vi fant ingen andre skjemaer med samme oppgitte hjemmel.")],
       [el("p", { class: "note" }, "KI har ikke skrevet forslag for dette skjemaet. Alternativene er de samme for alle skjemaer. Hva som taler for og mot, må dere skrive."), el("p", {}, "Alle er med i teksten til du tar dem ut. Rekkefølgen er ikke en rangering."), formMessage.WAYS.map(way),
         el("article", { class: "wb-alt" }, el("h3", {}, "Vårt eget alternativ"), ownPart("eget alternativ", field("Hva vil dere gjøre?", () => ui.s.own.title, v => { ui.s.own.title = v; }, "alt-own"), field("Hva taler for?", () => ui.s.own.gives, v => { ui.s.own.gives = v; }, "alt-own", 2), field("Hva taler mot?", () => ui.s.own.costs, v => { ui.s.own.costs = v; }, "alt-own", 2)), el("p", { class: "soft" }, "Kommer med i teksten når du har skrevet hva dere vil gjøre.")),

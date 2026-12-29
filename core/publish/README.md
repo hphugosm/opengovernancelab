@@ -80,7 +80,7 @@ Beside it, "Hva henger sammen med § N" counts outward one layer at a time: what
 
 ## Changes (issues #119 and #120)
 
-`steps/changes.py` reads what the packs themselves say about change: the note under a part of a law that names the acts that have changed it (through `law_graph_agent.section_notes`), and the header's word on which act changed a document last and when that took effect. On the pinned packs: 55,383 links in 15,177 notes, 14,161 sections with a history, and a last change for 2,992 documents.
+`steps/changes.py` reads what the packs themselves say about change: the note under a part of a law that names the acts that have changed it (through `law_graph_agent.section_notes`), and the header's word on which act changed a document last and when that took effect. What changed a law's title is said in the header and is read as a note with no section (issue #1108): 133 notes in 129 laws on 28 December 2026. On the pinned packs, before the notes on titles were read: 55,383 links in 15,177 notes, 14,161 sections with a history, and a last change for 2,992 documents.
 
 Routes: `/v1/sections/{id}/changes` (a section's history, newest first), `/v1/documents/{id}/changes`, and `/v1/changes` (documents by when their last change took effect, with what hangs on each). The page shows the history in a section's explorer and has a view "Sist endrede lover og forskrifter".
 
@@ -146,6 +146,8 @@ What it is not: consultations from directorates; the text of a consultation pape
 ## Reporting forms (issue #117)
 
 `steps/forms.py` adds two tables when the build is given `--forms` and `--form-links`: `form`, one row per reporting form in Brønnøysund's Oppgaveregisteret (the forms state bodies use to collect information from businesses), and `form_link`, one row per legal basis a form states, looked up in the two packs by the resolver the project already has (`core/ontology/lab/run_asserted.py`). On the register as read on 19 December 2026 and the pinned packs: 908 forms from 53 bodies, 2,202 stated bases, 603 sections and 359 documents with at least one form, and 219 forms with a basis that is not in the packs.
+
+`steps/formrepeals.py` adds `form_basis_repeal` when the build also has `--repeals` (issue #1014): for a stated basis that is not in the packs, the act that says in its own words that it repeals it, with those words. A basis without such words is not called repealed.
 
 Routes: `/v1/sections/{id}/forms` and `/v1/documents/{id}/forms` (the forms that state the section, or the document or a section of it, as legal basis), `/v1/forms`, `/v1/forms/{id}` (a form with every basis it states and where each one landed) and `/v1/forms-not-in-packs`. `/v1/changes` says how many forms rest on each changed document, and then names the register as a source. The page shows forms in a section's and a document's explorer, has a view per form and two lists, and counts forms in "Sist endrede lover og forskrifter".
 
@@ -231,9 +233,9 @@ Hard checks: SSB's projection has no alternative the step does not know; a proje
 
 Route: `/v1/service-areas/{id}/kommuner/{code}` gives the kommune's lines in the area, each with today's figures and `forecast`. Its statements say `link_class: derived`. The export writes `data/service_area_forecasts.json`. The page has a view per kommune, reached from the list of kommuner: per line a sentence on the last year, two line charts (residents, and net expenditure at an unchanged amount per resident; the main alternative as a line, low to high as a band, each scale from zero) and the same figures as a table. On 20 December 2026: 16,065 rows, five lines, 357 kommuner.
 
-### Oil, gas and electricity year by year
+### Oil, gas, electricity, fish and minerals year by year
 
-`#simnorge/ressurser` draws the reference series (issue #1120): what was measured, and with a dashed line what Sokkeldirektoratet, NVE and Statnett themselves expect. Each picture has its figures in a table, its source and the day it was read. The page says what was looked for and is not there. The same figures are in `data/reference_series.json`.
+`#simnorge/ressurser` draws the reference series (issue #1120): what was measured, and with a dashed line what Sokkeldirektoratet, NVE and Statnett themselves expect. For fish and minerals no forecast was found, and the page says so. Each picture has its figures in a table, its source and the day it was read. The page says what was looked for and is not there. The same figures are in `data/reference_series.json`.
 
 ### What a service costs to run
 
@@ -255,7 +257,7 @@ What it is not yet (the rest of issue #120): sections found by comparing two pac
 
 ## Which sections the last change touched, and what rests on them (issue #120)
 
-The step `changedsections` reads nothing new. The header of a law or a central regulation names the act that changed it last (`document_change`); the note under a section names the acts that have changed that section (`section_change` for laws; `regulation_change_note` for regulations, which holds only the links to the last change, issue #754). Where both name the same act, Lovdata itself ties the act to the section. The table `changed_section` has one row per document, act and section, with the day the change applies from for that section (from the note, or from the header when the note gives none; `day_from` says which) and with counts of what the build has resting on the section: reporting forms that state it as legal basis (`forms`), the project's draft service types read from it (`service_types`) and whether it is a duty candidate (`duty_candidates`). A count is empty when the build has nothing of that kind. A chapter with no numbered sections is itself the section (issue #1036). On the packs of 28 December 2026 there were 1,737 rows in 547 laws and 6,204 rows in 2,037 central regulations. The last change of 27 more laws and 382 more regulations is in no section's note; for 8 and 198 of these it stands in a note on a chapter that holds sections, an annex or the whole document.
+The step `changedsections` reads nothing new. The header of a law or a central regulation names the act that changed it last (`document_change`); the note under a section names the acts that have changed that section (`section_change` for laws; `regulation_change_note` for regulations, which holds only the links to the last change, issue #754). Where both name the same act, Lovdata itself ties the act to the section. The table `changed_section` has one row per document, act and section, with the day the change applies from for that section (from the note, or from the header when the note gives none; `day_from` says which), with the day or the words the note gives for when the change has effect (`effect_from`, `effect_words`), and with counts of what the build has resting on the section: reporting forms that state it as legal basis (`forms`), the project's draft service types read from it (`service_types`) and whether it is a duty candidate (`duty_candidates`). A count is empty when the build has nothing of that kind. A chapter with no numbered sections is itself the section (issue #1036). On the packs of 28 December 2026 there were 1,737 rows in 547 laws and 6,204 rows in 2,037 central regulations. The last change of 27 more laws and 382 more regulations is in no section's note; for 8 and 198 of these it stands in a note on a chapter that holds sections, an annex or the whole document.
 
 What it is not:
 

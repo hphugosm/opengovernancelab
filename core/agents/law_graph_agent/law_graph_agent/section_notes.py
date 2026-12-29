@@ -9,6 +9,10 @@ This module reads every such note into a record, and writes one link from the pa
 the note names. The link is Lovdata's statement that the note under this part names this act. A note says
 "endret", "tilføyd", "opphevet" or something else; the words are kept as written and not classified.
 
+A change of the law's **title** has its note elsewhere: in the header, in the field for other information
+(``miscInformation``), as a sentence among references to other laws (issue #1108). Each such sentence is a note of
+the kind ``title``. The rest of the field is not read.
+
     python -m law_graph_agent.section_notes --laws gjeldende-lover.tar.bz2 --out DIR
 
 Writes ``section_notes.jsonl``, ``section_amendment_links.jsonl`` and ``section_notes.manifest.json``.
@@ -180,13 +184,51 @@ def _parts(block: Any) -> list[tuple[str, Any]]:
 
 
 def _links_with_roles(block: Any) -> list[dict[str, Any]]:
-    parts = _parts(block)
+    return _roles_of(_parts(block))
+
+
+def _roles_of(parts: list[tuple[str, Any]]) -> list[dict[str, Any]]:
     read = [read_link(link.get("href")) for _, link in parts]
     # Lovdata often puts the noun inside the link ("ved <a>lover 26 jan 2007 nr. 3</a>"), and singular or plural
     # decides how far "som endret ved" reaches. The noun is therefore read together with the words before.
-    found = roles([(before + " " + (_NOUN_RE.match(link.get_text()) or [""])[0], True) for before, link in parts])
+    # In a few notes on the title the whole sentence stands inside the link ("<a>Lovens tittel endret ved lov 17 juni 2016 nr. 33</a>").
+    found = roles([(before + " " + (_NOUN_RE.match(link.get_text()) or _TITLE_NOTE_IN_LINK_RE.match(link.get_text()) or [""])[0], True) for before, link in parts])
     return [{**link, "role": role, "words_before": re.sub(r"\s+", " ", before).strip()[-60:]}
             for link, role, (before, _) in zip(read, found, parts)]
+
+
+# Where one sentence of the header's field ends and the next begins. "res." and "nr." are followed by a small letter or a number.
+_SENTENCE_RE = re.compile(r"(?<=[.)])\s*(?:[–-]\s*)?(?=[A-ZÆØÅ])")
+# "Lovens tittel endret ved", "Tittelen til lova endra med", "Korttittel tilføyd ved", "Overskriften endra med". Lovdata also writes "kortittel" and "kortittelen".
+_TITLE_NOTE_RE = re.compile(
+    r"(?:(?:lov|grunnlov)(?:en|a)s\s+)?(?:(?:kor)?t?tittel\w*|overskriften)(?:\s+til\s+lova)?\s+(?:(?:ble|blei|vart)\s+)?"
+    r"(?:endr|tilføy|føyd\s+til)[^.(]*?\s(?:ved|med)\s", re.IGNORECASE)
+# The same sentence inside the link, up to the act's day. Only a sentence on the title: the words of a link can also say what an act did to another
+# law ("endringene i <a>straffeprosessloven ved lov 11 juni 1993 nr. 80</a>").
+_TITLE_NOTE_IN_LINK_RE = re.compile(r"\s*" + _TITLE_NOTE_RE.pattern + r"\s*(?:lover|lov)\s+(?=\d)", re.IGNORECASE)
+
+
+def title_notes(soup: Any) -> list[tuple[str, list[tuple[str, Any]]]]:
+    """The sentences in the header that say what has changed the law's title: the words, and the links as ``_parts`` gives them."""
+    found = []
+    for field in soup.select("header dd.miscInformation"):
+        text, links = "", []  # the field's words, and where in them each link begins and ends
+        for before, link in _parts(field):
+            start = len(text) + len(before)
+            text += before + link.get_text()
+            links.append((start, len(text), link))
+        text += field.get_text()[len(text):]
+        begins = [0, *(m.end() for m in _SENTENCE_RE.finditer(text))]
+        for begin, end in zip(begins, [*begins[1:], len(text)]):
+            if not _TITLE_NOTE_RE.match(text[begin:end].lstrip()):
+                continue
+            parts, at = [], begin
+            for start, stop, link in links:
+                if begin <= start and stop <= end:
+                    parts.append((text[at:start], link))
+                    at = stop
+            found.append((re.sub(r"[\s–-]+$", "", re.sub(r"\s+", " ", text[begin:end]).strip()), parts))
+    return found
 
 
 def notes_in(markup: str, source: str) -> tuple[str | None, str | None, list[dict[str, Any]]]:
@@ -216,6 +258,14 @@ def notes_in(markup: str, source: str) -> tuple[str | None, str | None, list[dic
             "parent_node": node, "text": text, "starts": " ".join(text.split()[:2]),
             "links": _links_with_roles(block),
         })
+    header = soup.select_one("header dd.miscInformation")
+    # After the others, so that the number of a note under a part of the law is the same with and without them.
+    for position, (text, parts) in enumerate(title_notes(soup), start=len(notes) + 1):
+        notes.append({
+            "position": position, "parent_kind": "title", "parent_classes": header.get("class") or [], "parent_anchor": None,
+            "parent_node": document["id"] if document else None, "text": text, "starts": " ".join(text.split()[:2]),
+            "links": _roles_of(parts),
+        })
     return (document["id"] if document else None), (language.group(1).lower() if language else None), notes
 
 
@@ -226,10 +276,13 @@ def _members(pack: Path) -> Iterator[tuple[str, str]]:
                 yield member.name, archive.extractfile(member).read().decode("utf-8", "replace")
 
 
+_MAY_HAVE_TITLE_NOTE_RE = re.compile(r'class="miscInformation".*?(?:tittel|overskriften)\w*', re.IGNORECASE | re.DOTALL)
+
+
 def _notes_of_file(item: tuple[str, str]) -> tuple[str, tuple[str | None, str | None, list[dict[str, Any]]] | None]:
     """The file's name with what ``notes_in`` finds, or with None when it has no note."""
     name, markup = item
-    return name, notes_in(markup, name) if "changesToParent" in markup else None
+    return name, notes_in(markup, name) if "changesToParent" in markup or _MAY_HAVE_TITLE_NOTE_RE.search(markup[:20000]) else None
 
 
 def build(pack: Path, retrieved_at: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
@@ -328,6 +381,7 @@ def run(out: Path, pack: Path, retrieved_at: str | None = None) -> dict[str, Any
         "amendment_links_by_how_the_note_starts": dict(Counter(l["note_starts"] for l in links).most_common(40)),
         "the_link_is": "Lovdata's note under this part of the law says the part was changed, added or repealed by this act. "
                        "Which of the three is in the note's own words (note_starts, evidence), not in a field.",
+        "title_notes": "A note of the kind title is a sentence in the law's header that says what changed the title. Its link is from the law.",
         "not_claimed": "that the list of acts under a part is complete back in time, or who wrote a change. A link to a "
                        "regulation in a note is a commencement order and gives no amendment link; HIST/ links are not "
                        "current documents; a note under a chapter gives no link because chapters are not matched to graph nodes.",

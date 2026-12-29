@@ -15,6 +15,9 @@ kept and not sorted into kinds. What a change *said* is not here: the packs hold
 of ``section``. A note under such a chapter is a note under that section, and gets its ``section_id``. A chapter with sections
 in it does not: its note does not say which of them it is about.
 
+**The title** (issue #1108). What has changed a law's title is said in the law's header and not under a part of it. Such a note
+has the document and no section, and ``stands_under`` is ``title``.
+
 **Notes under regulations** (issue #754) are read for one thing: which of them name the act that the regulation's own header
 says changed it last. Those links are the rows of ``regulation_change_note``, a table of its own, so that nothing built on the
 history of laws (``section_change``) takes a part of a regulation's history for the whole of it.
@@ -52,12 +55,12 @@ SECTION_ID = "the section the note stands under, when it is a row of section; al
 
 SECTION_CHANGE = Table(
     name="section_change", sources=("laws_pack",),
-    description="One act named in the note Lovdata writes under a part of a law about what has changed it.",
+    description="One act named in a note Lovdata writes about what has changed a part of a law, or its title.",
     key=("id",), indexes=(("section_id", "act_date"), ("document_id", "act_id"), ("act_id",)),
     columns=(
         Column("id", nullable=False, description="{note id}#{place of the link in the note, from 1}"),
         Column("document_id", nullable=False), Column("section_id", description=SECTION_ID),
-        Column("stands_under", nullable=False, description="section, chapter, future_section, document_change or document"),
+        Column("stands_under", nullable=False, description="section, chapter, future_section, document_change, document or title (the note in the header on what changed the law's title)"),
         Column("anchor", description="the id of the element the note stands under, as the pack writes it"),
         Column("act_id", description="the act as a document id, law:… or forskrift:…, when the link is to a law or regulation"),
         Column("act_href", nullable=False, description="the link as written"),
@@ -222,6 +225,7 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
     build.notes["changes"] = {
         "notes": len(notes), "links_in_notes": len(rows), "links_under_a_section": sum(1 for r in rows if r["section_id"]),
         "sections_with_a_note": len({r["section_id"] for r in rows if r["section_id"]}),
+        "notes_on_a_title": sum(1 for n in notes if n.get("parent_kind") == "title"), "laws_with_a_note_on_the_title": len({n["law"] for n in notes if n.get("parent_kind") == "title"}),
         "links_to_a_law_or_regulation": sum(1 for r in rows if r["act_id"]),
         "headers_naming_a_last_change": headers_with_a_change, "documents_with_a_last_change": len({r["document_id"] for r in unique}),
         "headers_whose_document_is_not_in_the_graph": not_in_graph,

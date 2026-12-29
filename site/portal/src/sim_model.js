@@ -117,17 +117,31 @@ const simModel = (() => {
     // The share of the gains a country takes that has chosen this much of what makes it ready. The losses come all the same.
     const ready = (key, L) => A.event_unready + (1 - A.event_unready) * Math.min(1, L[EVENTS[key]] / (A.event_ready * LEVERS[EVENTS[key]].max));
 
+    // What a map game lays on top of a path (issue #1181). Nothing here is used by the pages that do not send it, and no figure stands here: they come with `world`.
+    // added: one list per name, a number per year from START, of what the player's measures and the events add or take away.
+    //   cost, sell, buy, add: billions a year. power, caught: TWh and million tonnes. people: thousand full-time years taken. lift, grown: percentage points. ease, leap, desk: shares of the work in care and offices.
+    //   cleanOil, cleanFarm, cleanRest: what is left of the emissions, 1 for all. most, leaves: the ceiling for office work done by machines, and the share of it that is not filled again.
+    // link: work done by AI becomes power at home (twh for each thousand full-time years) or a bill from abroad (kr); home is the share at home, more the work that comes on top.
+    // rules: tax_step, how much a tax moves in a year; above, what the state itself says it takes from the fund beside what it does take, 2026 and 2027; tax_part, spent_most, krone and sell: see `pressing`.
+    // usual: what the state spends on today's course, year by year. quiet: money lost in an event, which is not spent on something new. luck: how much is left of the luck with the oil price, the fund and growth.
+    const calmer = (q, f) => f === undefined || f === 1 ? q : { ...q, drift: q.drift * f, sea: q.sea * f, years: q.years.map(y => ({ ...y, oil: y.oil * f, fund: y.fund * f, growth: y.growth * f })) };
+    // Percent the krone and the exports have moved after some years of spending more than on today's course: `by` says how much for each percent of the economy, in the first year, the second and so on. The last one goes on.
+    const pressing = (list, by) => list.reduce((n, v, i) => n + (v - (i ? list[i - 1] : 0)) * by[Math.min(by.length, list.length - i) - 1], 0);
+
     // One path from START to END: `plan` has one set of choices per term, `world` what Norway does not decide.
     function run(plan, world, seed) {
-      const W = { ...WORLD, ...world }, Q = luck(seed), out = [], learnt = [], first = {};
-      let p = people.start.slice(), fund = V.fund, each = 1, more = 1, S = V.power_made, U = V.power_used, farm = 1, farmed = 1, gases = V.gases_rest, save = 1, built = 0, atSea = 0, industry = 0, shift = 0;
+      const W = { ...WORLD, ...world }, Q = calmer(luck(seed), W.luck), X = W.added, R = W.rules, link = W.link, out = [], learnt = [], first = {};
+      let p = people.start.slice(), fund = R ? V.fund / V.prices_2026 : V.fund, each = 1, more = 1, S = V.power_made, U = V.power_used, farm = 1, farmed = 1, gases = V.gases_rest, save = 1, built = 0, atSea = 0, industry = 0, shift = 0;
       let extra = 0, newcomers = 0, wall = 0, hands = 0, done = 0, moved = 0, saveCare = 1, saveHospital = 1, own = 0;
       let cutting = 0, it = A.it_bill, triedCare = 1, triedHospital = 1, machines = 0;   // what cuts beyond today's pace cost a year, the bill for IT, the work left if every tool did as chosen, and the machines for Norwegian AI
       const sought = [];
+      let aiPower = 0, taxed = 0;   // power the work done by AI takes at home, and the tax that has come so far
+      const pressed = [];           // what the state spends beyond today's course, percent of the economy, year by year
       let extraPower = 0;   // power an energy breakthrough has given so far, TWh a year
       const stock = { cod: fish.cod.start.slice(), her: fish.her.start.slice() };
       for (let t = 0; t <= YEARS; t++) {
         const y = START + t, q = Q.years[Math.min(t, YEARS - 1)], term = TERMS.reduce((n, from, i) => y >= from ? i : n, -1), set = term >= 0, L = set ? plan[term] : today;
+        const plus = k => X ? X[k][t] : 0, left = k => X ? X[k][t] : 1;
         // people
         let all = 0, work = 0, care = 0, old = 0, young = 0, grown = 0, v80 = 0;
         if (t) shift += Math.max(-A.pension_pace, Math.min(A.pension_pace, L.pension - shift));
@@ -138,15 +152,20 @@ const simModel = (() => {
         }
         if (newcomers > 0) work -= A.newcomers_out * newcomers;
         if (!t) Object.assign(first, { all, work, care, old, young, grown });
-        const tax = set ? L.tax : 0, tF = set ? L.tollFood / 100 : 0, tG = set ? L.tollGoods / 100 : 0, tI = set ? L.tollInput / 100 : 0;
+        if (R && set && t) taxed += Math.max(-R.tax_step, Math.min(R.tax_step, L.tax - taxed));
+        const tax = R ? taxed : set ? L.tax : 0, tF = set ? L.tollFood / 100 : 0, tG = set ? L.tollGoods / 100 : 0, tI = set ? L.tollInput / 100 : 0;
         // what if: how much of each event has come (`hit`), and how much of the gain the country takes (`got`)
         const hit = Object.fromEntries(Object.keys(EVENTS).map(k => [k, come(W.events[k], k, y)])), got = Object.fromEntries(Object.entries(hit).map(([k, n]) => [k, EVENTS[k] && n ? n * ready(k, L) : n]));
         const cheaper = A.event_power_price * hit.energy, dearer0 = A.event_rate * hit.prices, lifted = A.event_robot_value / 100 * got.robots;
         const more0 = A.event_power * got.energy - extraPower; extraPower += more0; S += more0; U += more0 * A.event_power_used; industry += more0 * A.event_power_used;
-        const pay = each * (1 + A.event_robot_pay * lifted), offices = done + (1 - done) * Math.min(1, A.event_office / 100 * got.office);   // wages follow only a part of what the machines make
-        const kept0 = save * (1 - Math.min(1, A.event_robot_care / 100 * got.robots));
+        const pay = each * (1 + A.event_robot_pay * lifted), offices = (done + (1 - done) * Math.min(1, A.event_office / 100 * got.office)) * (1 - plus("desk"));   // wages follow only a part of what the machines make
+        const byHand = save * (1 - Math.min(1, A.event_robot_care / 100 * got.robots));   // the share of the work in care that people still do
+        const kept0 = X ? Math.min(byHand * (1 - plus("ease")), (1 - plus("leap")) / (1 - Math.min(1, A.event_health / 100 * got.medicine))) : byHand;
         const drugs = got.medicine * A.event_drugs * (W.events.medicine && W.events.medicine.patented && y < W.events.medicine.year + A.event_patent ? 1 : 1 - A.event_open_cut / 100) + (W.events.medicine && !W.events.medicine.patented ? A.event_trials * hit.medicine : 0);
-        const labour = work / first.work * (1 - A.work_tax * tax / A.work_tax_keep), short = Math.max(0, U - S);
+        const aiWork = V.care_work_years * care / first.care * (1 - byHand) + A.office_jobs * offices * all / first.all + (link ? link.more[t] : 0), aiBill = link ? aiWork * (1 - link.home[t]) * link.kr : 0;
+        if (link) { const now = aiWork * link.home[t] * link.twh; U += now - aiPower; aiPower = now; }
+        if (X) U += X.power[t] - (t ? X.power[t - 1] : 0);
+        const labour = (work / first.work - plus("people") / V.work_years) * (1 - A.work_tax * tax / A.work_tax_keep), short = Math.max(0, U - S);
         const warm = t / A.climate_years * between(W.heat, V.warming_low, V.warming_middle, V.warming_high);   // degrees warmer than in 2026
         // the sea
         const now = {};
@@ -162,7 +181,7 @@ const simModel = (() => {
         const dearer = A.duty_ours / 2 * (tF * tF * V.bought_food + tG * tG * V.bought_goods + A.duty_input * tI * tI * V.bought_input) + A.duty_food_cost * tF;
         const lost = (A.sale_lost * (V.sold_land * (1 - keep) + (V.sold_farmed + V.sold_wild) * (1 - keepFish)) + dearer) / V.value_2026;
         const sea0 = A.farmed_value * (farmed - 1);
-        const gdp = V.value_2026 * labour * each * (1 + lifted) * (1 - A.event_rate_gdp / 100 * dearer0) * (1 - lost - A.short_cost * short) + industry * A.industry_value + sea0 + wild - V.wild;
+        const gdp = V.value_2026 * labour * each * (1 + lifted) * (1 - A.event_rate_gdp / 100 * dearer0) * (1 - lost - A.short_cost * short) + industry * A.industry_value + sea0 + wild - V.wild + plus("add");
         const pop = all / first.all, careNow = care / first.care * kept0 * (1 - Math.min(1, A.event_health / 100 * got.medicine));
         // public money, billion kroner in 2025 prices
         const pens = V.spent_pensions * old / first.old * pay ** A.pension_wages * A.pension_age ** t * (1 - A.pension_later * shift);
@@ -172,48 +191,54 @@ const simModel = (() => {
         const damage = V.damage * (set ? q.damage : 1) * each ** A.damage_wealth * (1 + A.damage_warm * warm) * (1 - A.protect_most * (1 - Math.exp(-wall / V.protect_all)));
         // digital tools: what they cost to run, and what moving to shared open source does to that bill
         const tools = set ? (A.tool_care * 100 * (2 - triedCare - triedHospital) + A.tool_office * offices + A.tool_office_start * L.office ** 2 + A.tool_school * L.school ** 2) * (1 - A.own_tools * own) : 0, bill = it + tools;
-        const openCut = A.open_cut * moved * Q.open * bill, openPay = set ? A.open_move * L.open / 100 * it : 0, freedPay = A.office_leaves * A.office_work * offices * pop * pay;
+        const openCut = A.open_cut * moved * Q.open * bill, openPay = set ? A.open_move * L.open / 100 * it : 0, freedPay = (X ? X.leaves : A.office_leaves) * A.office_work * offices * pop * pay;
         const costs = set ? A.tonne_public * cutting + tools - openCut + openPay - freedPay
-          + A.robot_cost * L.robot ** 2 + (L.own - today.own) + L.auto + V.aid * (L.aid - 1) * grow + A.farm_cost * Math.max(0, farm - 1) + extra * A.newcomer_cost + L.protect + damage - V.damage + drugs + A.event_robot_cost * got.robots + A.event_school_cost * got.school + A.event_power_public * cheaper * S + A.sea_power * atSea : 0;
+          + A.robot_cost * L.robot ** 2 + (L.own - today.own) + L.auto + V.aid * (L.aid - 1) * grow + A.farm_cost * Math.max(0, farm - 1) + extra * A.newcomer_cost + L.protect + damage - V.damage + drugs + A.event_robot_cost * got.robots + A.event_school_cost * got.school + A.event_power_public * cheaper * S + A.sea_power * atSea + plus("cost") : 0;
+        const spent = costs - (set ? damage - V.damage : 0) - (W.quiet ? W.quiet[t] : 0) - (R ? R.tax_part * tax / 100 * gdp : 0);
+        pressed.push(R && W.usual ? Math.max(-R.spent_most, Math.min(R.spent_most, (spent - W.usual[t]) / gdp * 100)) : 0);
+        const krone = R ? 1 - pressing(pressed, R.krone) / 100 : 1, sells = R ? 1 - pressing(pressed, R.sell) / 100 : 1;   // what the fund and the oil money still buy here, and what is still sold abroad
         const duty = (V.bought_food * tF * bought(tF) + V.bought_goods * tG * bought(tG) + V.bought_input * tI * bought(tI)) * grow, sale = A.power_sale * (S - V.power_made);
         const deficit = t ? spend + costs - (first.tax + tax / 100) * gdp - duty - sale : B.fund[0] / V.prices_2026;
         // oil and gas
         const oil = drilled(t) * more, price = (t < 3 ? V["oil_price_" + y] : (W.oilPrice - Math.max(0, W.oilPrice - A.event_oil_price) * Math.min(1, hit.energy)) * A.dollar) * Math.exp(q.oil);
         const flow = (n, kr) => Math.max(0, n * A.oil_income / 1000 * (kr - A.oil_floor));
-        const cash = !t ? V.oil_cash_2026 / V.prices_2026 : t === 1 ? B.oil[1] / V.prices_2027 * flow(oil, price) / flow(drilled(1), V.oil_price_2027) : flow(oil, price);
+        const cash = !t ? V.oil_cash_2026 / V.prices_2026 : t === 1 ? B.oil[1] / V.prices_2027 * flow(oil, price) / flow(drilled(1), V.oil_price_2027) : flow(oil, price) * krone;
         // power, food and gases
         const supply = S + V.power_water * (q.water - 1), bal = S - U, dry = bal - V.power_water * A.dry_year;
         const off = q.grain - 1, harvest = 1 + off * (off < 0 ? 1 + A.harvest_warm * warm : 1);
-        const food = V.food * farm * (1 + A.harvest_food * (harvest - 1)) / pop + A.duty_food_most * (1 - Math.exp(-tF / A.duty_food_half));
-        const air = V.gases_oil * (oil / V.oil_2025) ** A.gases_oil_follow + V.gases_farms * (1 - A.gases_farm_follow + A.gases_farm_follow * farm) * A.gases_farm_fall ** t + gases;
+        const food = V.food * farm * (1 + A.harvest_food * (harvest - 1)) / pop + A.duty_food_most * (1 - Math.exp(-tF / A.duty_food_half)) + plus("grown");
+        const air = V.gases_oil * (oil / V.oil_2025) ** A.gases_oil_follow * left("cleanOil") + V.gases_farms * (1 - A.gases_farm_follow + A.gases_farm_follow * farm) * A.gases_farm_fall ** t * left("cleanFarm") + gases * left("cleanRest") - plus("caught");
         const share = V.care_work_years * careNow / (V.work_years * labour) * 100, most = A.care_most + A.care_most_rise * t;   // the share of all work that care takes
-        const unpaid = Math.max(0, deficit - cash - fund);   // an empty fund means cuts that people feel
+        const unpaid = Math.max(0, deficit - cash - fund * krone);   // an empty fund means cuts that people feel
         const room = (gdp * (1 - first.tax - tax / 100) - duty - unpaid - (1 - A.tonne_public) * cutting - (damage - V.damage) + cheaper * U) * (1 - A.event_squeeze / 100 * hit.prices) / pop;
         const xOil = V.sold_oil * oil * price / (V.oil_2025 * V.oil_price_2025), xFish = (V.sold_farmed * farmed + V.sold_wild * wild / V.wild) * keepFish;
-        const xLand = (V.sold_land * grow + industry * A.industry_sold) * keep, xPow = V.sold_power * Math.max(0, bal) / (V.power_made - V.power_used), sell = xOil + xFish + xLand + xPow;
-        const buy = (V.bought_food * bought(tF) + V.bought_goods * bought(tG) + V.bought_input * bought(tI) + V.bought_other) * grow;
+        const xLand = (V.sold_land * grow + industry * A.industry_sold) * keep * sells, xPow = V.sold_power * Math.max(0, bal) / (V.power_made - V.power_used), xNew = plus("sell"), sell = xOil + xFish + xLand + xPow + xNew;
+        const buy = (V.bought_food * bought(tF) + V.bought_goods * bought(tG) + V.bought_input * bought(tI) + V.bought_other) * grow - plus("buy") + aiBill;
         out.push({
           y, ages: p,   // how many there are of each age, for the picture of people in the services (sim_people.js)
           pop: all, old, v80, wa: grown, per80: grown / v80, gdp, gdpc: gdp * 1e6 / all, room: room * 1e6 / first.all, fund, fundpp: fund * 1e3 / all, deficit, cash, draw: fund ? deficit / fund * 100 : null,   // null: the fund is empty
 
-          gap: (deficit - A.fund_return / 100 * fund) / gdp * 100, unpaid: unpaid / gdp * 100, oil, oilP: price, S, U, bal, supply: supply - U, dry, em: air, cutEm: (1 - air / V.gases_1990) * 100, food, harv: harvest,
+          gap: (deficit + (R ? R.above[Math.min(t, 1)] : 0) - A.fund_return / 100 * fund * krone) / gdp * 100, unpaid: unpaid / gdp * 100, oil, oilP: price, S, U, bal, supply: supply - U, dry, em: air, cutEm: (1 - air / V.gases_1990) * 100, food, harv: harvest,
           share, short: Math.max(0, share - hands - most), hands, shift, careFte: V.care_work_years * careNow, tech: save, freed: V.care_work_years * care / first.care * (1 - kept0) + A.office_jobs * offices * pop, interest: A.event_debt * dearer0 / 100, own, dig: bill - openCut + openPay,
           cod: now.cod.b / 1e3, codC: now.cod.landed / 1e3, codS: now.cod.b / fish.cod.safe, her: now.her.b / 1e3, herC: now.her.landed / 1e3, herS: now.her.b / fish.her.safe, wild, farm, fish: farmed, built,
-          warm, dmg: damage, dmgS: damage / gdp * 1e3, sell, buy, trade: sell - buy, sellO: sell - xOil, xOil, xFish, xLand, xPow, duties: duty, open: 1 / (1 + against + tF * A.duty_closed), aid: set ? L.aid : 1,
+          // for a map game: what presses the krone and what it costs, the work done by AI, and what is bought from others by kind
+          spent, pressed: pressed[t], dear: (1 - krone) * A.fund_return / 100 * fund, fewer: V.sold_land * grow * keep * (1 - sells), aiWork, aiPower, aiBill, officeFreed: A.office_jobs * offices * pop,
+          bFood: V.bought_food * bought(tF) * grow, bGoods: V.bought_goods * bought(tG) * grow, bInput: V.bought_input * bought(tI) * grow, bOther: V.bought_other * grow,
+          warm, dmg: damage, dmgS: damage / gdp * 1e3, sell, buy, trade: sell - buy, sellO: sell - xOil, xOil, xFish, xLand, xPow, xNew, duties: duty, open: 1 / (1 + against + tF * A.duty_closed), aid: set ? L.aid : 1,
           drives: { pens, sick: grown * pay, hosp: careNow * pay, edu: young * pay, pop: pop * pay, gdp, costs, duty, extra: tax / 100 * gdp + sale },
         });
         if (t === YEARS) break;
         // on to the next year
         const rain = V.power_water / 100 * between(W.heat, V.water_low, V.water_middle, V.water_high) / A.climate_years;   // more water in the rivers each year, TWh
-        fund = Math.max(0, fund * (1 + W.ret / 100 + q.fund) + cash - deficit);
-        each *= 1 + (W.growth + Q.drift + (W.ai - A.ai_delivers) * A.ai_growth + (set ? A.auto_growth * (1 - Math.exp(-L.auto / A.auto_money)) * Q.auto * (1 + A.own_lift * own * Q.own) + (learnt[t - A.school_wait] || 0) + A.event_adults * got.school : 0)) / 100 + q.growth;
+        fund = Math.max(0, fund * (1 + W.ret / 100 + q.fund) + cash / krone - deficit / krone);
+        each *= 1 + (W.growth + Q.drift + (W.ai - A.ai_delivers) * A.ai_growth + (set ? A.auto_growth * (1 - Math.exp(-L.auto / A.auto_money)) * Q.auto * (1 + A.own_lift * own * Q.own) + (learnt[t - A.school_wait] || 0) + A.event_adults * got.school : 0) + plus("lift")) / 100 + q.growth;
         const ai = W.ai / A.ai_delivers, run = set ? L : today;
         it *= 1 + (t < A.it_fast ? A.it_growth : W.growth / 100);
         triedCare *= 1 - run.tech / 100; triedHospital *= 1 - run.health / 100;
         if (set) {
           sought.push(Math.max(0, L.oil - 1));
           more *= Math.exp((sought[sought.length - 1 - wait] || 0) * up - Math.max(0, 1 - L.oil) * down);   // a new field takes years, and letting one go takes none
-          S += L.power + rain; built += L.power; atSea += Math.max(0, L.power - A.power_land); wall += L.protect; industry += L.industry;   // what does not fit on land is built at sea
+          S += L.power + rain; built += L.power; atSea += L.sea ?? Math.max(0, L.power - A.power_land); wall += L.protect; industry += L.industry;   // what does not fit on land is built at sea
           // Only cuts beyond today's pace cost anything here: the rest is decided already. A cut costs every year after it is made.
           cutting += Math.max(0, L.climate - today.climate) * gases / 100 * Math.min(A.tonne_most, A.tonne_price * (1 - Math.min(1, A.event_tonne / 100 * got.energy)) * (1 + Math.max(0, L.climate - today.climate) / A.tonne_faster) * (V.gases_rest / gases) ** A.tonne_dearer);
           const kept = machines * (1 - 1 / A.own_life) + L.own - today.own;   // machines wear out, so the power they use levels off
@@ -224,7 +249,7 @@ const simModel = (() => {
           learnt[t] = (learnt[t - 1] || 0) + A.school_growth * L.school * Q.school + A.event_pupils * got.school;   // felt later, when the pupils are at work
           saveCare *= 1 - L.tech * Q.tech * ai * lift * (1 - saveCare > V.care_known / 100 ? W.ai : 1) / 100;   // past what known tools can do, it takes tools nobody has yet
           saveHospital *= 1 - L.health * Q.health * ai * lift / 100;
-          hands = Math.min(A.robot_most, hands + A.robot_hands * L.robot * Q.robot); done = Math.min(A.office_most, done + L.office * Q.office * ai * lift / 100); moved = Math.min(A.open_most, moved + L.open / 100);
+          hands = Math.min(A.robot_most, hands + A.robot_hands * L.robot * Q.robot); done = Math.min(X ? X.most : A.office_most, done + L.office * Q.office * ai * lift / 100); moved = Math.min(A.open_most, moved + L.open / 100);
         } else {
           S += L.power + rain; built += L.power; U += L.industry; industry += L.industry; gases *= 1 - L.climate / 100; farm *= 1 + L.farm / 100; farmed *= 1 + L.fish / 100;
           saveCare *= 1 - L.tech * Q.tech * ai / 100; saveHospital *= 1 - L.health * Q.health * ai / 100;
@@ -323,7 +348,7 @@ const simModel = (() => {
     }
 
     const nominal = y => (1 + A.price_growth / 100) ** (y - 2027);   // what one krone in 2027 money is called in a later year
-    return { LEVERS, nominal, eventsCode, eventsOf, prepared, run, base, today, WORLD, worlds, goals, needsOf, budget, atWork, careNeed, spawners, allowed, reach, codeOf, planOf };
+    return { LEVERS, pressing, nominal, eventsCode, eventsOf, prepared, run, base, today, WORLD, worlds, goals, needsOf, budget, atWork, careNeed, spawners, allowed, reach, codeOf, planOf };
   }
   return { make, EVENTS, WORLDS, STRENGTH, SPREAD, FIRST_EVENT, START, END, YEARS, TERMS, CHOICES: Object.keys(STEPS), INCOME, SPENDING, TAXES };
 })();

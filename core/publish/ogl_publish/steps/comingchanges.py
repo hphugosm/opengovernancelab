@@ -191,6 +191,7 @@ def read_note(text: str, links: Iterable[tuple[int, str]] = ()) -> list[dict[str
         lead = " ".join(text[starts:act.start()].split()) if verbs else f"{verb.group(0)} ved {'lov' if kind == 'lov' else 'forskrift'}"
         out.append({"act": _document_id(kind, _iso(*act.groups()[:3]), act[4]), "change": change, "coming": coming, "times": _times(said),
                     "itself": None if not itself else "repealed" if itself["how"].lower().startswith("opph") else "changed",
+                    "said": " ".join(said.split()).removeprefix("(").removesuffix(")"),   # the act's own bracket
                     "words": " ".join(f"{lead} {text[act.start():act.end()]} {said}".split())})
         clause_from = act.end() + len(said)
     return out

@@ -194,7 +194,8 @@ def test_the_routes_and_the_static_reader_give_the_same_and_say_who_found_it(tmp
     export(database, tmp_path / "dist", ROOT / "site/portal")
     asked = [("/more-duties", {"limit": 200}), ("/more-duties", {"kind": "forskrift"}), (f"/documents/{LAW}/more-duties", {"limit": 2}), (f"/documents/{LAW}/more-duties", {"limit": 2, "after": "2"}),
              (f"/sections/{S4}/more-duties", {}), (f"/sections/{S1}/more-duties", {})]
-    answers, _ = run_reader(tmp_path / "dist", asked)
+    ministry = "/ministries/Kunnskapsdepartementet"
+    answers, _ = run_reader(tmp_path / "dist", [*asked, (ministry, {})])
     bodies = []
     for (route, params), answer in zip(asked, answers):
         status, theirs = api.answer("GET", "/v1" + route, "&".join(f"{k}={v}" for k, v in params.items()))
@@ -206,6 +207,12 @@ def test_the_routes_and_the_static_reader_give_the_same_and_say_who_found_it(tmp
     assert {k: bodies[0]["page"][k] for k in ("found", "laws", "found_by_words", "found_by_a_model", "borderline")} == {"found": 3, "laws": 1, "found_by_words": 2, "found_by_a_model": 1, "borderline": 0}
     assert [r["section_id"] for b in bodies[2:4] for r in b["data"]] == [S3, S4, S5]
     assert bodies[4]["data"][0]["generated_by"] == FIND["generated_by"] and bodies[5]["data"] == []
+    # issue #1017: each document of a ministry has its own count of the second list, apart from the first, also in the static export
+    theirs = api.answer("GET", "/v1" + ministry, "")[1]
+    assert answers[-1]["body"]["data"] == theirs["data"] and answers[-1]["body"]["caveats"] == theirs["caveats"]
+    mine = {d["id"]: (d["duty_candidates"], d["more_duties"]) for d in theirs["data"]["documents"]}
+    assert mine[LAW][0] and mine[LAW][1] == {"found": 3, "found_by_words": 2, "found_by_a_model": 1}
+    assert all(more == {"found": 0, "found_by_words": 0, "found_by_a_model": 0} for key, (_, more) in mine.items() if key != LAW)
     assert api.answer("GET", "/v1/more-duties", "kind=stat")[0] == 400
 
 

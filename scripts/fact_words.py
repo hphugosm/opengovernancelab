@@ -5,7 +5,7 @@
 
 A fact with ``find`` in the drafts names a page or a file and a few fragments to search for (``ogl_publish.factwords``). This program opens
 each address once, finds the whole sentence or the whole line of a table round each fragment, and writes them to FILE for the build
-(``--fact-words``). So no words are typed into a draft, and what the portal shows is what the source said when it was read.
+(``--fact-words``). It does the same for the rows in ``core/publish/sources`` that a ministry's issues are tied to (issue #1103). So no words are typed into a draft, and what the portal shows is what the source said when it was read.
 
 **How a site is asked.** Through ``scripts/kommune_briefs/asking.py``: robots.txt first, lovdata.no and regjeringen.no never, and a site that
 refuses programs is left alone. One address at a time is asked for per site, with a pause
@@ -41,10 +41,11 @@ sys.path.insert(0, str(HERE / "kommune_briefs"))
 import asking  # noqa: E402
 import framsikt  # noqa: E402
 
-from ogl_publish import factwords  # noqa: E402
+from ogl_publish import factwords, ministryissue  # noqa: E402
 from ogl_publish.kommunebrief import document_of  # noqa: E402
 
 DRAFTS = HERE.parent / "core" / "publish" / "drafts" / "model_drafts.jsonl"
+SOURCES = HERE.parent / "core" / "publish" / "sources"
 KEPT_DAYS, MOST_DAYS, PAUSE = 6, 30, 2.0
 FRAMSIKT = re.compile(r"https://[a-z]+\.framsikt\.net/[^#]+#/(?:generic|budsa)/([a-z0-9/-]+)")
 KEPT = "fact_words.json"
@@ -64,6 +65,14 @@ def places(drafts: Iterable[Mapping[str, Any]]) -> dict[str, tuple[str, Mapping[
     return out
 
 
+def issue_places(drafts: Iterable[Mapping[str, Any]], sources: Path = SOURCES) -> dict[str, tuple[str, Mapping[str, Any]]]:
+    """The same for what a ministry's issues are tied to (issue #1103): Stortinget's requests, the ministries' proposals and the figures and quotes in ``core/publish/sources``."""
+    if not any(d.get("kind") == ministryissue.KIND for d in drafts):
+        return {}
+    rows = [json.loads(line) for name in ("storting_requests", "ministry_priorities", "issue_facts") for line in (sources / f"{name}.jsonl").read_text("utf-8").splitlines() if line.strip()]
+    return {factwords.key(url, place): (place.get("url", url), place) for row in rows if row.get("find") and not factwords.faults(row) for url in [factwords.asked_at(row)] for place in filter(factwords.outside, row["find"])}
+
+
 def _pdf(body: bytes) -> tuple[list[str], list[str]]:
     """The text in blocks of one size each, so that a heading is not read as the start of the sentence under it, and the lines as they are set."""
     from kudos import pdf, remarks   # only when a file is read: it needs a package for it
@@ -77,7 +86,9 @@ def _pdf(body: bytes) -> tuple[list[str], list[str]]:
 
 
 def _row(m: re.Match[str]) -> str:
-    """A row of a table as one line, with a bar between the cells."""
+    """A row of a table as one line, with a bar between the cells. A row with a heading in it is no row: an old page uses a table to set the whole page."""
+    if re.search(r"(?i)<h\d\b", m[0]):
+        return m[0]
     cells = [" ".join(framsikt.plain(c).split()) for c in re.findall(r"(?is)<t[dh]\b[^>]*>(.*?)</t[dh]>", m[0])]
     return f"<p>{html.escape(' | '.join(cells))}</p>"
 
@@ -98,6 +109,12 @@ def text_of(url: str, get: Callable[[str], bytes] = asking.get) -> tuple[list[st
     if body[:5] == b"%PDF-":
         return _pdf(body)
     text = body.decode("utf-8-sig", "replace")
+    if "<stortingsvedtak_liste" in text[:2000]:   # Stortinget's own list of what it decided in a session: a line for each decision
+        lines = [" ".join(framsikt.plain(html.unescape(said)).split()) for said in re.findall(r"(?s)<stortingsvedtak_tekst>(.*?)</stortingsvedtak_tekst>", text)]
+        return lines, lines
+    if "<Cube><Cube time=" in "".join(text[:2000].split("\n")):   # the European Central Bank's file of rates: a line for each day and currency, as in a table
+        lines = [f"{day} | {currency} | {rate}" for day, rates in re.findall(r'(?s)<Cube time="([\d-]+)">(.*?)</Cube>', text) for currency, rate in re.findall(r'currency="(\w+)" rate="([\d.]+)"', rates)]
+        return lines, lines
     if "<html" in text[:2000].lower():
         text = framsikt.plain(re.sub(r"(?is)<tr\b.*?</tr>", _row, _blocks(text)))
     lines = text.replace("\t", " | ").splitlines()
@@ -160,7 +177,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--drafts", type=Path, default=DRAFTS)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
-    wanted = places(json.loads(line) for line in args.drafts.read_text("utf-8").splitlines() if line.strip())
+    drafts = [json.loads(line) for line in args.drafts.read_text("utf-8").splitlines() if line.strip()]
+    wanted = {**places(drafts), **issue_places(drafts)}
     rows = run(wanted, date.today(), os.environ.get("OGL_KEPT_DIR"))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8")

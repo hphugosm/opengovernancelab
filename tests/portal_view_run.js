@@ -27,7 +27,7 @@ const document = {
   createTextNode: text => ({ nodeType: 3, text: String(text) }),
   getElementById: () => new Element("div"), querySelector: () => null,
 };
-const plain = node => typeof node === "string" ? node : node.nodeType === 3 ? node.text   // append() takes a string as a text node, as the DOM does
+const plain = node => Array.isArray(node) ? { tag: "", attrs: {}, children: node.filter(Boolean).flat(Infinity).filter(Boolean).map(plain) } : typeof node === "string" ? node : node.nodeType === 3 ? node.text   // append() takes a string as a text node, as the DOM does
   : { tag: node.tag, attrs: { ...node.attrs, ...(node.className ? { class: node.className } : {}) }, children: node.children.map(plain) };
 
 const context = vm.createContext({ document, console, location: { hash: "" } });
@@ -80,6 +80,7 @@ const code = [
   "production.js",
   "kostra.js",
   "kostraparts.js",
+  "topics.js",
 ].map(part => fs.readFileSync(path.join(src, part), "utf8")).join("\n;\n");
 const argument = JSON.parse(fs.readFileSync(argumentFile, "utf8"));
 context.__argument = argument;

@@ -126,7 +126,11 @@ function faultList(rows, own) {
   draw();
   const node = el("div", { class: "datatable" }, el("div", { class: "tablebar fault-bar" }, el("label", { for: "feil-ord" }, "Søk i listen", words), choices.map(c => c.node), el("label", { for: "feil-rekkefolge" }, "Rekkefølge", order),
     el("label", { class: "check", for: "feil-kommune" }, kommune, " Bare de som gjelder kommuner")), count, el("p", { class: "not-in-note fault-tools" }, faultsDownload(kept, "mulige-feil-i-regelverket"), copyButton("Kopier listen som tekst", () => faultsText(kept(), own))), list, further);
-  node.pick = (key, value) => { for (const c of choices) c.field.value = c.key === key ? value : ""; words.value = ""; kommune.checked = false; shown = FAULTS_AT_A_TIME; draw(); node.scrollIntoView(); };
+  node.pick = (key, value) => {
+    const filters = { state: "open", [key]: value };
+    for (const c of choices) c.field.value = filters[c.key] || "";
+    words.value = ""; kommune.checked = false; shown = FAULTS_AT_A_TIME; draw(); node.scrollIntoView();
+  };
   return node;
 }
 // The heads that go with a table of what the marks mean: each line opens to its meaning and a way into the list.
@@ -163,7 +167,7 @@ async function faultsView(first, ...rest) {
     el("section", { class: "group" }, el("h2", { class: "small" }, "Begynn med disse"), el("p", {}, "Dette er de " + number(top.length) + " som KI mener kan føre til feil svar, feil sted å klage eller en regel som ikke lenger gjelder. De kilden selv sier fra om, står først.", faultMarkAll(top)),
       el("div", { class: "faults" }, top.slice(0, FAULTS_FIRST).map(r => faultLine(r))), top.length > FAULTS_FIRST ? el("details", { class: "more" }, el("summary", {}, "Vis de " + number(top.length - FAULTS_FIRST) + " andre"), others) : null),
     el("section", { class: "group" }, el("h2", { class: "small" }, "Hvem kan rette dem"), el("p", {}, "Hver har sin egen liste, med endringstekst som kan kopieres eller lastes ned. KI har vurdert hvilke som kan gi feil svar.", faultMarkAll(open)), faultBodies(open), faultsWhoAmends()),
-    el("section", { class: "group" }, el("h2", { class: "small" }, "Typer feil"), el("p", {}, "KI har sortert feilene etter type og etter hvor viktige de er.", faultMarkAll(rows)), faultKinds(rows, (key, value) => list.pick(key, value))),
+    el("section", { class: "group" }, el("h2", { class: "small" }, "Typer feil"), el("p", {}, "KI har sortert feilene etter type og etter hvor viktige de er.", faultMarkAll(open)), faultKinds(open, (key, value) => list.pick(key, value))),
     el("section", { class: "group" }, el("h2", { class: "small" }, "Hele listen"), list),
     el("section", { class: "group" }, el("h2", { class: "small" }, "Slik holdes listen ved like"), el("ul", { class: "list" }, el("li", {}, FAULT_CHECKED), el("li", {}, "Rundskriv, registre og sjekklister leses på nytt for seg. Dagen de sist ble lest, står på hver feil."),
       el("li", {}, "Har du funnet en feil, eller tar vi feil? ", el("a", { href: "#feedback" }, "Si fra i skjemaet under"), " med lenke til kilden."),

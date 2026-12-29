@@ -8,9 +8,11 @@ act's own words it rests on. Two lines have the general rule in forvaltningslove
 the act only, or for a named service; a rule for no section in particular is for the sections no other rule of the act took. When a service gets
 two rules of one act with different answers, each must say which decisions it is for (``about_nb``), or the build stops: a reader cannot choose between two blocks with the same heading (issue #1086).
 
-**Three things an answer can be:**
+**Four things an answer can be:**
 
 - ``own``: the act says it itself. The words are looked up in this build, and the answer is not shown when they are gone;
+- ``advice``: the act does not clearly say, and the model advises what to do to be safe (``advice`` on the answer in the line). It is never shown
+  as the act's words;
 - ``general``: the model found no rule of its own in the act, so the general rule in forvaltningsloven is given, and the page says that it is that;
 - ``unread``: nobody can say. The act has not been read, its words have changed, it has a section on complaints the model has not read, or no
   section is known for the service. The general rule is then **not** put in its place as if it held.
@@ -50,10 +52,11 @@ KIND, TABLE_NAME = "appeal_rule", "service_type_appeal"
 KOMMUNE, LEVELS = "kommune", ("kommune", STATE)
 NOTES = ("instead", "also")   # what stands beside the three answers: in place of the words on an individual decision and its letter, or with them
 PARTS = ("body", "deadline", "send_to")
-OWN, GENERAL, UNREAD = "own", "general", "unread"
-REASONS = ("not_read", "words_changed", "section_not_read", "outdated_reference", "no_section")
+OWN, GENERAL, UNREAD, ADVICE = "own", "general", "unread", "advice"
+READ_FOR = {KOMMUNE: "kommune_only", STATE: "state_only"}   # the act is read for this level's decisions and not for the other's
+REASONS = ("not_read", *READ_FOR.values(), "words_changed", "section_not_read", "outdated_reference", "no_section")
 FIELDS = {"id", "kind", "written_on", "generated_by", "review_status", "document", "general", "read_sections", "rules"}
-RULE_FIELDS = {"levels", "sections", "services", "adds", "about_nb", "written_on", "no_appeal", *NOTES, *PARTS}   # written_on: the day of a rule written later than its line
+RULE_FIELDS = {"levels", "sections", "services", "adds", "about_nb", "written_on", "generated_by", "no_appeal", *NOTES, *PARTS}   # written_on and generated_by: for a rule written later than its line, or by another model
 SOURCE_FIELDS = {"publisher", "title", "url", "last_changed", "read_on"}
 GENERAL_LAW = "LOV-1967-02-10"
 FEW_GONE = 5
@@ -71,7 +74,7 @@ SERVICE_TYPE_APPEAL = Table(
         Column("no_appeal", "json", description="set when the act gives no right to complain, with the parts of an answer; the three below are then empty"),
         Column("instead", "json", description="set when the words that hold for an individual decision under forvaltningsloven, and for its letter (§ 27), do not hold here: what holds instead, with the parts of an answer"),
         Column("also", "json", description="set when the act says more on when those words hold, or on what one is told: they stand, with this beside them, with the parts of an answer"),
-        *(Column(part, "json", description=f"{what}: state ({OWN}, {GENERAL} or {UNREAD}), text (the model's plain words; null when unread), reason (for unread: {', '.join(REASONS)}) and "
+        *(Column(part, "json", description=f"{what}: state ({OWN}, {ADVICE}, {GENERAL} or {UNREAD}), text (the model's plain words; null when unread), reason (for unread: {', '.join(REASONS)}) and "
                                            "passages (document_id, section_id and quote, the act's own words; or source, a public body's page, and quote)")
           for part, what in zip(PARTS, ("who decides the complaint", "the time limit", "where to send it"), strict=True)),
         Column("generated_by", "json", nullable=False, description="the model that read the acts: model and version"), Column("written_on", nullable=False, description="the day it did (YYYY-MM-DD)"),
@@ -87,7 +90,7 @@ def _passage_holds(p: Mapping[str, Any]) -> bool:
 
 
 def _answer_faults(answer: Any) -> bool:
-    return not (isinstance(answer, Mapping) and set(answer) == {"answer_nb", "passages"} and answer["answer_nb"].strip().endswith(".") and answer["passages"]
+    return not (isinstance(answer, Mapping) and set(answer) - {"advice"} == {"answer_nb", "passages"} and answer.get("advice", True) is True and answer["answer_nb"].strip().endswith(".") and answer["passages"]
                 and all(map(_passage_holds, answer["passages"])) and any("document" in p for p in answer["passages"]))
 
 
@@ -104,6 +107,8 @@ def line_faults(lines: Iterable[Mapping[str, Any]]) -> list[tuple[str, str]]:
             faults.append((name, "a rule has a field that is not known, or does not say whether it is for the kommuner or the state"))
         elif any("written_on" in r and not is_day(r["written_on"]) for r in x["rules"]):
             faults.append((name, "a rule has a day that is not a day"))
+        elif any("generated_by" in r and marking_faults({**x, "generated_by": r["generated_by"]}) for r in x["rules"]):
+            faults.append((name, "a rule does not say which model wrote it"))
         elif any(_answer_faults(r[k]) for r in x["rules"] for k in (*PARTS, "no_appeal", *NOTES) if k in r):
             faults.append((name, "an answer has no sentence, or not the words it rests on"))
         elif any("no_appeal" in r and any(k in r for k in PARTS) for r in x["rules"]):
@@ -136,6 +141,16 @@ def rules_for(line: Mapping[str, Any], level: str, service: str, numbers: Iterab
             left -= set() if r.get("adds") else hit
     rest = [r for r in here if not r.get("sections") and "services" not in r]
     return [r for r in here if r in found or (left and r in rest)]
+
+
+def why_none(line: Mapping[str, Any] | None, level: str) -> str:
+    """Why no rule of an act is given for a service at ``level``. An act read for the other level is never called unread (issue #1087):
+    that is so when it has a rule for the other level and none for this one, apart from rules for a named service."""
+    rules = line["rules"] if line else []
+    other = next((x for x in LEVELS if x != level), level)
+    if any(other in r["levels"] for r in rules) and not any(level in r["levels"] and "services" not in r for r in rules):
+        return READ_FOR[other]
+    return "not_read"
 
 
 class _Law:
@@ -194,7 +209,7 @@ class _Law:
         reason = next((r for r in reasons if r), None)
         if reason:   # the words are not shown: they are not the act's any more
             return unread(reason, [{**p, "quote": None} for p in places if p["document_id"]])
-        return {"state": state, "text": said["answer_nb"], "reason": None, "passages": list(places)}
+        return {"state": ADVICE if said.get("advice") else state, "text": said["answer_nb"], "reason": None, "passages": list(places)}
 
     def new_sections(self, document: str, line: Mapping[str, Any]) -> list[dict[str, Any]]:
         """The sections of the act that speak of complaints and that the model has not read: the act may have a rule of its own now."""
@@ -253,7 +268,7 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
             line = by_document.get(document)
             rules = rules_for(line, level, t["id"], numbers) if line else []
             if not rules:
-                found.append(nothing("not_read", [document]))
+                found.append(nothing(why_none(line, level), [document]))
             new = law.new_sections(document, line) if rules else []
             for r in rules:
                 written_on = r.get("written_on", line["written_on"])
@@ -262,7 +277,7 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
                 if no and no["state"] == UNREAD:   # what took the right to complain away is gone: nobody can say what holds
                     no, r = None, {"about_nb": r.get("about_nb"), **{k: r["no_appeal"] for k in PARTS}}
                 found.append({"document_ids": [document], "about": r.get("about_nb"), "no_appeal": no, **{k: law.answer(r[k]) if k in r else None for k in NOTES}, **{k: None if no else law.answer(r[k]) if k in r else rest[k] for k in PARTS},
-                              **{k: line[k] for k in marks}, "written_on": written_on})
+                              **{k: line[k] for k in marks}, "generated_by": r.get("generated_by", line["generated_by"]), "written_on": written_on})
         merged = _merged(found or [nothing("no_section", [])])
         rows += [{"service_type_id": t["id"], "ordinal": n, **r} for n, r in enumerate(merged, start=1)]
         states = {a["state"] for r in merged for a in (*(r[k] for k in PARTS), r["no_appeal"]) if a}

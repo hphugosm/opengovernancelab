@@ -135,7 +135,14 @@ def test_every_map_by_a_value_in_the_notes_is_listed_as_keyed_by_data(tmp_path: 
                 yield ("data/build.json", key)
             yield from maps(inner)
     found = set(maps(make_build(tmp_path).notes))
-    assert len(found) >= 5 and found == privacy.KEYED_BY_DATA
+    assert len(found) >= 5 and found == privacy.KEYED_BY_DATA - privacy.TVILLING_MAPS
+
+
+def test_the_maps_of_tvilling_open_for_their_own_keys_and_nothing_else():
+    """A ministry's name and a figure's id are values of the data. The map's own name is judged, and so is what stands under each key, and every other file."""
+    assert list(privacy.value_faults("tvilling/data.json", {"depadm": {"Helse- og omsorgsdepartementet": [1]}, "kom": {"m": {"people": {"0301": 1}}}})) == []
+    assert len(list(privacy.value_faults("tvilling/data.json", {"m": {"people": {"religion": 1}}, "health": 1, "people": 1}))) == 3
+    assert len(list(privacy.value_faults("tvilling/org.json", {"depadm": {"Helse- og omsorgsdepartementet": [1]}}))) == 1
 
 
 def test_a_duty_sentence_may_hold_a_mailbox_and_the_european_union_is_no_trait():
@@ -287,4 +294,7 @@ def test_every_exception_is_used_by_a_table_or_a_file(database: Path, tmp_path: 
     for path in (Path(__file__).resolve().parents[1] / "site/portal/demo").glob("*/tests.json"):   # an export with a site copies these
         place, text = privacy.place_of(f"demo/{path.parent.name}/tests.json"), path.read_text("utf-8")
         there |= {(place, field) for (where, field) in privacy.NAMED if where == place and f'"{field}":' in text}
+    # A small build has no /tvilling/ (issue #1153): its fields are looked for in the program that writes them.
+    written = "".join(p.read_text("utf-8") for p in (Path(__file__).resolve().parents[1] / "core/publish/ogl_publish/tvilling").glob("*.py"))
+    there |= {(where, field) for (where, field) in privacy.NAMED if where.startswith("tvilling/") and f'"{field}":' in written}
     assert set(privacy.NAMED) <= there

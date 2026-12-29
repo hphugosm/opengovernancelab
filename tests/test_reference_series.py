@@ -11,10 +11,13 @@ import re
 import shutil
 import subprocess
 import threading
+import urllib.request
 import zipfile
+from copy import deepcopy
 from dataclasses import replace
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import quote
 from xml.sax.saxutils import escape
 
 import pytest
@@ -27,7 +30,7 @@ from ogl_publish.steps import ministries
 from ogl_publish.steps import referenceseries as step
 from ogl_publish.store import load
 from public_services.http import SourceError
-from reference_series import norskpetroleum, nve, statnett
+from reference_series import common, dirmin, fiskeridir, norskpetroleum, nve, statnett
 from reference_series.__main__ import FILE, MANIFEST, SOURCES, run
 from reference_series.common import AGENT, FORECAST, MEASURED, Series, Site, failures, sheets
 from ssb_pxweb import reference
@@ -39,6 +42,7 @@ from test_publish import get, make_build
 
 ROOT = Path(__file__).resolve().parents[1]
 CUTS = ROOT / "tests" / "fixtures" / "reference_series"
+FISH, DUG = (json.loads((CUTS / name).read_text("utf-8")) for name in ("fiskeridir.json", "dirmin.json"))
 BOOKS = json.loads((CUTS / "workbooks.json").read_text("utf-8"))
 AT = "2026-12-28T06:00:00Z"
 TERMS = "<html><body><p>Innhold på nettstedet Norskpetroleum.no kan brukes etter reglene i <a>Norsk lisens for offentlige data (NLOD)</a> .</p></body></html>"
@@ -62,13 +66,48 @@ NVE_AT, NVE_BOOK = nve.START + "langsiktig-kraftmarkedsanalyse-2025/", "https://
 STATNETT_BOOK = "https://www.statnett.no/globalassets/lma/nokkeltall-langsiktig-markedsanalyse-2026-2060.xlsx"
 
 
-def answers() -> dict[str, bytes]:
-    return {
+DUG_AT = "https://dirmin.no/arkiv/harde_fakta_2025_figurer_og_tabeller_til_deling.zip"
+
+
+def dug(tables: dict[str, list[str]] = DUG) -> bytes:
+    held = io.BytesIO()
+    with zipfile.ZipFile(held, "w") as book:
+        for name, lines in tables.items():
+            book.writestr(f"Figurer2025_csv/{name} 2025.csv", "\ufeff" + "\r\n".join(lines))
+    return held.getvalue()
+
+
+def fish(tables: dict[str, dict] = FISH) -> dict[str, bytes]:
+    """The statistics bank's answers: a table's address alone gives its variables, and the same address with a question its figures."""
+    held = {}
+    for table, name in ((fiskeridir.FARMED, "farmed"), (fiskeridir.CATCH[0], "until_1999"), (fiskeridir.CATCH[1], "from_2000")):
+        address, more = fiskeridir.BANK + quote(table), [] if name == "farmed" else ["Redskap"]
+        held[address] = json.dumps({"variables": [{"code": c} for c in [*tables[name]["id"], *more]]}).encode()
+        held[address + "?"] = json.dumps(tables[name]).encode()
+    return {**held, fiskeridir.TERMS: f"<html><p>{fiskeridir.LICENCE_WORDS}.</p></html>".encode()}
+
+
+class Held(dict):
+    """What the sites answer. A question sent to an address is kept in ``asked``."""
+
+    def __init__(self, *held) -> None:
+        super().__init__(*held)
+        self.asked: list[dict] = []
+
+    def __call__(self, address: str, question: dict | None = None) -> bytes:
+        if question:
+            self.asked.append(question)
+        return self[address + ("?" if question else "")]
+
+
+def answers() -> Held:
+    return Held({
+        **fish(), dirmin.PAGE: f'<html><a href="{DUG_AT}">her</a></html>'.encode(), DUG_AT: dug(),
         norskpetroleum.PRODUCTION: (CUTS / "production.html").read_bytes(), norskpetroleum.INCOME: (CUTS / "income.html").read_bytes(), norskpetroleum.COSTS: (CUTS / "costs.html").read_bytes(), norskpetroleum.TERMS: TERMS.encode(),
         nve.START: '<html><a href="/energi/analyser-og-statistikk/langsiktig-kraftmarkedsanalyse/langsiktig-kraftmarkedsanalyse-2023/">a</a><a href="/energi/analyser-og-statistikk/langsiktig-kraftmarkedsanalyse/langsiktig-kraftmarkedsanalyse-2025/">b</a></html>'.encode(),
         NVE_AT: b'<html><h1>Langsiktig kraftmarkedsanalyse 2025</h1><a href="/media/2/tall-bak-figurer.xlsx">x</a><a href="/media/1/vedlegg-nves-langsiktige-kraftmarkedsanalyse-2025.xlsx">y</a></html>', NVE_BOOK: workbook(BOOKS["nve"]),
         statnett.PAGE: '<html><a href="/globalassets/lma/nokkeltall-langsiktig-markedsanalyse-2026-2060.xlsx">Nøkkeltall Langsiktig markedsanalyse 2026-2060 (770 KB)</a><a href="/globalassets/lma/nokkeltall-langsiktig-markedsanalyse-2024-2050.xlsx">old</a></html>'.encode(),
-        STATNETT_BOOK: workbook(BOOKS["statnett"])}
+        STATNETT_BOOK: workbook(BOOKS["statnett"])})
 
 
 def of(found) -> dict[str, Series]:
@@ -80,17 +119,17 @@ def at(series: Series, year: int) -> tuple[float, str]:
     return next((v, kind) for y, v, kind in series.values if y == year)
 
 
-def changed(address: str, old: str, new: str) -> dict[str, bytes]:
+def changed(address: str, old: str, new: str) -> Held:
     held = answers()
     assert old.encode() in held[address]
-    return {**held, address: held[address].replace(old.encode(), new.encode())}
+    return Held({**held, address: held[address].replace(old.encode(), new.encode())})
 
 
 # ---- what each source says -----------------------------------------------------------------------------------------------------------------
 
 
 def test_oil_and_gas_is_history_to_the_last_year_the_directorate_calls_history_and_its_forecast_after():
-    series = of(norskpetroleum.read(answers().__getitem__))
+    series = of(norskpetroleum.read(answers()))
     total = series["oil-gas-total"]
     assert at(total, 2025) == (239.3, MEASURED) and at(total, 2026)[1] == FORECAST and at(total, 2035) == (158.6, FORECAST) and "Vi har lagt dem sammen" in total.summed
     assert at(total, 2035)[0] == round(sum(at(series[f"oil-gas-ahead-{key}"], 2035)[0] for _, key, _ in norskpetroleum.PARTS), 1)
@@ -100,22 +139,22 @@ def test_oil_and_gas_is_history_to_the_last_year_the_directorate_calls_history_a
 
 
 def test_the_costs_are_history_and_forecast_as_the_heading_says_and_the_price_year_is_in_the_unit():
-    invested = of(norskpetroleum.read(answers().__getitem__))["oil-gas-investments"]
+    invested = of(norskpetroleum.read(answers()))["oil-gas-investments"]
     assert at(invested, 2024) == (225.1, MEASURED) and at(invested, 2025) == (246.4, FORECAST) and invested.unit == "milliarder kroner, 2026-priser"
 
 
 def test_the_states_income_and_the_forecast_of_it_are_two_series_since_their_prices_differ():
-    series = of(norskpetroleum.read(answers().__getitem__))
+    series = of(norskpetroleum.read(answers()))
     was, ahead = series["oil-gas-state-income"], series["oil-gas-state-income-ahead"]
     assert at(was, 2022) == (1498.1, MEASURED) and was.unit == "milliarder kroner, 2027-priser" and was.values[-1][0] == 2025
     assert ahead.values == ((2026, 776.8, FORECAST), (2027, 568.4, FORECAST)) and ahead.unit == "milliarder kroner, priser det året" and ahead.edition == "Prop. 28 S (2026-2027) og Nasjonalbudsjettet 2027"
 
 
 def test_the_licence_is_verified_only_when_the_publisher_says_it_in_this_run():
-    assert (norskpetroleum.read(answers().__getitem__).licence, norskpetroleum.read(answers().__getitem__).licence_verified) == ("NLOD", True)
-    silent = norskpetroleum.read({**answers(), norskpetroleum.TERMS: b"<html><p>Ta kontakt.</p></html>"}.__getitem__)
+    assert (norskpetroleum.read(answers()).licence, norskpetroleum.read(answers()).licence_verified) == ("NLOD", True)
+    silent = norskpetroleum.read(Held({**answers(), norskpetroleum.TERMS: b"<html><p>Ta kontakt.</p></html>"}))
     assert (silent.licence, silent.licence_verified) == (None, False)
-    assert not any(m.read(answers().__getitem__).licence_verified for m in (nve, statnett))
+    assert not any(m.read(answers()).licence_verified for m in (nve, statnett))
 
 
 @pytest.mark.parametrize("address, old, new", [
@@ -129,29 +168,29 @@ def test_the_licence_is_verified_only_when_the_publisher_says_it_in_this_run():
 ])
 def test_a_page_that_no_longer_says_what_its_figures_are_is_not_read(address, old, new):
     with pytest.raises(SourceError):
-        norskpetroleum.read(changed(address, old, new).__getitem__)
+        norskpetroleum.read(changed(address, old, new))
 
 
 def test_a_year_that_is_both_history_and_forecast_is_not_read():
     with pytest.raises(SourceError, match="both history and forecast"):
-        norskpetroleum.read({**answers(), norskpetroleum.INCOME: answers()[norskpetroleum.INCOME].replace(b"<strong>2026</strong>", b"<strong>2025</strong>")}.__getitem__)
+        norskpetroleum.read(changed(norskpetroleum.INCOME, "<strong>2026</strong>", "<strong>2025</strong>"))
 
 
 @pytest.mark.parametrize("values, wrong", [(((2024, 1, MEASURED), (2025, 2, FORECAST), (2026, 3, MEASURED)), "a measured year after a forecast"), (((2025, 1, MEASURED), (2024, 2, MEASURED)), "years"), (((2025, 1, MEASURED), (2025, 2, FORECAST)), "years"),
                                            (((2025, float("nan"), MEASURED),), "a figure or its kind"), (((2025, 1, "guess"),), "a figure or its kind")])
 def test_a_series_whose_years_or_kinds_do_not_hold_is_a_fault(values, wrong):
-    good = nve.read(answers().__getitem__)
+    good = nve.read(answers())
     assert failures(good) == [] and failures(replace(good, series=(replace(good.series[0], values=values),))) == [f"nve-production: {wrong}"]
 
 
 def test_nve_gives_its_base_case_from_the_newest_analysis_and_none_of_the_start_year():
-    series = of(nve.read(answers().__getitem__))
+    series = of(nve.read(answers()))
     assert [y for y, _, _ in series["nve-production"].values] == [2030, 2035, 2040, 2050] and at(series["nve-production"], 2050) == (205, FORECAST) and at(series["nve-use"], 2050) == (189.54, FORECAST)
     assert at(series["nve-sea-wind"], 2030) == (0, FORECAST) and {s.edition for s in series.values()} == {"Langsiktig kraftmarkedsanalyse 2025"} and {k for s in series.values() for _, _, k in s.values} == {FORECAST}
 
 
 def test_statnett_gives_its_middle_course_and_three_others_for_what_is_used():
-    series = of(statnett.read(answers().__getitem__))
+    series = of(statnett.read(answers()))
     assert at(series["statnett-use"], 2060) == (184.9, FORECAST) and at(series["statnett-production"], 2050) == (184.7, FORECAST) and series["statnett-use"].scenario == "Medium"
     assert [at(series[f"statnett-use-{key}"], 2050)[0] for key in ("low", "high-surplus", "high-deficit")] == [159.8, 200, 210] and at(series["statnett-data-centres"], 2035) == (17, FORECAST)
 
@@ -161,13 +200,58 @@ def test_a_workbook_with_another_shape_is_not_read(source, book, sheet, row, cel
     tables = json.loads(json.dumps(BOOKS["nve" if source is nve else "statnett"]))
     tables[sheet][row][cell] = "Noe annet"
     with pytest.raises(SourceError):
-        source.read({**answers(), book: workbook(tables)}.__getitem__)
+        source.read(Held({**answers(), book: workbook(tables)}))
 
 
 def test_what_is_not_a_workbook_or_lacks_the_sheet_is_a_source_that_could_not_be_read():
     for body, wanted in ((b"<html>", "a"), (workbook({"a": [{"A": 1.0}]}), "b")):
         with pytest.raises(SourceError):
             sheets(body, (wanted,))
+
+
+def test_farmed_fish_has_the_directorates_figures_and_the_licence_it_states():
+    found = fiskeridir.read(answers())
+    series = of(found)
+    assert at(series["farmed-salmon"], 1994) == (204685, MEASURED) and at(series["farmed-salmon"], 2025) == (1754557, MEASURED) and at(series["farmed-trout-value"], 2025)[0] == 6669785 and "priser det året" in series["farmed-salmon-value"].note
+    assert (found.licence, found.licence_verified) == ("NLOD", True) and not fiskeridir.read(Held({**answers(), fiskeridir.TERMS: b"<html><p>Hei</p></html>"})).licence_verified
+
+
+def test_the_catch_is_without_seaweed_which_the_source_only_has_from_2011_and_a_species_that_is_split_is_added_up():
+    held = answers()
+    series = of(fiskeridir.read(held))
+    from_2000 = {k: v for k, v in zip([(y, s, m) for y in range(2000, 2014) for s in FISH["from_2000"]["dimension"]["Art"]["category"]["index"] for m in ("value", "tonnes")], FISH["from_2000"]["value"])}
+    weed = [s for _, s, _ in from_2000 if s.startswith("09")]
+    assert sum(from_2000[2013, s, "tonnes"] for s in set(weed)) > 100_000 and at(series["catch"], 2013)[0] == pytest.approx(sum(v for (y, s, m), v in from_2000.items() if (y, m) == (2013, "tonnes") and s not in weed), abs=.1)
+    assert series["catch-seaweed"].values[0][0] == 2011 and "fra 2011" in series["catch"].summed
+    assert at(series["catch-herring"], 2013)[0] == pytest.approx(from_2000[2013, "0102001 Norsk vårgytende sild", "tonnes"] + from_2000[2013, "0103004 Nordsjøsild", "tonnes"], abs=.1)
+    assert series["catch-herring"].summed and series["catch-cod"].summed is None and [y for y, _, _ in series["catch-cod"].values] == list(range(1998, 2014))
+    catch = [q for q in held.asked if any(v["code"] == "Fangstår" for v in q["query"])]
+    assert len(catch) == 2 and all({"code": "Fartøynasjon", "selection": {"filter": "item", "values": ["NORGE"]}} in q["query"] and "Redskap" not in [v["code"] for v in q["query"]] for q in catch), "Norwegian vessels, all gear"
+
+
+@pytest.mark.parametrize("table, change", [("from_2000", lambda t: t["value"].pop()), ("from_2000", lambda t: t["dimension"]["Fangstår"]["category"].update(index={str(y): n for n, y in enumerate(range(2001, 2015))})),
+                                           ("from_2000", lambda t: t["dimension"]["Fangstår"]["category"].update(index={str(y): n for n, y in enumerate(range(1999, 2013))})), ("farmed", lambda t: t["dimension"]["Art"]["category"].update(index={"Hummer": 0, "Krabbe": 1}))])
+def test_tables_of_fish_with_a_gap_an_overlap_or_other_names_are_not_read(table, change):
+    tables = deepcopy(FISH)
+    change(tables[table])
+    with pytest.raises(SourceError):
+        fiskeridir.read(Held({**answers(), **fish(tables)}))
+
+
+def test_minerals_are_what_was_sold_in_the_last_ten_years_and_sand_is_never_nought_in_2016():
+    series = of(dirmin.read(answers()))
+    assert at(series["minerals-value"], 2025) == (13864, MEASURED) and at(series["minerals-value-building"], 2016)[0] == 6012 and series["minerals-value"].edition == "Harde fakta 2025"
+    assert at(series["minerals-sold-building"], 2016)[0] == 85 and at(series["minerals-sold-building"], 2025)[0] == 79.3 and "2016" in series["minerals-sold-building"].summed
+    assert not any(v == 0 for s in series.values() for _, v, _ in s.values)
+
+
+@pytest.mark.parametrize("name, old, new", [("Figur 2 - Salgsverdi mineralgrupper", "Målt i millioner kr", "Målt i tusen kr"), ("Figur 5 - Byggeråstoff", "Solgt sand/grus", "Solgt pukk"), ("Figur 8 - Industrimineral", "2016", "16"), ("Figur 9 - Metallisk malm", "Målt i millioner tonn", "Målt i tonn")])
+def test_a_file_of_minerals_that_says_something_else_is_not_read(name, old, new):
+    lines = [line.replace(old, new) for line in DUG[name]]
+    if name.startswith("Figur 8"):
+        lines[1] = ";a;b"
+    with pytest.raises((SourceError, KeyError)):
+        dirmin.read(Held({**answers(), DUG_AT: dug({**DUG, name: lines})}))
 
 
 # ---- how a site is asked -------------------------------------------------------------------------------------------------------------------
@@ -206,6 +290,24 @@ def test_a_site_with_no_robots_closes_nothing_and_a_refusal_is_asked_once():
     assert len(asked) == 2
 
 
+def test_a_front_page_in_place_of_robots_means_none_only_for_the_site_that_is_known_to_do_so():
+    front = (200, b"<html><title>PX-Web - Velg tabell</title></html>")
+    ask, _, _ = site(front)
+    assert ask("https://statistikkbanken.fiskeridir.no/a") == b"side"
+    for robots, address in ((front, "https://www.nve.no/a"), ((200, b"<html>Are you a robot?</html>"), "https://statistikkbanken.fiskeridir.no/a")):
+        ask, asked, _ = site(robots)
+        with pytest.raises(SourceError):
+            ask(address)
+        assert len(asked) == 1
+
+
+def test_a_question_is_sent_as_json_to_the_address_it_is_for(monkeypatch):
+    sent = []
+    monkeypatch.setattr(common.http, "same_site_opener", lambda: lambda request, timeout: sent.append(request))
+    common._asking({"query": ["Fartøynasjon"]})(urllib.request.Request("https://example.org/t", headers={"User-Agent": AGENT}), 5)
+    assert json.loads(sent[0].data) == {"query": ["Fartøynasjon"]} and sent[0].get_method() == "POST" and sent[0].get_header("User-agent") == AGENT and sent[0].get_header("Content-type") == "application/json"
+
+
 # ---- the file ----------------------------------------------------------------------------------------------------------------------------
 
 
@@ -215,36 +317,36 @@ def lines(folder: Path) -> list[dict]:
 
 def test_a_source_that_cannot_be_read_is_named_with_why_and_takes_nothing_else_with_it(tmp_path: Path):
     without = {k: v for k, v in answers().items() if k != STATNETT_BOOK}
-    manifest = run(tmp_path, AT, site=lambda: without.__getitem__)
+    manifest = run(tmp_path, AT, site=lambda: Held(without))
     held = {r["source"]: r for r in lines(tmp_path) if r["type"] == "reference_source"}
     assert not manifest["ok"] and list(manifest["missed"]) == ["statnett"] and not held["statnett"]["read"] and held["nve"]["read"] and not any(r["source"] == "statnett" for r in lines(tmp_path) if r["type"] == "reference_series")
 
 
 def test_nothing_read_leaves_no_file_not_even_an_older_one(tmp_path: Path):
-    assert run(tmp_path, AT, site=lambda: answers().__getitem__)["ok"] and (tmp_path / FILE).exists()
-    assert len(run(tmp_path, AT, site=lambda: {}.__getitem__)["missed"]) == len(SOURCES) and not (tmp_path / FILE).exists()
+    assert run(tmp_path, AT, site=lambda: answers())["ok"] and (tmp_path / FILE).exists()
+    assert len(run(tmp_path, AT, site=lambda: Held())["missed"]) == len(SOURCES) and not (tmp_path / FILE).exists()
 
 
 def test_what_was_read_today_is_kept_for_the_rest_of_the_day(tmp_path: Path):
     import sys
     sys.path.insert(0, str(ROOT / "scripts"))
     import same_day
-    run(tmp_path / "read", AT, site=lambda: answers().__getitem__)
+    run(tmp_path / "read", AT, site=lambda: answers())
     same_day.keep(tmp_path / "store", tmp_path / "read", [""], AT[:10], "reference-series")
     same_day.take(tmp_path / "store", tmp_path / "again", [""], AT[:10], "reference-series")
     assert (tmp_path / "again" / FILE).read_bytes() == (tmp_path / "read" / FILE).read_bytes() and (tmp_path / "again" / MANIFEST).exists()
 
 
-def test_ssb_gives_a_line_for_each_kind_of_power_and_each_user_and_a_gap_stays_a_gap():
+def test_ssb_gives_a_line_for_each_kind_of_power_each_user_and_each_farmed_fish_and_a_gap_stays_a_gap():
     def ssb(url: str) -> dict:
         table = url.split("/tables/")[1].split("/")[0]
-        by, codes = ("ContentsCode", list(reference.MADE.values())) if table == reference.BALANCE else ("Forbrukargruppe", list(reference.USED.values()))
-        contents = codes if by == "ContentsCode" else ["Forbruk"]
-        dims = {by: codes, **({} if by == "ContentsCode" else {"ContentsCode": contents}), "Tid": ["1950", "2025"]}
+        by, lines, unit, asked = next((by, lines, unit, asked) for name, by, lines, unit, asked in reference.QUESTIONS if name == table)
+        codes = list(lines.values())
+        dims = {**{k: v for k, v in asked.items() if k != "Tid"}, "Tid": ["1950", "2025"]}
         return {"class": "dataset", "label": f"{table}: prøve", "updated": "2026-05-08T06:00:00Z", "id": list(dims), "size": [len(v) for v in dims.values()], "value": [None if n % 2 == 0 else n for n in range(2 * len(codes))],
-                "dimension": {k: {"category": {"index": {c: i for i, c in enumerate(v)}, "label": {c: c for c in v}, **({"unit": {c: {"base": "GWh"} for c in v}} if k == "ContentsCode" else {})}} for k, v in dims.items()}}
+                "dimension": {k: {"category": {"index": {c: i for i, c in enumerate(v)}, "label": {c: c for c in v}, **({"unit": {c: {"base": unit} for c in v}} if k == "ContentsCode" else {})}} for k, v in dims.items()}}
     found = {r["line"]: r for r in reference.read(AT, ssb)}
-    assert set(found) == set(own.FROM_SSB) and found["production"]["years"] == {"1950": None, "2025": 1} and found["water"]["years"]["2025"] == 3 and found["households"]["table"] == "14489"
+    assert set(found) == set(own.FROM_SSB) and found["production"]["years"] == {"1950": None, "2025": 1} and found["water"]["years"]["2025"] == 3 and found["households"]["table"] == "14489" and (found["salmon"]["unit"], found["salmon"]["table"]) == ("tonn", "07326")
     assert [v["year"] for v in own.ssb_series(found.values())[0]["values"]] == [2025], "a year with no figure is no year"
 
 
@@ -261,7 +363,7 @@ POWER = [ssb_line("production", {"1950": 16924, "2024": 157136, "2025": 161793})
 def built(folder: Path, power: list[dict] = POWER, held: dict[str, bytes] | None = None):
     build = make_build(folder)
     (folder / "state.jsonl").write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in power), "utf-8")
-    run(folder, AT, site=lambda: (held or answers()).__getitem__)
+    run(folder, AT, site=lambda: Held(held or answers()))
     inputs = [Input(name=ministries.SSB, path=str(folder / "state.jsonl"), source="ssb", licence="NLOD", licence_verified=False, attribution="Prøve")]
     inputs += [Input(name=step.INPUT + s["source"], path=str(folder / FILE), source=s["source"], licence="NLOD", licence_verified=False, attribution="Prøve") for s in (step.sources_in(folder / FILE) if (folder / FILE).exists() else [])]
     for i in inputs:
@@ -301,14 +403,14 @@ def test_the_route_the_file_and_the_static_reader_say_the_same(served, data):
 
 
 def test_what_was_asked_for_and_is_not_here_is_said(data):
-    assert {g["sector"] for g in data["not_here"]} == set(own.SECTORS) and {s["sector"] for s in data["series"]} == {"oil_gas", "electricity"} and all(g["text"] and g["url"].startswith("https://") for g in data["not_here"])
+    assert {g["sector"] for g in data["not_here"]} == set(own.SECTORS) and {s["sector"] for s in data["series"]} == set(own.SECTORS) and all(g["text"] and g["url"].startswith("https://") for g in data["not_here"])
     wind = next(s for s in data["series"] if s["id"] == "ssb-wind")
     assert wind["values"] == [{"year": 2025, "value": 13899, "kind": "measured"}]
 
 
 def test_a_source_that_was_not_read_is_named_and_the_build_stands(tmp_path: Path):
     build = built(tmp_path, power=[], held={k: v for k, v in answers().items() if k != NVE_BOOK})
-    assert failed(build) == [] and build.notes["reference_series"]["not_read"] == ["ssb", "nve"]
+    assert failed(build) == [] and build.notes["reference_series"]["not_read"] == ["ssb", "nve"] and "fiskeridir" not in build.notes["reference_series"]["not_read"]
     assert [g["id"] for g in build.rows(own.GAP)][:2] == ["not-read-ssb", "not-read-nve"]
 
 
@@ -325,9 +427,9 @@ def test_a_measured_year_that_is_not_over_is_a_fault(tmp_path: Path):
 def test_the_command_line_takes_the_file(tmp_path: Path):
     source = Path(entry.__file__).read_text("utf-8")
     assert '"--reference-series"' in source and "reuse_basis=None if terms[\"claimed\"] else OPEN_DOCUMENTS" in source
-    run(tmp_path, AT, site=lambda: answers().__getitem__)
+    run(tmp_path, AT, site=lambda: answers())
     first = step.records_sha256(tmp_path / FILE, "nve")
-    run(tmp_path, "2026-12-29T06:00:00Z", site=lambda: answers().__getitem__)
+    run(tmp_path, "2026-12-29T06:00:00Z", site=lambda: answers())
     assert step.records_sha256(tmp_path / FILE, "nve") == first, "the same figures read on another day are the same input"
 
 
@@ -345,6 +447,8 @@ def test_the_page_says_what_is_a_forecast_whose_it_is_and_what_is_missing(served
     said = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", page))).replace("\u00a0", " ")
     assert "239,3 millioner Sm³ oljeekvivalenter i 2025. Lagt sammen blir Sokkeldirektoratets fire anslag 158,6 i 2035." in said and "Sokkeldirektoratet venter 158,6" not in said and "Vi har lagt dem sammen." in said and said.count("Stiplet: kildens anslag, lagt sammen av oss") == 1 and "NVE venter 189,5 TWh, og Statnett venter 179,9 TWh." in said
     assert "Alle anslagene er kildenes egne. Vi lager ingen." in said and "161,8 TWh i 2025 og brukte 139 TWh" in said, "SSB's GWh are shown as TWh"
-    assert "NaN" not in said and "undefined" not in said and page.count("nr-ahead") > 20 and page.count("<figure") >= 7
+    assert "NaN" not in said and "undefined" not in said and page.count("nr-ahead") > 20 and page.count("<figure") >= 13
+    assert "1 754,6 tusen tonn solgt i 2025, mot 204,7 i 1994." in said and "solgt for 13,9 milliarder kroner i 2025." in said
+    assert "Fangst fra norske fartøy, uten tang og tare: " in said and said.count("Tang og tare er trukket fra av oss.") == 2, "what we took away is said where the figure stands"
     assert all(g["title"] in said for g in own.GAPS) and "lest 28.12.2026" in said
     assert 'data-head="Strøm laget i Norge (NVEs hovedanslag)"' in page, "on a phone each figure says whose it is"

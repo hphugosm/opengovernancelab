@@ -262,6 +262,7 @@ async function section(id) {
     : { label: r.citation || r.href || "ukjent mål", sub: "ikke plassert", hash: null, row: r }).filter(n => n.hash));
   const notPlaced = outgoing.data.filter(r => !r.to_id);
   const eu = acts.data.map(a => ({ label: a.act.toUpperCase(), sub: a.carries_out ? "sier selv: gjennomfører" : "nevnt", hash: "eu-act/" + enc(a.act), act: a }));
+  const euOfWhole = documentCarriesOut(d, acts.page && acts.page.document_carries_out);
   const groups = [
     { key: "over", nodes: [{ label: law, sub: KIND[d.kind] || d.kind, hash: "document/" + enc(d.id) }], max: 1 },
     { key: "hjemmel", nodes: hjemmel, max: 4 }, { key: "hjemmeltekst", nodes: hjemmeltekst, max: 2 }, { key: "henviser", nodes: henviser, max: 4 }, { key: "endrer", nodes: endrer, max: 2 },
@@ -319,6 +320,7 @@ async function section(id) {
     around.some(a => a.n) ? el("ul", { class: "layers around" }, around.filter(a => a.n).map(a => { const words = a.n === 1 ? a.one : a.label;
       return el("li", { class: a.figure && a.figure.length > 4 ? "wide" : null }, el("span", { class: "figure" }, a.figure || number(a.n)), el("span", {}, a.hash ? link(a.hash, words) : jumpTo(a.target, words), a.mark ? [" ", a.mark()] : null)); })) : null,
     notFound.length ? el("p", { class: "soft" }, "Vi fant ikke " + listed(notFound) + " knyttet til paragrafen i dataene. Det kan likevel finnes.") : null,
+    !eu.length && euOfWhole ? el("p", { class: "soft" }, euOfWhole + " ", euListOf(d)) : null,
     noUsers || notRead ? el("p", { class: "soft" }, noUsers ? "Vi har ikke tall for antall brukere ennå. " : "", notRead ? notRead + (noUsers ? " er heller ikke med ennå." : " er ikke med ennå.") : "") : null,
     layer3 ? [el("h4", {}, "Neste steg: det som viser til disse forskriftene"), layer3] : null,
     el("p", {}, link("lab/" + enc(s.id), "Prøv en endring i lovlaben"), " · ", link("arbeidsbenk/paragraf/" + enc(s.id), "Lag et utkast til konsekvenskapittel"), " · ", link("arbeidsbenk/stortinget/" + enc(s.id), "Lag et bakgrunnsnotat til Stortinget")));
@@ -468,7 +470,7 @@ async function outsideText(id) {
   foot(body);
 }
 
-async function documentView(id) {
+async function documentView(id, part) {   // part: "eu" leads to the list of EU acts
   const movedOn = pageWatch();
   const [body, sections, incoming, acts, forms] = await Promise.all([api("/documents/" + enc(id)), api("/documents/" + enc(id) + "/sections", { limit: 200 }),
     api("/documents/" + enc(id) + "/referred-by", { limit: 1 }), api("/documents/" + enc(id) + "/eu-acts", { limit: 200 }),
@@ -555,6 +557,8 @@ async function documentView(id) {
     ...inBlock, caveats(incoming));
   putHearingsAbout(heard, "law", d.id);
   foot(body, onDocument, origin, korHere && korHere.data.length ? korHere : null, commented && someOf(commented, commented.data), circularsOf(asked));
+  const place = part === "eu" ? document.getElementById("liste-eu") : null;
+  if (place) setTimeout(() => { place.scrollIntoView(); place.focus({ preventScroll: true }); }, 0);   // after the route has put the reader at the top
 }
 
 async function euAct(act) {

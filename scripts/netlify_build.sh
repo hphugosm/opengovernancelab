@@ -403,14 +403,14 @@ ask_fact_words() {
 }
 beside fact_words ask_fact_words
 
-# Oil, gas and electricity year by year, with the publishers' own forecasts (issue #1120): norskpetroleum.no (four pages), NVE (two pages and a workbook) and
-# Statnett (a page and a workbook), once a day. NVE's robots.txt asks for 20 seconds between two questions, so it takes about 80 seconds, beside the rest. SSB's part
+# Oil, gas, electricity, fish and minerals year by year, with the publishers' own forecasts (issue #1120): norskpetroleum.no (four pages), NVE (two pages and a workbook),
+# Statnett (a page and a workbook), Fiskeridirektoratet (a page and three tables) and Direktoratet for mineralforvaltning (a page and a file), once a day. NVE's robots.txt asks for 20 seconds between two questions, so it takes about 100 seconds, beside the rest. SSB's part
 # is asked for in SSB's own job. A source that does not answer stops nothing: the page says that its figures were not read.
 # Set OGL_REFERENCE_DIR to a folder that already holds reference_series.jsonl to build without asking.
 REFDIR="${OGL_REFERENCE_DIR:-$WORK/reference}"
 mkdir -p "$REFDIR"
 ask_reference() {
-  local ABSENT="[reference] none of the three sites could be read: the page has only SSB's figures"
+  local ABSENT="[reference] none of the sites could be read: the page has only SSB's figures"
   once_a_day reference-series reference_series.jsonl "$REFDIR" "" "$PYTHON" -m reference_series read --out "$REFDIR"
 }
 beside reference ask_reference

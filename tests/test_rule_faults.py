@@ -17,7 +17,7 @@ from ogl_publish.steps import rulefaults as step
 from ogl_publish.store import load
 from test_portal_kommune import needs_chrome
 from test_portal_reader import NODE, ROOT, run_reader
-from test_portal_short_note import copies
+from test_portal_short_note import copies, run_in_chrome
 from test_publish import LAW, LOVTIDEND, S1, TIES, get, make_build, pack
 from test_rundskriv_comments_portal import find, needs_node, render, text
 
@@ -205,6 +205,19 @@ def test_the_analysis_is_put_on_the_page_only_together_with_its_mark():
     assert all(script.count(place) == 1 for place in marked + unshown) and script.count("wrong_nb") == 5
     picture = (src / "faults_picture.js").read_text("utf-8")
     assert "wrong_nb" not in picture and "faultSaid(one)" in picture
+
+
+@needs_chrome
+def test_the_three_summaries_and_their_shortcuts_count_only_open_findings(tmp_path, words):
+    rejected = finding(words, type="tall", closed={**CLOSED, "how": "not_a_fault"})
+    build = built(tmp_path, finding(words), finding(words, type="ordlyd"), outside(words), rejected)
+    page = run_in_chrome(tmp_path, "portal_fault_counts_run.html", build=build)
+    assert (page["all"], page["rejected"], page["lead"]) == (4, 1, 3)
+    assert page["sums"] == [page["lead"]] * 3
+    for category, selected, shown, button, status, found in page["picks"]:
+        assert selected == category
+        assert button == ("Vis den i listen" if shown == 1 else f"Vis de {shown} i listen")
+        assert (status, found) == ("open", shown)
 
 
 @needs_chrome

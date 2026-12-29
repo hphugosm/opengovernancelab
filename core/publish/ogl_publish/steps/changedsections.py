@@ -26,6 +26,11 @@ latest that had come on the day of the pack is shown, else the first to come, an
 applies already, on a day nothing gives, leaves the row without a day: the days of the other parts are all in ``other_days``,
 since one of them alone would say that nothing has changed before it (issue #1040).
 
+**The day of effect** is another thing than the day of entry into force: "i kraft straks med virkning fra 1 jan 2027", or only "med virkning fra
+1 jan 2027". It moves no ``applies_from``, but a note that gives one has given a date, and the page must not say that it has none (issue #1091).
+``effect_from`` has the days where the act's bracket says "virkning fra" and a day and no more; any other wording of an effect ("for regnskapsår som
+begynner etter 31 des 2024") is kept word for word in ``effect_words``, since a day read out of it could be a day wrong.
+
 **"Straks"** (issue #1089). Many acts take effect "straks", and Lovdata's note then often gives no day. With Norsk Lovtidend's announcements
 (``announcements.jsonl``, written by the connector ``lovtidend`` beside its repeals) a row without a day has the act's own sentence
 (``at_once``) and the day the act was announced (``announced``). The sentence never becomes a day here: ``applies_from`` stays null. It is taken only when it is about
@@ -48,7 +53,7 @@ from typing import Any
 
 from ..build import Build
 from ..tables import Column, Table
-from .comingchanges import read_note
+from .comingchanges import _DATE, _DAY, _iso, read_note
 from .pastyear import days_of
 
 KINDS = ("law", "forskrift")
@@ -57,6 +62,14 @@ ANNOUNCEMENTS, FILE = "announcements", "announcements.jsonl"
 COVERS = "the records, in the file's order"
 # The packs held 39,864 acts on 28 December 2026. Far fewer means a pack was not read whole.
 FEWEST_ANNOUNCEMENTS = 35_000
+
+# Also the nynorsk "gjeld", and a bracket that only opens with "fra" or "fom" ("f o m"): "(fom inntektsåret 2015)". "Fra den tid Kongen bestemmer" is no day of effect,
+# and a bracket that opens with a calendar day ("fra 1 jan 2020") says nothing of effect.
+_SAYS_EFFECT = re.compile(r"virkning|verknad|virking|påbegynt|starter opp|gjel(?:d|der) (?:for|fra|frå|berre|bare)|^(?:f\.? ?o\.? ?m\b\.?|fr[aå](?: og med)?) (?!den ti|(?:og med )?\d)",
+                          re.IGNORECASE)
+# The whole bracket says nothing of effect but the day or days it is from. What may follow is what decided it and what the section was called.
+_PLAIN_EFFECT = re.compile(rf"(?:i kraft (?:straks |{_DAY} )?)?(?:med )?(?:virkning|verknad|virking) (?:fra|frå)(?: og med)? (?P<days>{_DAY}(?:(?:,| og) {_DAY})*)"
+                           r"(?: iflg\. [^,]*)?(?:, tidligere [^,]*)?", re.IGNORECASE)
 
 CHANGED_SECTION = Table(
     name="changed_section", sources=("laws_pack", "regulations_pack"),
@@ -70,6 +83,8 @@ CHANGED_SECTION = Table(
         Column("applies_from", description="the day the act's change applies from for this section; null when the note says it is not decided, or no day is given"),
         Column("day_from", description="where applies_from is read: note (Lovdata's note under the section) or header (the note gives the act no day); null without a day"),
         Column("other_days", "json", nullable=False, description="other days for the act and this section, when parts of its change apply from different days"),
+        Column("effect_from", "json", nullable=False, description="the days the note says the act's change has effect from (\"med virkning fra\"), which need not be days it enters into force"),
+        Column("effect_words", "json", nullable=False, description="Lovdata's words in the act's bracket when they say of effect something that is not a day it is from"),
         Column("announced", description="only for a row without applies_from: the day the act was announced in Norsk Lovtidend (its header's Kunngjort). It is not the day the change applies from. Null when the packs do not have the act"),
         Column("at_once", description="only for a row without applies_from: the act's own sentence that this takes effect at once (\"trer i kraft straks\"), word for word; null when none was read"),
         Column("roles", "json", nullable=False, description="what the note reader takes the act to be in the section's note: amending_act, commencement or another"),
@@ -85,6 +100,21 @@ def _bare(act: str) -> str:
     """An act's date and number, without what it is called: a note without its links does not say whether the act is filed as a law or a regulation."""
     date, number = act.split(":", 1)[1][:10], act.split(":", 1)[1][11:]
     return f"{date}-{int(number or 0)}"
+
+
+def effect_of(notes: Iterable[str], act: str) -> tuple[list[str], list[str]]:
+    """The days the notes say the act has effect from, and the note's own words where they say of effect anything else."""
+    days: set[str] = set()
+    words: list[str] = []
+    for note in notes:
+        for said in read_note(note):
+            if _bare(said["act"]) != _bare(act) or not _SAYS_EFFECT.search(said["said"]):
+                continue
+            if plain := _PLAIN_EFFECT.fullmatch(said["said"]):
+                days |= {_iso(*found.groups()) for found in _DATE.finditer(plain["days"])}
+            elif said["said"] not in words:
+                words.append(said["said"])
+    return sorted(days), words
 
 
 def day_of(notes: Iterable[str], act: str, header: str | None, as_of: str | None) -> tuple[str | None, str | None, list[str]]:
@@ -138,7 +168,7 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
     notes: dict[tuple[str, str, str], list[str]] = defaultdict(list)
     elsewhere = set()   # documents where a note under a chapter, an annex or the whole document names the last change
     for change in (*build.rows("section_change"), *build.rows("regulation_change_note")):
-        if not change["section_id"] and (change["document_id"], change["act_id"]) in last:
+        if not change["section_id"] and change["stands_under"] != "title" and (change["document_id"], change["act_id"]) in last:
             elsewhere.add(change["document_id"])
         key = (change["document_id"], change["act_id"], change["section_id"])
         if change["section_id"] and change["act_id"] and key[:2] in last:
@@ -181,6 +211,7 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
     def day(document: str, act: str, section: str) -> dict[str, Any]:
         header = last[(document, act)]
         own, read_from, others = day_of(notes[(document, act, section)], act, header["from_date"] or (header["in_force"] if acts_in_header[document] == 1 else None), documents[document]["in_force_as_of"])
+        effect_from, effect_words = effect_of(notes[(document, act, section)], act)
         announcement = announcements.get(act) if own is None else None
         at_once = None
         if announcement and "amending_act" in roles[(document, act, section)]:
@@ -189,7 +220,8 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
             if any(not said["coming"] and not any(timing == "not_decided" for timing, _day, _who in said["times"]) for said in named):
                 d = documents[document]
                 at_once = said_at_once(announcement, numbers[section], (d["title"], d["short_title"]), len(changed_by[act]) == 1)
-        return {"applies_from": own, "day_from": read_from, "other_days": others, "announced": announcement["announced"] if announcement else None, "at_once": at_once}
+        return {"applies_from": own, "day_from": read_from, "other_days": others, "effect_from": effect_from, "effect_words": effect_words,
+                "announced": announcement["announced"] if announcement else None, "at_once": at_once}
 
     rows = [{"document_id": document, "kind": documents[document]["kind"], "act_id": act, "section_id": section, "in_force": last[(document, act)]["in_force"],
              **day(document, act, section), "roles": sorted(found),

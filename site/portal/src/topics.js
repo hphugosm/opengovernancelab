@@ -102,11 +102,13 @@ const topicPages = (() => {
   }
   const table = (caption, heads, rows) => el("div", { class: "datatable" }, el("table", { class: "rows plain" }, el("caption", {}, caption), el("thead", {}, el("tr", {}, heads.map((h, i) => el("th", { scope: "col", class: i && h[1] ? "num" : null }, h[0])))),
     el("tbody", {}, rows.map(r => el("tr", {}, r.map((v, i) => i ? el("td", { class: heads[i][1] ? "num" : null, "data-head": heads[i][0] }, v) : el("th", { scope: "row" }, v)))))));
-  function lawsOf(t, hearings) {
-    const now = Date.now(), about = hearings ? openOnes(hearings.data, now).filter(h => h.laws.some(l => t.laws.some(x => x.id === l.document_id))) : [];
+  function lawsOf(t, hearings, now = Date.now()) {
+    const area = t.service_area_id, tied = h => h.laws.some(l => t.laws.some(x => x.id === l.document_id)) || (area && h.service_words.some(s => s.service_area_id === area));
+    const about = hearings ? openOnes(hearings.data, now).filter(tied) : [];   // a law of the topic, or a word for a service in its area (issue #1022); hearingItem says which
     return el("section", { class: "group", id: "loven" }, el("h2", { class: "small" }, "Lovene på området"), t.laws.length ? el("ul", { class: "list" }, t.laws.map(l => el("li", {}, link("document/" + enc(l.id), docName(l.title, l.short_title)), " · ", link("duties-doc/" + enc(l.id), "mulige plikter for kommunen")))) : el("p", {}, "Vi har ikke koblet noen lov til dette temaet."),
-      el("p", { class: "soft" }, "Vi har valgt lovene. Det kan finnes flere."), el("h3", {}, "Åpne høringer om lovene"),
-      hearings ? about.length ? el("ul", { class: "list" }, about.map(h => el("li", {}, link("arbeidsbenk/horing/" + enc(h.id), hearingTitle(h)), el("div", { class: "soft" }, (h.committee || h.ministry) + " · frist " + dayAndHour(hearingEnd(h)) + ", " + daysLeft(hearingEnd(h), now))))) : el("p", {}, "Vi fant ingen åpen høring som nevner lovene i tittelen eller omtalen.") : el("p", {}, "Høringene er ikke med akkurat nå."), hearings ? readNotes(hearings) : null,
+      el("p", { class: "soft" }, "Vi har valgt lovene. Det kan finnes flere."), el("h3", {}, area ? "Åpne høringer på området" : "Åpne høringer om lovene"),
+      !hearings ? el("p", {}, "Høringene er ikke med akkurat nå.") : about.length ? [el("p", { class: "soft" }, "Et program har funnet navnet på en lov" + (area ? " eller et ord for en tjeneste" : "") + " i tittelen eller omtalen. Det kan ta feil. ", notReviewed()), el("ul", { class: "list" }, about.map(h => hearingItem(h, now)))]
+        : el("p", {}, "Vi fant ingen åpen høring som nevner lovene" + (area ? " eller en tjeneste på området" : "") + " i tittelen eller omtalen. Det kan likevel finnes en."), hearings ? readNotes(hearings) : null,
       el("p", {}, link("horinger", "Se alle høringene")));
   }
   const top = (over, title, whole, kommuner, chosen, ...links) => [trailBar(), el("p", { class: "overline" }, "Kommunalpolitikk" + (over ? " · " + over : "")), el("h1", { class: "small" }, title),
@@ -215,5 +217,5 @@ const topicPages = (() => {
       el("section", { class: "group" }, el("h2", { class: "small" }, "Temaene i hele landet"), el("ul", { class: "cards" }, whole.topics.map(x => el("li", { class: "fv-out" }, el("h3", {}, link(at("", x.id), x.label)), el("p", { class: "soft" }, x.covers), el("p", {}, several(x.figures.length, "tall", "tall") + " per kommune"))))), caveats(body));
     foot(body);
   }
-  return { open, chooseHere, parts: { say, plain, lower, listed, several, cell, groupOf, standing, lawRefs, claimList, questions, ideasOf, PLACE, WAY, OUT, at, thenNumber } };
+  return { open, chooseHere, parts: { lawsOf, say, plain, lower, listed, several, cell, groupOf, standing, lawRefs, claimList, questions, ideasOf, PLACE, WAY, OUT, at, thenNumber } };
 })();

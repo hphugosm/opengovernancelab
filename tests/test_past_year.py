@@ -110,6 +110,21 @@ def test_a_day_is_taken_only_from_the_acts_own_bracket():
     assert rows == [("2026-01-01", LAW_ID, "storting", 0, "note"), ("2026-07-01", LAW_ID, "storting", 0, "note")] and build.notes["past_year"]["acts_of_the_year_without_a_day"] == 1
 
 
+def test_a_change_of_the_title_alone_is_a_change_of_the_law():
+    title = {"document_id": LAW_ID, "section_id": None, "stands_under": "title", "act_id": "law:2025-06-20-82", "role": "amending_act", "note": "Lovens tittel endret ved lov 20 juni 2025 nr. 82 (i kraft 1 okt 2026 iflg. res. 11 sep 2026 nr. 1775)."}
+    ahead = {**title, "act_id": "law:2026-06-19-48", "note": "Lovens tittel endres ved lov 19 juni 2026 nr. 48 (i kraft 1 jan 2027 iflg. res. 13 nov 2026 nr. 2341)."}
+    build, rows = made(document=[document(LAW_ID)], section_change=[title, ahead])
+    assert rows == [("2026-10-01", LAW_ID, "storting", 0, "note")] and build.failed == []
+    assert [(r["date"], r["act_id"], r["read_from"]) for r in build.added["law_change_since_2014"]] == [("2026-10-01", "law:2025-06-20-82", "note")]
+
+
+def test_the_day_can_stand_in_the_second_bracket_and_the_act_be_written_with_a_dot():
+    assert pastyear.days_of("law:2015-01-23-4", ["Lovens tittel endret ved lov 23 jan 2015 nr. 4 (korttittel tilføyd)(ikr. 1 juli 2015 iflg. res. 12 mai 2015 nr. 494)."]) == {"2015-07-01"}
+    assert pastyear.days_of("law:2015-01-23-4", ["Endret ved lover 23 jan 2015 nr. 4 (korttittel tilføyd), 17 juni 2016 nr. 32 (i kraft 1 juli 2016)."]) == set()
+    assert pastyear.days_of("law:2024-06-14-38", ["Endra ved lov 14. juni 2024 nr. 38 (i kraft 1 juli 2024)."]) == {"2024-07-01"}
+    assert pastyear.waits("law:2015-01-23-4", ["Lovens tittel endret ved lov 23 jan 2015 nr. 4 (korttittel tilføyd) (i kraft fra den tid Kongen bestemmer)."])
+
+
 def test_a_regulation_a_note_only_points_to_has_not_changed_the_law():
     """QA on PR 947: integreringsloven was shown as changed by the regulation its note sends the reader to."""
     act, note = "forskrift:2026-06-12-1077", "Endret ved lov 20 juni 2025 nr. 5 (i kraft 1 jan 2026). Se forskrifter 1 juli 2021 nr. 2334, 12 juni 2026 nr. 1077 (i kraft 1 juli 2026) for overgangsregler."

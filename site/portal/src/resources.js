@@ -1,4 +1,4 @@
-// ---- oil, gas and electricity year by year: what was, what is, and what the publisher itself expects (issue #1120). ----
+// ---- oil, gas, electricity, fish and minerals year by year: what was, what is, and what the publisher itself expects (issue #1120). ----
 // Every figure is a source's own (/v1/reference-series). The page draws them, adds nothing and makes no forecast. A forecast is a dashed line with a dot where the publisher
 // skips years, and the same figures stand in a table under each picture. Years a source leaves out are not joined by a line.
 const naturalResources = (() => {
@@ -18,11 +18,23 @@ const naturalResources = (() => {
       { title: "Hva strømmen er laget av", lines: [["ssb-water", "Vann"], ["ssb-wind", "Vind"], ["ssb-heat", "Varme"], ["ssb-sun", "Sol"]], also: ["nve-water", "nve-wind", "nve-sea-wind", "nve-sun", "statnett-water", "statnett-wind", "statnett-sea-wind", "statnett-sun"] },
       { title: "Hvem som bruker strømmen", lines: [["ssb-households", "Husholdninger"], ["ssb-industry", "Kraftintensiv industri"], ["ssb-petroleum", "Olje og gass"], ["ssb-information", "IT og kommunikasjon"]],
         also: ["ssb-transport", "nve-industry", "nve-transport", "nve-data-centres", "nve-petroleum", "statnett-industry", "statnett-transport", "statnett-data-centres", "statnett-petroleum"] },
-      { title: "Strøm over grensen", lines: [["ssb-sold", "Solgt til andre land"], ["ssb-bought", "Kjøpt fra andre land"]] }] };
+      { title: "Strøm over grensen", lines: [["ssb-sold", "Solgt til andre land"], ["ssb-bought", "Kjøpt fra andre land"]] }],
+    // SSB has the first years of farmed fish and Fiskeridirektoratet the rest: `before` is drawn only for the years the line itself does not have.
+    fish_farming: [
+      { title: "Fisk fra oppdrett", lines: [["farmed-salmon", "Laks", "ssb-salmon"], ["farmed-trout", "Regnbueørret", "ssb-trout"]] },
+      { title: "Verdien av fisk fra oppdrett", lines: [["farmed-salmon-value", "Laks"], ["farmed-trout-value", "Regnbueørret"]] }],
+    fishing: [
+      { title: "Fangst fra norske fartøy", lines: [["catch", "All fangst"]], also: ["catch-seaweed"] },
+      { title: "Fire viktige fiskeslag", lines: [["catch-herring", "Sild"], ["catch-capelin", "Lodde"], ["catch-cod", "Torsk"], ["catch-mackerel", "Makrell"]] },
+      { title: "Verdien av fangsten", lines: [["catch-value", "All fangst"]] }],
+    minerals: [
+      { title: "Verdien av mineralene som er solgt", lines: [["minerals-value-building", "Pukk, sand og grus"], ["minerals-value-metal", "Malm med metall"], ["minerals-value-industrial", "Til industrien"], ["minerals-value-stone", "Naturstein"]], also: ["minerals-value-coal", "minerals-value"] },
+      { title: "Så mye er solgt", lines: [["minerals-sold-building", "Pukk, sand og grus"], ["minerals-sold-metal", "Malm med metall"], ["minerals-sold-industrial", "Til industrien"]] }] };
   const SCENARIO = { basisbanen: "NVEs hovedanslag", Medium: "Statnetts hovedanslag", "Lav vekst": "Statnett: lav vekst", "Høy med overskudd": "Statnett: høy vekst, nok kraft", "Høy med underskudd": "Statnett: høy vekst, for lite kraft" };
   const nf = (n, d = 1) => Number(n).toLocaleString("nb-NO", { maximumFractionDigits: d });
-  const said = (s, v) => nf(s.unit === "GWh" ? v / 1000 : v);                    // SSB counts in GWh, the others in TWh: a thousand GWh is one TWh
-  const unitOf = s => s.unit === "GWh" ? "TWh" : s.unit;
+  // The source's unit -> how many of it go in the unit the page uses, and what that is called. A unit that is not here is shown as it stands.
+  const SHOWN = { GWh: [1000, "TWh"], tonn: [1000, "tusen tonn"], "1000 kr": [1e6, "milliarder kroner, priser det året"], "millioner kroner": [1000, "milliarder kroner, priser det året"] };
+  const shownAs = (s, v) => v / (SHOWN[s.unit] || [1])[0], said = (s, v) => nf(shownAs(s, v)), unitOf = s => (SHOWN[s.unit] || [1, s.unit])[1];
   const capital = t => t.charAt(0).toUpperCase() + t.slice(1);
   const last = (s, kind) => s.values.filter(v => v.kind === kind).at(-1);
 
@@ -71,15 +83,16 @@ const naturalResources = (() => {
     return el("p", { class: "soft" }, "Kilde: ", [...places.values()].map((s, i) => [i ? "; " : "", outside(s.page, s.publisher), s.edition ? ", " + s.edition : "", ", lest " + day(s.read_on)]), ".");
   }
   function drawn(p, held) {
-    const lines = p.lines.map(([id, word], i) => ({ s: held.get(id), word, colour: COLOURS[i] })).filter(l => l.s);
+    const lines = p.lines.map(([id, word, before], i) => ({ s: held.get(id) || held.get(before), before: held.get(id) && held.get(before), word, colour: COLOURS[i] })).filter(l => l.s);
     if (!lines.length) return null;
-    for (const l of lines) { l.points = l.s.values.map(v => ({ year: v.year, kind: v.kind, v: l.s.unit === "GWh" ? v.value / 1000 : v.value })); }
-    const shown = lines.map(l => l.s), whole = [...shown, ...(p.also || []).map(id => held.get(id)).filter(Boolean)], unit = unitOf(shown[0]), ahead = lines.some(l => l.points.some(q => q.kind === "forecast")), was = lines.some(l => l.points.some(q => q.kind === "measured"));
+    for (const l of lines) { const point = s => v => ({ year: v.year, kind: v.kind, v: shownAs(s, v.value) }), first = l.s.values[0].year;
+      l.points = [...(l.before ? l.before.values.filter(v => v.year < first).map(point(l.before)) : []), ...l.s.values.map(point(l.s))]; }
+    const shown = lines.map(l => l.s), whole = [...shown, ...lines.map(l => l.before).filter(Boolean), ...(p.also || []).map(id => held.get(id)).filter(Boolean)], unit = unitOf(shown[0]), ahead = lines.some(l => l.points.some(q => q.kind === "forecast")), was = lines.some(l => l.points.some(q => q.kind === "measured"));
     const end = Math.max(...shown.flatMap(s => s.values.map(v => v.year))), title = p.dated ? p.title.replace(/\d{4}$/, end) : p.title, pic = picture(lines, unit);
     const notes = [...new Map(whole.flatMap(s => [s.note, shown.includes(s) ? null : s.summed].filter(Boolean).map(t => [t, heading(s)])))];
     const node = el("figure", { class: "chart nr-chart" }, el("figcaption", {}, title, el("div", { class: "soft" }, capital(unit))),
       el("ul", { class: "nr-key" }, lines.length > 1 ? lines.map(l => { const k = el("i", { "aria-hidden": "true" }); k.style.background = l.colour; return el("li", {}, k, l.word); }) : null, ahead ? el("li", {}, el("i", { class: "nr-dashes", "aria-hidden": "true" }), lines.some(l => l.s.summed && last(l.s, "forecast")) ? "Stiplet: kildens anslag, lagt sammen av oss" : was ? "Stiplet: anslag fra kilden" : "Anslag fra kilden") : null),
-      pic.nodes, shown.map(s => s.summed ? el("p", { class: "soft" }, s.summed) : null), from(whole), el("details", {}, el("summary", {}, whole.length > shown.length ? "Alle tallene, med flere anslag og deler" : "Alle tallene"), numbers(whole, title), notes.length ? el("ul", {}, notes.map(([t, h]) => el("li", {}, h + ": " + t))) : null));
+      pic.nodes, [...new Set(shown.map(s => s.summed).filter(Boolean))].map(t => el("p", { class: "soft" }, t)), from(whole), el("details", {}, el("summary", {}, whole.length > shown.length ? "Alle tallene, med flere anslag og deler" : "Alle tallene"), numbers(whole, title), notes.length ? el("ul", {}, notes.map(([t, h]) => el("li", {}, h + ": " + t))) : null));
     return { node, begin: pic.begin };
   }
 
@@ -91,14 +104,18 @@ const naturalResources = (() => {
     if (made && used) { const a = last(made, "measured"), b = last(used, "measured"); out.push(["Strøm: ", `Norge laget ${said(made, a.value)} TWh i ${a.year}` + (a.year === b.year ? "" : ",") + ` og brukte ${said(used, b.value)} TWh` + (a.year === b.year ? "." : ` i ${b.year}.`)]); }
     const by = [nve, net].filter(Boolean).map(s => { const v = s.values.find(x => x.year === 2050); return v ? `${s.id.startsWith("nve") ? "NVE" : "Statnett"} venter ${nf(v.value)} TWh` : null; }).filter(Boolean);
     if (by.length) out.push(["Strøm vi bruker i 2050: ", by.join(", og ") + "."]);
+    const farmed = held.get("farmed-salmon"), caught = held.get("catch"), dug = held.get("minerals-value"), at = s => s.values.at(-1);
+    if (farmed) out.push(["Oppdrettslaks: ", `${said(farmed, at(farmed).value)} ${unitOf(farmed)} solgt i ${at(farmed).year}, mot ${said(farmed, farmed.values[0].value)} i ${farmed.values[0].year}.`]);
+    if (caught) out.push(["Fangst fra norske fartøy, uten tang og tare: ", `${said(caught, at(caught).value)} ${unitOf(caught)} i ${at(caught).year}, mot ${said(caught, caught.values[0].value)} i ${caught.values[0].year}.`]);
+    if (dug) out.push(["Mineraler: ", `solgt for ${said(dug, at(dug).value)} milliarder kroner i ${at(dug).year}.`]);
     return out.length ? el("ul", {}, out.map(([b, t]) => el("li", {}, el("strong", {}, b), t))) : null;
   }
 
   return { async open() {
     const movedOn = pageWatch(), body = await api("/reference-series").catch(notThere);
     if (movedOn()) return;
-    visit("Olje, gass og strøm");
-    const h1 = el("h1", { class: "small" }, "Olje, gass og strøm: før, nå og framover");
+    visit("Naturressursene");
+    const h1 = el("h1", { class: "small" }, "Naturressursene: før, nå og framover");
     if (!body) { show(trailBar(), h1, el("p", {}, "Tallene er ikke med i dette bygget. Det betyr ikke at de ikke finnes.")); foot(null); return; }
     const d = body.data, held = new Map(d.series.map(s => [s.id, s])), begin = [];
     const part = sector => { const made = (PICTURES[sector.id] || []).map(p => drawn(p, held)).filter(Boolean); begin.push(...made.map(m => m.begin)); if (!made.length) return null;

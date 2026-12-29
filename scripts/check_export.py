@@ -6,7 +6,8 @@
 Runs ``site/portal/reader.js`` in Node over the exported folder and compares with the API on the same database
 file: a document, its sections, the references to a much-referred section, the documents of an EU act, the list of last changes, the forms
 when the build has them, what the outside links answered (issue #424: no dead one may be offered as a link), and
-word and title searches with and without a star. The list of outside links and what they answered are held against the parts they name (issues #1109 and #1056). It also asks the reader for every route of the API but those
+word and title searches with and without a star. The list of outside links and what they answered are held against the parts they name (issues #1109 and #1056),
+and every file the page at /tvilling/ asks for is there or named as missing (issue #1153). It also asks the reader for every route of the API but those
 in ``LOCAL_ONLY``, and stops when the reader has none. Exits 1 with the differences if any is found. The hard
 checks in the build look at the tables; this looks at what a reader of the published site would get.
 """
@@ -29,6 +30,7 @@ sys.path.insert(0, str(ROOT / "core" / "publish"))
 
 from ogl_publish import outsidelinks  # noqa: E402
 from ogl_publish.api import ROUTES, Api, all_section_ways, link_status_of  # noqa: E402
+from ogl_publish.tvilling import check as tvilling_check  # noqa: E402
 
 # The lists that come in one piece in the export and in pages from the API. One to a line, in alphabetical order (issue #620).
 PAGED = (
@@ -170,7 +172,7 @@ def main(argv: list[str]) -> int:
         on_document = db.execute('SELECT to_document_id FROM "form_link" WHERE in_build = 1 GROUP BY to_document_id ORDER BY COUNT(*) DESC, to_document_id LIMIT 1').fetchone()[0]
         a_form = db.execute('SELECT id FROM "form" ORDER BY legal_bases DESC, id LIMIT 1').fetchone()[0]
         requests += [(f"/sections/{with_forms}/forms", {"limit": 200}), (f"/documents/{on_document}/forms", {"limit": 200}),
-                     (f"/forms/{a_form}", {}), ("/forms", {"limit": 200}), ("/forms-not-in-packs", {"limit": 200})]
+                     (f"/forms/{a_form}", {}), ("/forms", {"limit": 200}), ("/forms-not-in-packs", {"limit": 200}), ("/form-links", {"limit": 200})]
     if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'document_indicator'").fetchone():
         most = db.execute('SELECT document_id FROM "document_indicator" ORDER BY sections_with_a_count DESC, document_id LIMIT 1').fetchone()[0]
         requests += [("/screening", {"limit": 200}), ("/screening", {"by": "acts_in_notes", "kind": "law", "limit": 200}),
@@ -346,6 +348,7 @@ def main(argv: list[str]) -> int:
     answers, outside = lines[:-1], lines[-1]["fetched_outside_the_folder"]
     wrong: list[str] = dead_links_offered(dist, db) + answers_not_kept(dist, db) if with_links else []
     wrong += parts_not_as_named(dist)
+    wrong += tvilling_check.faults(dist, ROOT / "site" / "tvilling")[:20]
     wrong += routes_without_answer(probes, answers[len(requests):])
     if outside:
         wrong.append(f"the reader asked outside the folder: {outside}")

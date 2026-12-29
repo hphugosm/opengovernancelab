@@ -74,9 +74,10 @@ const sectionReport = (() => {
     add("skjemaer", "skjemaer med paragrafen som hjemmel", d.forms, all => { const rows = once(all, r => r.form_id), start = count(rows.length, "skjema oppgir", "skjemaer oppgir") + " paragrafen som hjemmel";
       return { n: rows.length, names: true, short: rows.length ? [st(FACT, start + ".", [register])] : [], rows: rows.map(r => ({ text: r.form_title, sub: r.owner_name, hash: "form/" + enc(r.form_id) })), says: rows.length ? [st(FACT, start + ": " + listed(rows.map(r => "«" + r.form_title + "» (" + r.owner_name + ")")) + ".", [register])] : [],
         none: "Ingen skjemaer i Oppgaveregisteret oppgir paragrafen som hjemmel." }; });
+    const ofWhole = documentCarriesOut(doc, d.documentCarriesOut), source = { ...here, title: docName(doc.title, doc.short_title), url: doc.eli || here.url };   // said where the section itself links to none
     add("eos", "EU-rettsakter paragrafen lenker til", d.acts, rows => { const act = a => a.act.toUpperCase().replace(/\*$/, ""), carried = rows.filter(a => a.carries_out);
       return { n: rows.length, rows: rows.map(a => ({ text: act(a), sub: a.carries_out ? "paragrafen sier selv at den gjennomfører den" : "", hash: "eu-act/" + enc(a.act) })), short: [], says: rows.length ? [st(FACT, "Paragrafen lenker til " + listed(rows.map(act)) + "." + (carried.length ? " Den sier selv at den gjennomfører " + listed(carried.map(act)) + "." : ""), [here])] : [],
-        none: "Paragrafen lenker ikke til noen EU-rettsakt. Det betyr ikke at endringen er uten betydning for EØS-reglene." }; });
+        none: "Paragrafen lenker ikke til noen EU-rettsakt. Det betyr ikke at endringen er uten betydning for EØS-reglene.", ofWhole: ofWhole && { says: st(FACT, ofWhole, [source]), document: doc } }; });
     const whole = String(doc.id).startsWith("law:") ? "loven" : "forskriften";
     add("tjenester", "tjenester KI har koblet til paragrafen", d.services, rows => { const tiedTo = t => TIED[t.via || "section"](t, whole), around = rows.filter(t => AROUND.includes(t.via)).length;
       const to = " KI har koblet til " + (!around ? "paragrafen" : (around < rows.length ? "paragrafen, kapitlet eller " : "kapitlet eller ") + whole);
@@ -152,7 +153,7 @@ const sectionReport = (() => {
     const w = workbench.writer(m), { blocks, head, p, say, mine, made, list } = w, makers = new Map();
     const open = (key, more, at) => filled(s[key]) ? mine(more, s[key], at) : p("Må fylles ut av dere: " + OPEN.find(o => o[0] === key)[1] + ".", at);
     const tell = (st, at) => { if (st.by) makers.set(madeBy(st.by), 1); say(st, at); };
-    const layer = id => { const l = m.layers.find(x => x.id === id), at = "l-" + id; if (s.skip.includes(id)) return; if (l.n) { for (const x of l.says) tell(x, at); if (l.note) p(l.note, at); } else p(l.none, at); };
+    const layer = id => { const l = m.layers.find(x => x.id === id), at = "l-" + id; if (s.skip.includes(id)) return; if (l.n) { for (const x of l.says) tell(x, at); if (l.note) p(l.note, at); } else { p(l.none, at); if (l.ofWhole) tell(l.ofWhole.says, at); } };
     blocks.push({ kind: "kind", text: "KONSEKVENSKAPITTEL (UTKAST)" }, { kind: "title", text: m.title, at: "saken" });
     made(today);
     const ai = blocks.length;
@@ -216,7 +217,7 @@ async function sectionMatter(id, texts) {
   if (!body) return null;
   const [incoming, forms, acts, rests, services, areas, circulars, duties, prep, comments, rulings, bills, written, instruction, later] = await Promise.all([all(path + "/referred-by"), formsOn(path + "/forms"), get("eu-acts"), consequence.facts({ sections: [id], name: "paragrafen" }).catch(notThere), get("services"), get("service-areas"), get("circular-requirements"), formsOn(path + "/duties"), get("preparatory-works"), get("comments"), get("court-decisions"), get("bill-remarks"), api(texts).catch(notThere), api("/sections/" + enc(INSTRUCTION)).catch(notThere), laterLaw(body.data.document)]);
   const lines = areas ? areas.data.flatMap(a => a.cost_lines.map(l => [a.id, l.id])) : [], rows = await Promise.all(lines.map(([area, line]) => everyRow("/service-areas/" + enc(area) + "/kommuner", { line }).then(r => r.data).catch(notThere))), of = x => x ? x.data : null, at = forms && forms.provenance.find(p => String(p.source).includes("oppgaveregisteret"));
-  const m = { ...sectionReport.matterOf({ section: body.data, asOf: body.build.law_data_as_of, registerAsOf: at && at.as_of, incoming: incoming.data, forms: of(forms), acts: of(acts), services: rests ? sectionReport.servicesOf(rests.services, of(services)) : null, cost: rests ? consequence.costOf(rests) : null, areas: of(areas), spread: Object.fromEntries(lines.map(([, line], i) => [line, rows[i] || []])), circulars: of(circulars), duties: of(duties), prep: of(prep), comments: of(comments), rulings: of(rulings), bills: of(bills), later: of(later),
+  const m = { ...sectionReport.matterOf({ section: body.data, asOf: body.build.law_data_as_of, registerAsOf: at && at.as_of, incoming: incoming.data, forms: of(forms), acts: of(acts), documentCarriesOut: acts && acts.page ? acts.page.document_carries_out : 0, services: rests ? sectionReport.servicesOf(rests.services, of(services)) : null, cost: rests ? consequence.costOf(rests) : null, areas: of(areas), spread: Object.fromEntries(lines.map(([, line], i) => [line, rows[i] || []])), circulars: of(circulars), duties: of(duties), prep: of(prep), comments: of(comments), rulings: of(rulings), bills: of(bills), later: of(later),
     instruction: instruction ? instruction.data.lovdata_url || instruction.data.document.eli : null }), code: "", areas: [], figures: null, duties: null, lawSource: {} };
   return { m, body, written: of(written), bodies: [body, incoming, forms, acts, rests && rests.body, services, areas, circularsOf(circulars), duties, prep, comments, rulings, bills, written, later && later.data ? later : null].filter(Boolean) };
 }
@@ -225,7 +226,7 @@ function sectionLayer(l, statement, take) {
   const item = r => el("li", {}, r.url ? outside(r.url, r.text) : link(r.hash, r.text), r.sub ? el("div", { class: "soft" }, r.sub) : null), facts = rows => el("ul", { class: "wb-facts" }, rows.map(f => statement(f)));
   const list = l.rows.length ? el("ul", { class: "list" }, l.rows.map(item)) : null, byAi = l.says.filter(x => x.by), plain = l.says.filter(x => !x.by), shown = l.names && l.short.length ? [...l.short, ...plain.slice(1)] : plain;   // where the list under it has the names, the sentence need not
   return el("div", { class: "wb-layer" }, el("details", {}, el("summary", {}, el("strong", {}, l.lead || (l.n === null ? "Ukjent" : number(l.n))), " ", l.n === null ? "antall " + l.title : l.n === 1 && !l.lead ? l.one : l.title, byAi.length ? [" ", notReviewed()] : null),
-    l.n ? [shown.length ? facts(shown) : null, byAi.map((x, i) => kiBlock("analysis", x.by, { about: lowerFirst(l.title) }, statement(x, "p"), i ? null : list)), byAi.length ? null : l.listed === false ? null : list, l.note ? el("p", { class: "soft" }, l.note) : null] : el("p", {}, l.none)), take);
+    l.n ? [shown.length ? facts(shown) : null, byAi.map((x, i) => kiBlock("analysis", x.by, { about: lowerFirst(l.title) }, statement(x, "p"), i ? null : list)), byAi.length ? null : l.listed === false ? null : list, l.note ? el("p", { class: "soft" }, l.note) : null] : [el("p", {}, l.none), l.ofWhole ? [facts([l.ofWhole.says]), el("p", {}, euListOf(l.ofWhole.document))] : null]), take);
 }
 
 // What the reader recommends: one of the alternatives that are in the text, or none. Nothing is chosen beforehand. `few` is said when there is too little besides going on as today to choose between.

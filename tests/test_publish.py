@@ -1152,6 +1152,14 @@ def test_acts_per_document_and_documents_per_act_are_the_same_pairs(api: Api):
     assert api.answer("GET", "/v1/eu-acts/39999r0001", "")[0] == 404
 
 
+def test_a_section_with_no_eu_act_says_how_many_its_document_carries_out(api: Api):
+    """Issue #1029: an empty list hid that the regulation or law itself says that it carries out EU acts."""
+    for section, document, own in ((S2, LAW, 0), (S1, LAW, 1), (R1, REG, 6)):
+        answer = get(api, f"/v1/sections/{section}/eu-acts")
+        assert len(answer["data"]) == own and answer["page"] == {"document_carries_out": len(get(api, f"/v1/documents/{document}/eu-acts", "relation=carries_out")["data"])}
+    assert get(api, f"/v1/sections/{S2}/eu-acts")["page"] == {"document_carries_out": 1} and get(api, f"/v1/sections/{R1}/eu-acts")["page"] == {"document_carries_out": 2}
+
+
 def test_mentions_come_in_the_order_of_the_file_and_say_what_they_are(api: Api):
     first = get(api, f"/v1/documents/{REG}/eu-act-mentions", "limit=3")
     assert [r["ordinal"] for r in first["data"]] == [1, 2, 3] and first["page"]["next_after"] == "3"

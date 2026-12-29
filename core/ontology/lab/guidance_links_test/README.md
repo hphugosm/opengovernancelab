@@ -19,6 +19,8 @@ A place is one page and one section. Places are put in the order of `sha256("gui
 
 **Version 4** (issue #681). Version 3 stopped at the space in "§ 14 a", so it did not read what stands after the letter: in "barnehageloven § 14 a og § 15" the second section, and in "§ 14 a i barnehageloven" the law. Version 4 reads on from where the number ends. Its draw (`sample_4.json`, `guidance-links-test-4|`), again pushed before it was judged, has 40 `tied` from Udir's pages, as before, and 20 `newly_tied`: places whose words go on past such a letter to a joined section or to the law. Udir's pages have none of these, so they are drawn from the ministries' remarks in bills and the decisions of Høyesterett in the stored copy of 27 December 2026. There a program ties a bill's remarks by the words alone; in the build the bills are tied by another step, which also asks what the act changed. So the figure for `newly_tied` is of the reader and not of a table on the portal.
 
+**Version 5** (issue #1029). Version 4 took the last part of "kvalitet- og internkontrollforskriften § 5" for the name of another regulation. Version 5 ties no such place, unless the cut words are laws of their own ("aksje- og allmennaksjeloven") or the document's own title has them. Its draw (`sample_5.json`, `guidance-links-test-5|`), again pushed before it was judged, has 40 `tied` from Udir's pages and the `newly_refused`: every place version 4 tied and version 5 does not, in the stored copy of 27 December 2026 of what Udir, Bufdir, Nav and the courts have published. There is one, so the figure for that group says only that this place was judged.
+
 ## The question
 
 **Does the passage, where it says `words`, mean this section, with what the section is about today?** `same_section` is `yes` or `no`.
@@ -28,7 +30,7 @@ A place is one page and one section. Places are put in the order of `sha256("gui
 - When the passage only gives the number and says nothing of the rule, judge from the law, the page's date and what the passage is about. If that does not settle it, `same_section` is `no` and `why` is `cannot_tell`.
 - Judge from the row given. A reader may use what they know of the law, and says so in `note`.
 
-For `tied` and `newly_tied`, `yes` is right. For `too_old`, `yes` means that a true link was left out.
+For `tied` and `newly_tied`, `yes` is right. For `too_old` and `newly_refused`, `yes` means that a true link was left out.
 
 ## The files
 

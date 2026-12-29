@@ -20,11 +20,12 @@ from typing import Any
 
 from public_services.http import SourceError
 
-from . import __version__, norskpetroleum, nve, statnett
+from . import __version__, dirmin, fiskeridir, norskpetroleum, nve, statnett
 from .common import Found, Site, failures, record
 
 FILE, MANIFEST = "reference_series.jsonl", "reference_series.manifest.json"
-SOURCES: dict[str, Callable[[Any], Found]] = {"norskpetroleum": norskpetroleum.read, "nve": nve.read, "statnett": statnett.read}
+SOURCES: dict[str, Callable[[Any], Found]] = {"norskpetroleum": norskpetroleum.read, "nve": nve.read, "statnett": statnett.read, "fiskeridir": fiskeridir.read,
+                                                "dirmin": dirmin.read}
 FAULTS = (SourceError, KeyError, TypeError, ValueError, IndexError, AttributeError)   # another shape than the one it had is a source that could not be read
 
 

@@ -18,6 +18,7 @@ from ..ministrywork import KIND, TABLE, rows_of
 from ..modeltext import REVIEW_STATUS, mark
 from ..tables import Column, Table
 from . import publishedguidance
+from .kommunebrief import words_of
 from .ministryissue import FACTS
 from .modeltext import INPUT, drafts_of
 
@@ -51,7 +52,7 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
         return
     facts = publishedguidance.rows_of(build.input(FACTS).path)
     build.check_none("ministry work: every figure or quote has its source and address, and the figure stands in the quote", [f"{r['id']}: {fault}" for r in facts for fault in row_faults(r)])
-    rows, refused = rows_of([d for d in drafts if d.get("ministry") in MINISTRIES], Facts(facts, lambda section: None))
+    rows, refused = rows_of([d for d in drafts if d.get("ministry") in MINISTRIES], Facts(facts, words_of(build)))
     build.add(MINISTRY_WORK, rows)
     # Read again, apart from the code that let them in.
     build.check_none(MARKING, [r["work"] for r in rows if not (r["generated_by"].get("model") and r["generated_by"].get("version") and r["review_status"] == REVIEW_STATUS

@@ -223,10 +223,10 @@ const floorPage = (() => {
     visit("SIM Norge: gulvet først");
     if (!(body.data.floor || []).length) return simPage.open();
     const page = draw(body, cases && cases.data.find(c => c.case === "ferdige-boenheter")), node = page.node(parts.filter(Boolean));
-    show(trailBar(), node); page.start();
+    show(trailBar(), node); foot(body); page.start();
   } };
 })();
 // The two ways into SIM Norge, the floor first.
 function simLayers(here) {
-  return el("nav", { class: "fl-ways", "aria-label": "Delene av SIM Norge" }, [["gulvet", "simnorge/gulvet", "Gulvet først", "Sikre det alle trenger"], ["landet", "simnorge", "Hele landet", "Budsjett, olje, klima og handel til 2060"]].map(([id, to, title, words]) => { const a = link(to, ""); a.append(el("strong", {}, title), el("span", {}, words)); if (id === here) a.setAttribute("aria-current", "page"); return a; }));
+  return el("nav", { class: "fl-ways not-in-note", "aria-label": "Delene av SIM Norge" }, [["gulvet", "simnorge/gulvet", "Gulvet først", "Sikre det alle trenger"], ["landet", "simnorge", "Hele landet", "Budsjett, olje, klima og handel til 2060"]].map(([id, to, title, words]) => { const a = link(to, ""); a.append(el("strong", {}, title), el("span", {}, words)); if (id === here) a.setAttribute("aria-current", "page"); return a; }));
 }

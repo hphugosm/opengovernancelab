@@ -78,7 +78,7 @@ const backgroundReport = (() => {
     let any = false;
     for (const l of LAYERS.map(id => m.layers.find(x => x.id === id))) {
       const at = "l-" + l.id, whole = s.take.includes(l.id), says = whole ? l.says : l.short;
-      if (whole && !l.n) { p(l.none, at); any = true; } else if (l.n && says.length) { for (const x of says) tell(x, at); if (l.note) p(whole ? l.note : "Tallet gjelder hele tjenesteområdet, ikke paragrafen.", at); any = true; }
+      if (whole && !l.n) { p(l.none, at); if (l.ofWhole) tell(l.ofWhole.says, at); any = true; } else if (l.n && says.length) { for (const x of says) tell(x, at); if (l.note) p(whole ? l.note : "Tallet gjelder hele tjenesteområdet, ikke paragrafen.", at); any = true; }
     }
     if (!any) p("Vi fant ingen forskrifter, henvisninger, skjemaer eller regnskapstall knyttet til paragrafen. Det kan likevel finnes.", "bygger");
     head("4. HVA KAN DERE GJØRE?", "alternativer");

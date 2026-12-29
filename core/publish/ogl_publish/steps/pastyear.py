@@ -6,6 +6,7 @@ the law or regulation it changed. Three things in the build say when a change be
 - **The header** of a document names the act that changed it last, with a day (``document_change``).
 - **The notes** under a law's sections name every act that changed the section, and most say when the act came into force,
   in a bracket right after its name (``section_change``, role ``amending_act``: a note also points to acts that changed nothing). The day is taken only from the act's own bracket.
+  The note on the law's title is read in the same way (issue #1108): a change of the title alone stands in no section's note.
 - **A document's own first day** in force: a law or a regulation that is new.
 
 **Where it came from** is said only as far as the build knows it. A law's act was adopted by Stortinget, and so are
@@ -48,7 +49,7 @@ PAST_YEAR_CHANGE = Table(
         Column("date", nullable=False, description="YYYY-MM-DD: the day it began to apply"),
         Column("came_from", nullable=False, description="storting, ministry (the government or a body under it) or eu (a new regulation whose header names the EU acts it carries out)"),
         Column("is_new", "integer", nullable=False, description="1 when the document itself began to apply that day"),
-        Column("read_from", nullable=False, description="header, note (the act's own bracket in a note under a section) or own_day"),
+        Column("read_from", nullable=False, description="header, note (the act's own bracket in a note under a section or on the title) or own_day"),
     ))
 
 SINCE = "2014-01-01"   # the first year of the budgets the Twin plays beside the changes
@@ -66,14 +67,14 @@ TABLES = (PAST_YEAR_CHANGE, LAW_CHANGE)
 
 
 def _mentions(act_id: str, notes: Iterable[str]) -> list[tuple[str | None, bool]]:
-    """Each place the notes name an act: what stands in the bracket right after the name (None without one), and whether the name itself stands inside
+    """Each place the notes name an act: what stands in the brackets right after the name (None without one; "(korttittel tilføyd) (ikr. 1 juli 2015 …)" is two), and whether the name itself stands inside
     another act's bracket, as in "(i kraft når tilføyelsen ved lov 20 des 2022 nr. 120 …)"."""
     named = re.fullmatch(r"\w+:(\d{4})-(\d{2})-(\d{2})-(\d+)", act_id)
     if not named or not 1 <= int(named[2]) <= 12:
         return []
     month = next(name for name, number in MONTHS.items() if number == int(named[2]))
-    own = re.compile(rf"\b{int(named[3])} {month}\w*\.? {named[1]} nr\.? {named[4]}\b(?:\s*\(([^)]*))?")
-    return [(m[1], note.count("(", 0, m.start()) > note.count(")", 0, m.start())) for note in notes for m in own.finditer(note)]
+    own = re.compile(rf"\b{int(named[3])}\.? {month}\w*\.? {named[1]} nr\.? {named[4]}\b((?:\s*\([^)]*\)?)*)")
+    return [(m[1] or None, note.count("(", 0, m.start()) > note.count(")", 0, m.start())) for note in notes for m in own.finditer(note)]
 
 
 def days_of(act_id: str, notes: Iterable[str]) -> set[str]:

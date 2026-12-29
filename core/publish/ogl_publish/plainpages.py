@@ -110,8 +110,11 @@ SOURCE_PAGES = [
     ("norskpetroleum", "Norskpetroleum.no", "https://www.norskpetroleum.no/"),
     ("nve-kraftmarkedsanalyse", "NVE, langsiktig kraftmarkedsanalyse", "https://www.nve.no/energi/analyser-og-statistikk/langsiktig-kraftmarkedsanalyse/"),
     ("statnett", "Statnett, langsiktig markedsanalyse", "https://www.statnett.no/planer-for-stromnettet/langsiktig-markedsanalyse/"),
+    ("fiskeridir", "Fiskeridirektoratet, statistikk", "https://www.fiskeridir.no/statistikk-tall-og-analyse"),
+    ("dirmin", "Direktoratet for mineralforvaltning, Harde fakta", "https://www.dirmin.no/hardefakta"),
     ("folkehelsestatistikk", "Helsedirektoratet, folkehelsestatistikk", "https://statistikk.fhi.no/nokkel"),
     ("kommune_own_sites", "Kommunenes egne nettsteder", "https://github.com/yazzamanz/opengovernancelab/blob/main/core/publish/sources/kommune_sources.jsonl"),
+    ("public bodies' own pages", "Andre offentlige organer, med lenke ved hvert tall", "https://github.com/yazzamanz/opengovernancelab/blob/main/core/publish/sources/simulator_figures.json"),
     ("circulars_read", "Rundskriv og veiledere lest av KI", "https://github.com/yazzamanz/opengovernancelab/blob/main/docs/lab/2026-12-22-circular-requirements.md"),
 ]
 DIBK_LISTS = "https://sjekkliste-bygg.ft.dibk.no/"
@@ -980,12 +983,22 @@ def _overall(pages: _Pages, o: dict[str, Any] | None) -> list[str]:
             "" if any(o["responsible"] in x["text"] for x in o["passages"]) else p(f"Om ansvaret står det: «{escape(o['responsible'])}»", *([" (", pages.web(o["report"]["url"], f"Riksrevisjonens rapport, side {o['report']['page']} i PDF-en"), ")"] if o["report"] else []))]
 
 
+# As NO_PROOF in ki.js: why the source's words are missing.
+NO_PROOF = {"refused": "Nettstedet slipper ikke programmet vårt inn, så vi har ikke kunnet hente ordene derfra.", "not_read": "Kilden svarte ikke da siden ble laget, så ordene derfra mangler.",
+            "not_found": "Vi fant ikke igjen ordene i kilden da siden ble laget. Den kan være endret."}
+
+
+def _words(said: dict[str, Any]) -> str:
+    """The source's own words as the build found them, or in plain words why they are missing (issue #1103)."""
+    return " ".join(f"«{escape(w)}»" for w in said["passages"]) or f"Ikke vist med kildens ord. {NO_PROOF[said['no_proof']]}"
+
+
 def _fact_told(pages: _Pages, f: dict[str, Any]) -> str:
     """One figure or quote behind what AI wrote, with its source or how it was worked out."""
     figure, note = f"{escape(f['figure'])}. " if f["figure"] else "", f" {escape(f['note'])}" if f["note"] else ""
     if f["how"]:
         return f"{escape(f['what'])}: {figure}Vårt regnestykke: {escape(f['how'])}.{note}"
-    return f"{escape(f['what'])}: {figure}" + (f"«{escape(f['quote'])}» " if f["quote"] else "") + "(" + pages.web(f["url"], f"{f['publisher']}, {f['title']}" + (f", side {f['page']}" if f["page"] else "")) + f").{note}"
+    return f"{escape(f['what'])}: {figure}" + (f"[{KI_STATEMENTS['fakta']}] {escape(f['retold']['text'])} ({escape(f['retold']['generated_by']['model'])} {escape(f['retold']['generated_by']['version'])}, {day(f['retold']['written_on'])}) [Ikke validert] " if f["retold"] else "") + (_words(f) + " " if f["passages"] or f["no_proof"] else "") + "(" + pages.web(f["url"], f"{f['publisher']}, {f['title']}" + (f", side {f['page']}" if f["page"] else "")) + "".join(", " + pages.web(x["url"], x["title"] if "title" in x else x["label"]) for x in (*f["also"], *f["exact"])) + ")." + (" KI leste ordene der. Programmet som henter kildenes ord, spør ikke regjeringen.no, så ordene er ikke hentet på nytt." if f["typed_in"] else "") + note
 
 
 def _ministry_issues(pages: _Pages, name: str, m: dict[str, Any]) -> list[str]:
@@ -998,8 +1011,8 @@ def _ministry_issues(pages: _Pages, name: str, m: dict[str, Any]) -> list[str]:
 
     def facts(r: dict[str, Any]) -> list[str]:
         out = [f"Riksrevisjonen fant: {_said(x['conclusions'][r['findings'].get(i, 0)])} (" + pages.web(x["recommendation_url"] or x["document_url"], x["title"]) + ")" for i in r["audits"] if (x := audits.get(i)) and x["conclusions"]]
-        out += [f"Stortinget har bedt om: «{escape(x['text'])}» (" + pages.web(x["url"], f"vedtak {x['number']}, {day(x['decided'])}") + ")"
-                + (f". {escape(x['unfinished']['ministry'])} skriver at arbeidet ikke er ferdig (" + pages.web(x["unfinished"]["url"], f"{x['unfinished']['title']}, side {x['unfinished']['page']}") + ")" if x["unfinished"] else "") for x in r["requests"]]
+        out += [f"Stortinget har bedt om: {_words(x)} (" + pages.web(x["url"], f"vedtak {x['number']}, {day(x['decided'])}") + ")"
+                + (f". {escape(x['unfinished']['ministry'])} skriver at rapporteringen om vedtaket ikke er avsluttet: {_words(x['unfinished'])} (" + pages.web(x["unfinished"]["url"], f"{x['unfinished']['title']}, side {x['unfinished']['page']}") + ")" if x["unfinished"] else "") for x in r["requests"]]
         for x in (chapters[c] for c in r["chapters"] if c in chapters):
             said, posts = f"Utgifter i {m['budget']['year']}: " + pages.web(x["url"], f"kapittel {int(x['chapter'])} {x['chapter_title']}"), r["posts"].get(x["chapter"])
             if posts is None:
@@ -1012,9 +1025,9 @@ def _ministry_issues(pages: _Pages, name: str, m: dict[str, Any]) -> list[str]:
         for move in r["lines"]:
             if x := lines.get(move["id"]):
                 ahead = "" if move["ahead"] is None else f", og {number(move['ahead'])} i {move['ahead_year']} " + ("etter SSBs framskriving" if x["kind"] == "right" else "etter vårt regnestykke")
-                out.append(f"{escape(x['title'])}: {number(move['from'])} i {move['from_year']}, {number(move['value'])} i {move['year']}{ahead} (" + pages.web(x["url"], f"SSB, tabell {x['table']}") + ")")
+                out.append(f"{escape(x['title'])}: {number(move['from'])} i {move['from_year']}, {number(move['value'])} i {move['year']}{ahead} (" + pages.web(x["url"], f"SSB, tabell {x['table']}") + "".join(", " + pages.web(e["url"], e["label"]) for e in move["exact"]) + ")")
         if own := r["priority"]:
-            out.append(f"Departementet skriver selv: «{escape(own['quote'])}» (" + pages.web(own["url"], f"{own['title']}, side {own['page']}") + ")")
+            out.append(f"Departementet skriver selv: {_words(own)} (" + pages.web(own["url"], f"{own['title']}, side {own['page']}") + ")")
         return out
 
     def topics(r: dict[str, Any]) -> list[str]:
@@ -1248,7 +1261,8 @@ def _provider(t: Mapping[str, Any]) -> str:
 
 
 APPEAL_PARTS = (("body", "Hvem avgjør klagen?"), ("deadline", "Hvor lang tid har du?"), ("send_to", "Hvor sender du klagen?"))
-APPEAL_UNREAD = {"not_read": "KI har ikke lest hva loven eller forskriften sier om klage ennå.", "words_changed": "Teksten KI leste, er endret eller borte. Vi må lese den på nytt.",
+APPEAL_UNREAD = {"not_read": "KI har ikke lest hva loven eller forskriften sier om klage ennå.", "kommune_only": "KI har lest {acts} for kommunens vedtak, ikke for statens.", "state_only": "KI har lest {acts} for statens vedtak, ikke for kommunens.",
+                 "words_changed": "Teksten KI leste, er endret eller borte. Vi må lese den på nytt.",
                  "section_not_read": "Det er kommet en paragraf om klage som KI ikke har lest ennå.", "outdated_reference": "Paragrafen viser til en regel som ikke finnes lenger. Derfor viser vi ikke svaret."}   # appeals.js APPEAL_UNREAD
 
 
@@ -1265,7 +1279,9 @@ def _appeal(pages: _Pages, here: str, found: dict[str, Any]) -> list[str]:
 
     def answer(a: dict[str, Any], acts: str) -> str:
         if a["state"] == "unread":
-            return "Vet ikke. " + APPEAL_UNREAD[a["reason"]] + (f" Se {places(a['passages'])}." if a["passages"] else "")
+            return "Vet ikke. " + APPEAL_UNREAD[a["reason"]].replace("{acts}", acts) + (f" Se {places(a['passages'])}." if a["passages"] else "")
+        if a["state"] == "advice":
+            return f"<em>Vårt råd (KI), ikke lovens ord:</em> {escape(a['text'])} Rådet bygger på {places(a['passages'])}."
         return escape(a["text"]) + (f" Dette er den vanlige regelen, for KI fant ingen egen regel i {acts}. Se " if a["state"] == "general" else " Står i ") + places(a["passages"]) + "."
 
     out, known, general = ["<h2>Slik klager du på et vedtak</h2>"], [r for r in found["rules"] if r["documents"]], places(found["general"])

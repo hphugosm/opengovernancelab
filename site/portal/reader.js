@@ -684,9 +684,10 @@ async function staticApi(path, params) {
     if (parts.length === 1) return envelope(all.rows, "ministries", all.page);
     const row = all.rows.find(r => r.ministry === parts[1]);
     if (!row) throw new Error("Ingen lov eller forskrift i dette bygget har departementet " + parts[1]);
-    const on = all.duty_candidates, docs = await documents();
+    const on = all.duty_candidates, second = all.more_duties, docs = await documents();   // the second list is kept apart, and null in a build from before it
     const theirs = docs.rows.filter(r => (r[12] || []).includes(row.ministry)).map(r => ({ id: r[0], kind: r[1], title: r[3], short_title: r[4], in_force_state: r[9] ?? null,
-      in_force_next: r[10] ?? null, in_force_decree: r[11] ?? null, ministries: r[12], duty_candidates: on ? on[r[0]] || 0 : null }));
+      in_force_next: r[10] ?? null, in_force_decree: r[11] ?? null, ministries: r[12], duty_candidates: on ? on[r[0]] || 0 : null,
+      more_duties: second ? second[r[0]] || { found: 0, found_by_words: 0, found_by_a_model: 0 } : null }));
     theirs.sort((x, y) => (x.kind !== "law") - (y.kind !== "law") || (y.duty_candidates || 0) - (x.duty_candidates || 0) || (x.id < y.id ? -1 : 1));
     const own = ((all.files || []).find(f => f.ministry === row.ministry) || {}).file;   // budget, staff, services, audits and the AI summary; a build from before them has none
     const page = own ? await file(own) : { budget: null, staff: null, lines: null, audits: null, brief: null, issues: null, work: null, services: null };
@@ -717,8 +718,8 @@ async function staticApi(path, params) {
   if (parts[0] === "state-budget") {  // spending and income of the state by chapter and post, this year and the next
     return envelope(await file("state_budget.json").catch(missing("Dette bygget har ikke statsbudsjettet")), "state_budget");
   }
-  if (parts[0] === "reference-series") {  // oil and gas, and electricity, year by year, with the publishers' own forecasts
-    return envelope(await file("reference_series.json").catch(missing("Dette bygget har ikke tallene for olje, gass og strøm")), "reference_series");
+  if (parts[0] === "reference-series") {  // oil and gas, electricity, fish and minerals, year by year, with the publishers' own forecasts
+    return envelope(await file("reference_series.json").catch(missing("Dette bygget har ikke tallene for naturressursene")), "reference_series");
   }
   if (parts[0] === "service-use") {  // who uses each service, by age, what one costs, and the hours worked in the country
     return envelope(await file("service_use.json").catch(missing("Dette bygget har ikke brukerne av tjenestene etter alder")), "service_use");
@@ -966,7 +967,8 @@ async function staticApi(path, params) {
     if (parts[2] === "court-decisions") return legalSourcesOf(doc, section, "court_decisions", "Dette bygget har ingen rettsavgjørelser");
     if (parts[2] === "bill-remarks") return legalSourcesOf(doc, section, "bill_remarks", "Dette bygget har ingen lovforslag");
     if (parts[2] === "preparatory-works") return legalSourcesOf(doc, section, "preparatory_works", "Dette bygget har ingen forarbeider");
-    if (parts[2] === "eu-acts") return envelope(((doc.section_eu_acts || {})[section.id] || []).map(a => ({ act: a[0], mentions: a[1], carries_out: a[2], names: a[3] })), "eu_acts");
+    if (parts[2] === "eu-acts") return envelope(((doc.section_eu_acts || {})[section.id] || []).map(a => ({ act: a[0], mentions: a[1], carries_out: a[2], names: a[3] })), "eu_acts",
+      { document_carries_out: doc.eu_acts.filter(a => a[2] > 0).length });   // what the whole document says it carries out (issue #1029)
     if (parts[2] === "referred-by") return staticReferences(doc, doc.referred_by.filter(r => r[4] === section.id), true, params);
     if (parts[2] === "refers-to") return staticReferences(doc, doc.refers_to.filter(r => r[1] === section.id), false, params);
     const byId = new Map(doc.chapters.map(c => [c[0], c]));

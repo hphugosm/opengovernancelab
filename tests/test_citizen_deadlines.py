@@ -6,12 +6,12 @@ from __future__ import annotations
 import datetime
 import json
 import re
-import subprocess
 
 import pytest
 
 from ogl_ontology.services.fees import deadline
 
+from node_script import run_node
 from test_portal_reader import NODE, ROOT
 
 pytestmark = pytest.mark.skipif(NODE is None, reason="node is needed to run the page's code")
@@ -33,7 +33,7 @@ def run(then: str, rights: list[str | tuple[str, str]] = (), service: bool | str
       const m = {{ service: {json.dumps({"label": "Prøvetjeneste", "id": f"service_type:{service}"} if service else None)}, limits: L.limitsFor({json.dumps([dict(zip(("document_id", "section_number"), (r, "2-1") if isinstance(r, str) else r)) for r in rights])}), rules, texts: [], right: null }};
       const s = (got, law = "") => ({{ ...L.empty(), stand: "no", choice: "complain", what: "Prøvesak", got, law }});
       console.log(JSON.stringify({then}));"""
-    done = subprocess.run([NODE, "-e", script], capture_output=True, text=True)
+    done = run_node(script)
     assert done.returncode == 0, done.stderr[-1500:]
     return json.loads(done.stdout)
 
@@ -209,7 +209,7 @@ HOME = """(async () => {
 def test_the_finder_finds_the_services_the_main_search_finds_and_leads_a_barnehage_to_its_own_rules():
     services = [["plass-i-sykehjem", "Plass i sykehjem"], ["hjemmet", "Helsetjenester i hjemmet og praktisk bistand"], ["barnehageplass", "Plass i barnehage"], ["stoettekontakt", "Støttekontakt"]]
     script = STUBS + (SRC / "find.js").read_text("utf-8") + WAYS + re.search(r"const workbench = .+?\n}\)\(\);\n", (SRC / "workbench.js").read_text("utf-8"), re.S).group(0) + PAGE + HOME % (json.dumps(services), json.dumps(["sykehjemsplass", "hjemmehjelp", "barnehageplass", "tøtte", "finnesikke"]))
-    done = subprocess.run([NODE, "-e", script], capture_output=True, text=True)
+    done = run_node(script)
     assert done.returncode == 0, done.stderr[-1500:]
     at = "arbeidsbenk/innbygger/service_type%3A"
     assert json.loads(done.stdout.split("FOUND")[1]) == {"sykehjemsplass": [at + "plass-i-sykehjem"], "hjemmehjelp": [at + "hjemmet"], "barnehageplass": [at + "barnehageplass"], "tøtte": [at + "stoettekontakt"], "finnesikke": []}
@@ -221,7 +221,7 @@ def test_a_service_that_does_not_say_whom_it_is_for_stands_on_the_list():
     assert home.count("recipients: null") == 1 and "words(list)" in home
     lower = "lowerFirst = t => t.charAt(0).toLowerCase() + t.slice(1);\n"
     script = STUBS + lower + (SRC / "find.js").read_text("utf-8") + WAYS + re.search(r"const workbench = .+?\n}\)\(\);\n", (SRC / "workbench.js").read_text("utf-8"), re.S).group(0) + PAGE + home % (json.dumps([["badeplass", "Kommunal badeplass"]]), json.dumps(["", "badeplass", "null"]))
-    done = subprocess.run([NODE, "-e", script], capture_output=True, text=True)
+    done = run_node(script)
     assert done.returncode == 0, done.stderr[-1500:]
     seen = json.loads(done.stdout.split("FOUND")[1])
     for asked in ("", "badeplass"):

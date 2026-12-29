@@ -7,9 +7,11 @@ publisher's own, and nothing is worked out here but a sum the series itself tell
 from __future__ import annotations
 
 import io
+import json
 import math
 import re
 import time
+import urllib.request
 import zipfile
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
@@ -27,13 +29,15 @@ from . import __version__
 
 AGENT = f"opengovernancelab-reference-series/{__version__}"
 MEASURED, FORECAST = "measured", "forecast"
-SECTORS = ("oil_gas", "electricity")
+SECTORS = ("oil_gas", "electricity", "fish_farming", "fishing", "minerals")
 LONGEST_PAUSE = 30.0   # seconds; a site that asks for more between two questions is not asked
 LARGEST = 60_000_000   # bytes, of one sheet unpacked
+# A site that sends every address it does not have, robots.txt among them, to its front page. That page in place of robots.txt means that there is none (read on 2026-12-28).
+FRONT_PAGES = {"statistikkbanken.fiskeridir.no": b"PX-Web - Velg tabell"}
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 RELATION = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
 
-Get = Callable[[str], bytes]
+Get = Callable[..., bytes]   # an address, and what is sent with it when it is a question in JSON
 
 
 @dataclass(frozen=True)
@@ -73,13 +77,15 @@ class Site:
     def _robots(self, host: str) -> tuple[int, bytes, float]:
         if host not in self.rules:
             status, body = self.get(f"https://{host}/robots.txt", AGENT)
+            if status == 200 and host in FRONT_PAGES and FRONT_PAGES[host] in body:
+                status, body = 404, b""
             pause = max([1.0, *(float(n) for n in re.findall(rb"(?im)^\s*crawl-delay\s*:\s*(\d+(?:\.\d+)?)", body))])
             if pause > LONGEST_PAUSE:
                 raise SourceError(f"{host} asks for {pause:.0f} seconds between two questions")
             self.rules[host] = (status, body, pause)
         return self.rules[host]
 
-    def __call__(self, address: str) -> bytes:
+    def __call__(self, address: str, question: dict[str, Any] | None = None) -> bytes:
         parts = urlsplit(address)
         if parts.scheme != "https" or not parts.hostname:
             raise SourceError(f"{address} is not an https address")
@@ -88,11 +94,17 @@ class Site:
         if status not in (404, 410) and (closed := closed_by(status, body, f"{AGENT} {' '.join(AI_AGENTS)}", address)):
             raise SourceError(f"{address} was not asked for: {closed}")
         self.sleep(pause)
-        status, body = self.get(address, AGENT)
+        status, body = self.get(address, AGENT, **({"opener": _asking(question)} if question else {}))
         if status != 200:
             raise SourceError(f"{address} answered HTTP {status}")
         self.asked.append(address)
         return body
+
+
+def _asking(question: dict[str, Any]) -> http.Opener:
+    """Sends the question with the request, for an interface that is asked in JSON."""
+    sent, opened = json.dumps(question, ensure_ascii=False).encode("utf-8"), http.same_site_opener()
+    return lambda request, timeout: opened(urllib.request.Request(request.full_url, sent, {**dict(request.header_items()), "Content-Type": "application/json"}), timeout)
 
 
 def page(body: bytes) -> html.HtmlElement:
@@ -103,12 +115,12 @@ def words(node: Any) -> str:
     return " ".join((node if isinstance(node, str) else node.text_content()).split())
 
 
-def link_to(tree: html.HtmlElement, base: str, pattern: str) -> tuple[str, str]:
-    """Address and words of the first link whose address matches."""
+def link_to(tree: html.HtmlElement, base: str, pattern: str, also: str | None = None) -> tuple[str, str]:
+    """Address and words of the first link whose address matches. It must be to the same site, or to the host ``also``."""
     for a in tree.iter("a"):
         address = urljoin(base, a.get("href") or "")
         if re.search(pattern, address):
-            if urlsplit(address).hostname != urlsplit(base).hostname:
+            if urlsplit(address).hostname not in (urlsplit(base).hostname, also):
                 raise SourceError(f"{base}: the link goes to another site")
             return address, words(a)
     raise SourceError(f"{base}: found no link like {pattern}")

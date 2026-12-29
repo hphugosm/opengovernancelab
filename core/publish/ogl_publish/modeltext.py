@@ -64,6 +64,11 @@ _LAW_WORD = re.compile(r"\b[\w-]*(?:loven|lova|forskriften|forskrifta|traktaten|
 _NO_NAME = re.compile(r"(?:(?:endrings|hoved|sær|tilleggs|ramme|fullmakts)?(?:loven|lova)|(?:endrings)?(?:forskriften|forskrifta)|konvensjonen|traktaten)s?", re.IGNORECASE)
 _ID = re.compile(r"\b(?:LOV|FOR)-\d{4}-\d{2}-\d{2}(?:-\d+)?(?![\d-])", re.IGNORECASE)
 _DATED = re.compile(r"\b(?:lov|forskrift)\s+(?:av\s+)?\d{1,2}\.?\s+[a-zæøå]+\s+\d{4}(?:\s+nr\.?\s*\d+)?", re.IGNORECASE)
+# What stands before the last part of a name written "kvalitet- og internkontrollforskriften": the last part alone is another name (issue #1029).
+_CUT_NAME = re.compile(r"(?<![\w-])(?:[\w-]*\w-\s*,\s*)*[\w-]*\w-\s*(?:(?:og/eller|og|eller|samt)\s+|/\s*)$", re.IGNORECASE)
+_CUT_PART = re.compile(r"([\w-]*\w)-(?=[\s,/])")
+_NAME_ENDS = re.compile(r"(loven|lova|forskriften|forskrifta)s?\W*$", re.IGNORECASE)
+_CUT_REACH = 120  # characters; how far before a name the parts of it are looked for
 _SIGN = re.compile(r"§§?")
 _LIST_GOES_ON = re.compile(r"\s*(?:,|og\b|til\b|[–—-])\s*(?:§\s*)?(?:\d|[.?!]?\s*$)", re.IGNORECASE)  # a list with a part that was not read
 # The same with words between that name a part of the section before them, which the reader stops at: "§§ 1, 2 nr. 3 og 99",
@@ -151,6 +156,12 @@ def _compact(number: str | None) -> str:
     return re.sub(r"\s+", "", number or "").lower()
 
 
+def _name_begins(text: str, start: int) -> int:
+    """Where the name begins whose last part stands at ``start``: before "kvalitet- og ", or at ``start`` when nothing is cut."""
+    cut = _CUT_NAME.search(text, max(0, start - _CUT_REACH), start)
+    return cut.start() if cut else start
+
+
 def _spaces(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
@@ -215,14 +226,41 @@ class Sources:
     # --- names and sections in running text --------------------------------------------------------------------
 
     def _ending_at(self, text: str, end: int) -> tuple[int, int, tuple[str, ...]] | None:
-        """The longest name of a document that ends at ``end``: (start, end, documents)."""
+        """The longest name of a document that ends at ``end``: (start, end, documents).
+
+        None when that name is only the last part of a longer one that is not known (``_whole``). The longer names are asked for
+        first, so "plan- og bygningsloven" is found.
+        """
         words = [m for m in _WORD.finditer(text, 0, end)][-LONGEST_NAME:]
         for word in words:
             piece = text[word.start():end]
             start = word.start() + len(piece) - len(piece.lstrip(_EDGE))
             if found := self.named(name_key(piece.strip(_EDGE + " "))):
-                return start, end, found
+                found = self._whole(text[_name_begins(text, start):start], text[start:end], found)
+                return (start, end, found) if found else None
         return None
+
+    def _whole(self, before: str, name: str, found: tuple[str, ...]) -> tuple[str, ...]:
+        """Those of ``found`` that ``name`` means when it stands after ``before``, the cut words of "kvalitet- og internkontrollforskriften".
+
+        The last part alone is the name of another regulation there, so it means none (issue #1029). It means what it says in two
+        cases: the cut words are laws of their own ("aksje- og allmennaksjeloven" is aksjeloven and allmennaksjeloven), or the
+        document's own title has them ("Lov om fritids- og småbåter (småbåtloven)").
+        """
+        if not before:
+            return found
+        kind = _NAME_ENDS.search(name)
+        if kind and all(self.named(name_key(part + kind[1])) for part in _CUT_PART.findall(before)):
+            return found
+        words = _spaces(before).lower()
+        return tuple(d for d in found if words in _spaces(self.documents[d]["title"]).lower())
+
+    def cut_names(self, text: str) -> set[str]:
+        """The names in ``text`` that are written "kvalitet- og internkontrollforskriften" and that no document of the build has."""
+        if "-" not in text:
+            return set()
+        begins = ((m, _name_begins(text, m.start())) for m in _LAW_WORD.finditer(text))
+        return {_spaces(text[start:m.end()]) for m, start in begins if start < m.start() and self._ending_at(text, m.end()) is None}
 
     def _starting_at(self, text: str, start: int) -> tuple[int, int, tuple[str, ...]] | None:
         words = [m for m in _WORD.finditer(text, start)][:LONGEST_NAME]
@@ -246,7 +284,7 @@ class Sources:
             if found:
                 laws.append(found)
             elif not _NO_NAME.fullmatch(m.group()):
-                laws.append((m.start(), m.end(), ()))
+                laws.append((_name_begins(text, m.start()), m.end(), ()))
         out: list[Mention] = []
         taken: set[tuple[int, int]] = set()
         reach = 0

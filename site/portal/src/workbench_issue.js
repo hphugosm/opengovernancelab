@@ -3,16 +3,18 @@
 // source's own words or figure. AI has tied the sources to the issue, and the page and the text say so. The figure behind a way shows what the issue rests on, never that
 // the way works. An issue with an audit behind it leads on to that report's own task (workbench_ministry.js). Nothing is chosen beforehand.
 const issueTask = (() => {
-  const { LABEL, slug } = workbench, { filled, joined, count } = sectionReport, { matterOf, paid: paidFor, postName, NO_POST } = ministryIssues, AI = " (forslag fra KI)";
+  const { LABEL, slug } = workbench, { filled, joined, count } = sectionReport, { matterOf, paid: paidFor, postName, NO_POST, NOT_DONE: GOES_ON, TYPED, wordsOf, unread } = ministryIssues, AI = " (forslag fra KI)";
   const fact = (text, refs) => ({ label: LABEL.fact, text, refs }), sum = (text, refs) => ({ label: LABEL.sum, text, refs }), quote = text => "«" + text + "»";
+  // The source's own words where the build found them; else what AI read there, marked as AI's, and why the words are missing. None of that is called a fact.
+  const lack = said => " " + PROOF.none + ". " + unread(said), stop = text => text + (/[.!?]»?$/.test(text) ? "" : "."), told = (lead, said, refs) => said.passages.length ? fact(lead + wordsOf(said), refs) : { label: LABEL.retold, text: lead.replace(/: $/, ".") + lack(said), refs };
   const isIssue = matter => matter.startsWith(matterOf({ issue: "" })), wayId = w => "w-" + slug(w.what);
   const BUILT = "Hentet da nettsiden ble bygget";
   const lawUrl = id => "https://lovdata.no/" + (id.startsWith("law:") ? "lov/" : "forskrift/") + id.split(":")[1];
 
   function pointSays(p) {
     const refOf = f => f.url ? [{ publisher: f.publisher, title: f.title + (f.page ? ", side " + f.page + " i PDF-en" : ""), url: f.url, date: BUILT }] : [], refs = p.facts.flatMap(refOf), unique = refs.filter((r, i) => refs.findIndex(o => o.url === r.url && o.title === r.title) === i);
-    return [{ label: p.kind === "forslag" ? LABEL.proposal : LABEL.analysis, text: p.text, refs: unique }, ...p.facts.map(f => { const told = f.what + ": " + (f.figure ? f.figure + ". " : ""), note = f.note ? " " + f.note : "";
-      return f.how ? sum(told + "Det er " + f.how + "." + note, unique) : fact((told + (f.quote ? quote(f.quote) + (/[.!?]$/.test(f.quote) ? "" : ".") : "")).trim() + note, refOf(f)); })];
+    return [{ label: p.kind === "forslag" ? LABEL.proposal : LABEL.analysis, text: p.text, refs: unique }, ...p.facts.map(f => { const lead = f.what + ": " + (f.figure ? f.figure + ". " : ""), note = f.note ? " " + f.note : "";
+      return f.how ? sum(lead + "Det er " + f.how + "." + note, unique) : f.no_proof ? { label: LABEL.retold, text: (lead + (f.retold ? f.retold.text + " (" + kiMade(f.retold) + ". Ikke validert.)" : "")).trim() + lack(f) + note, refs: refOf(f) } : fact((lead + (f.passages.length ? stop(wordsOf(f)) + (f.typed_in ? TYPED : "") : "")).trim() + note, refOf(f)); })];
   }
   // What the sources say of the issue, one piece at a time, so that the reader can take a piece out.
   function factsOf(name, row, m) {
@@ -20,9 +22,9 @@ const issueTask = (() => {
     const paper = (p, who) => ({ publisher: who, title: p.title + ", side " + p.page + " i PDF-en", url: p.url, date: "Lest i Kudos (DFØ)" });
     const audits = (m.audits || []).filter(a => row.audits.includes(a.id) && a.conclusions.length).map(a => ({ id: "a-" + a.id.split(":").pop(), audit: a, says: [fact("Riksrevisjonen fant: " + [a.conclusions[row.findings[a.id] || 0]].flatMap(c => [c.text, ...c.items]).map(quote).join(" "),
       [{ publisher: "Stortinget", title: "Innstillingen om " + ministry.auditName(a) + ", «" + a.title + "»", url: a.recommendation_url || a.case_url || a.document_url, date: BUILT }])] }));
-    const asked = row.requests.map(r => ({ id: "r-" + slug(r.id), says: [fact("Stortinget har bedt om dette: " + quote(r.text), [{ publisher: "Stortinget", title: "Vedtak " + r.number + " (" + r.session.replace("-", "–") + ")", url: r.url, date: "Vedtatt " + day(r.decided) }]),
-      r.unfinished ? fact(r.unfinished.ministry + " skriver i budsjettforslaget at arbeidet ikke er ferdig.", [paper(r.unfinished, r.unfinished.ministry)]) : null].filter(Boolean) }));
-    const own = row.priority ? [{ id: "p", says: [fact("Departementet skriver selv: " + quote(row.priority.quote), [paper(row.priority, name)])] }] : [];
+    const asked = row.requests.map(r => ({ id: "r-" + slug(r.id), says: [told("Stortinget har bedt om dette: ", r, [{ publisher: "Stortinget", title: "Vedtak " + r.number + " (" + r.session.replace("-", "–") + ")", url: r.url, date: "Vedtatt " + day(r.decided) }]),
+      r.unfinished ? told(r.unfinished.ministry + GOES_ON, r.unfinished, [paper(r.unfinished, r.unfinished.ministry)]) : null].filter(Boolean) }));
+    const own = row.priority ? [{ id: "p", says: [told("Departementet skriver selv: ", row.priority, [paper(row.priority, name)])] }] : [];
     const chapter = c => "Kapittel " + Number(c.chapter) + " " + c.chapter_title, refOf = c => ({ publisher: "Statsbudsjettet", title: chapter(c), url: c.url, date: "Vedtatt budsjett for " + m.budget.year }), says = (c, post, amount) => fact(chapter(c) + (post ? ", " + postName(post) + "," : "") + " er på " + kroner(amount / 1000) + " i " + m.budget.year + ".", [refOf(c)]);
     const refs = counted.map(x => refOf(x.c)).filter((r, i, all) => all.findIndex(o => o.url === r.url && o.title === r.title) === i);
     const money = [...(counted.length ? [{ id: "k", says: [...counted.map(x => says(x.c, x.post, x.amount)),
@@ -107,7 +109,7 @@ async function ministryIssueBench(name, matter) {
       [el("h3", {}, "Dette sier kildene"), el("p", { class: "soft" }, "KI har koblet kildene til saken. Ingen har kontrollert koblingen. Ta ut det som ikke passer."), el("ul", { class: "wb-facts" }, m.facts.map((f, i) => f.topic ? null : held(f, i))),
         (row.topics || []).map(t => el("details", {}, el("summary", {}, t.title), el("ul", { class: "wb-facts" }, m.facts.map((f, i) => f.topic === t.title ? held(f, i) : null)), t.lacks ? el("p", {}, kiTag("analyse"), " ", el("strong", {}, "Dette fant vi ikke: "), t.lacks) : null)),
         m.lacks.length ? el("p", { class: "soft" }, "Dette har vi ikke funnet for saken: " + sectionReport.joined(m.lacks) + ".") : null,
-        row.laws.length ? [el("h3", {}, "Lover og regler saken gjelder"), el("p", { class: "soft" }, "KI har valgt dem. Listen er ikke komplett."), el("ul", {}, row.laws.map(l => el("li", {}, link("document/" + enc(l.document_id), docName("", l.title)))))] : null],
+        row.laws.length ? [el("h3", {}, "Lover og regler saken gjelder"), el("p", { class: "soft" }, ministryIssues.LAWS + " Listen er ikke komplett."), el("ul", {}, row.laws.map(l => el("li", {}, link("document/" + enc(l.document_id), docName("", l.title)))))] : null],
       [el("p", { class: "note" }, T.NOT_PROOF), el("p", {}, "Rekkefølgen er ikke en rangering. Ingen er valgt på forhånd."),
         el("article", { class: "wb-alt" }, el("h3", {}, "Fortsette som i dag"), el("p", {}, today ? "Det er det samme som «" + today.what + "» nedenfor. Der har KI skrevet hva som taler for og mot." : "KI har ikke skrevet hva som taler for å fortsette som i dag. Det må dere vurdere selv."), ownPart("fortsette som i dag", of("same", "Hva taler for å fortsette som i dag?", "gives"), of("same", "Hva taler mot å fortsette som i dag?", "costs"))), m.ways.map(way),
         el("article", { class: "wb-alt" }, el("h3", {}, "Vårt eget alternativ"), ownPart("eget alternativ", of("own", "Hva vil dere gjøre?", "title", 0), of("own", "Hva taler for?", "gives"), of("own", "Hva taler mot?", "costs")), el("p", { class: "soft" }, "Kommer med i notatet når dere har skrevet hva dere vil gjøre.")),

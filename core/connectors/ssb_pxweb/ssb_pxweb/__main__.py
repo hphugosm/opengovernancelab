@@ -254,13 +254,13 @@ def run_state_services(out: Path, retrieved_at: str | None = None, get=pxweb.ask
     except SourceError as error:
         use_failed = str(error)
         print(f"[figures] no users of the services by age in this run: {error}", file=sys.stderr)
-    # And electricity year by year, for the reference series (issue #1120), on the same terms.
+    # And electricity and farmed fish year by year, for the reference series (issue #1120), on the same terms.
     power, power_failed = [], None
     try:
         power = reference.read(retrieved_at, get)
     except SourceError as error:
         power_failed = str(error)
-        print(f"[figures] no series of electricity in this run: {error}", file=sys.stderr)
+        print(f"[figures] no series of electricity and farmed fish in this run: {error}", file=sys.stderr)
     records = [*lines, *staff, *ages, *country, *start, *people, *used, *power]
     failures = []
     if len({r["id"] for r in records}) != len(records):

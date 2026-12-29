@@ -8,7 +8,8 @@ A fact with neither has an address of exactly its figures at SSB (``ssb``), or s
 ``find`` is a list of places to look. A place is one of four:
 
 - a page or a file outside: ``words`` are fragments, and the whole sentence round each is shown; ``rows`` are fragments of lines in a
-  table, and the whole line is shown (with ``every``, all the lines that have the fragment). ``url`` and ``title`` say where, when it is not the address of the fact itself.
+  table, and the whole line is shown (with ``every``, all the lines that have the fragment; with ``until``, also the lines under it to the first that ends so, for a row
+  of a table that a file has over several lines). ``url`` and ``title`` say where, when it is not the address of the fact itself.
   ``scripts/fact_words.py`` reads these before the build and gives them as a file (``--fact-words``);
 - ``answers``: measures of ``kommune_outlook_figure``: the question and what this kommune answered;
 - ``consultation``: an id in ``ministry_consultation``: its title and its deadline, as the ministries' list has them;
@@ -32,10 +33,10 @@ ATTRIBUTION = "Sitatene er hentet fra kildene som er nevnt ved hver opplysning."
 REFUSED, NOT_READ, NOT_FOUND = "refused", "not_read", "not_found"
 REASONS = (REFUSED, NOT_READ, NOT_FOUND)
 PROOFS = ("words", "ssb", "worked_out")
-SHORTEST_KEY, LONGEST_WORDS, ANY_STATE = 2, 700, "any"
+SHORTEST_KEY, LONGEST_WORDS, ANY_STATE, MOST_LINES = 2, 700, "any", 5
 _NOTE = re.compile(r"((?:[a-zæøå)]|\d{4})\.)\d{1,3}(?=\s+[A-ZÆØÅ]|$)")   # the number of a footnote, set after the full stop
-# A sentence ends where the next begins, and at the mark of a point in a list ("•", and "o" for a point under it): a file's text has the whole list in one run.
-_SENTENCE = re.compile(r"(?<!\bSt\.)(?<=[.!?])\s+(?=[«\"(–-]?\s?[A-ZÆØÅ])|\s*[•\uf0b7]\s*|(?<=\S)\s+o\s+(?=\S)")
+# A sentence ends where the next begins, also at the number of the next paragraph of a section ("(2)"), and at the mark of a point in a list ("•", and "o" for a point under it): a file's text has the whole list in one run.
+_SENTENCE = re.compile(r"(?<!\bSt\.)(?<=[.!?])\s+(?=[«\"(–-]?\s?[A-ZÆØÅ]|\(\d+\)\s)|\s*[•\uf0b7]\s*|(?<=\S)\s+o\s+(?=\S)")
 _HEADING_NUMBER, _CONTENTS, _END = re.compile(r"^\d+(?:\.\d+)+\.?\s+(?=[A-ZÆØÅ])"), re.compile(r"\.{4}"), " .:;,»[]"
 
 
@@ -57,7 +58,9 @@ def is_place(place: Any) -> bool:
     if "section_id" in place:
         return set(place) == {"section_id", "words", "in_force_state"} and bool(place["words"]) and _keys(place["words"])
     named = ("url" in place) == ("title" in place) and str(place.get("url", "https://")).startswith("https://")
-    return named and set(place) <= {"url", "title", "words", "rows", "every"} and place.get("every", True) is True and _keys(place.get("words", [])) and _keys(place.get("rows", [])) and bool(place.get("words") or place.get("rows"))
+    if "until" in place and not (place.get("rows") and "every" not in place and _keys([place["until"]])):
+        return False
+    return named and set(place) <= {"url", "title", "words", "rows", "every", "until"} and place.get("every", True) is True and _keys(place.get("words", [])) and _keys(place.get("rows", [])) and bool(place.get("words") or place.get("rows"))
 
 
 def outside(place: Mapping[str, Any]) -> bool:
@@ -66,7 +69,12 @@ def outside(place: Mapping[str, Any]) -> bool:
 
 def key(url: str, place: Mapping[str, Any]) -> str:
     """The name one place has in the file of words: the address and what is looked for there."""
-    return json.dumps([place.get("url", url), place.get("words", []), place.get("rows", []), *(["every"] if place.get("every") else [])], ensure_ascii=False)
+    return json.dumps([place.get("url", url), place.get("words", []), place.get("rows", []), *(["every"] if place.get("every") else []), *(["until", place["until"]] if "until" in place else [])], ensure_ascii=False)
+
+
+def asked_at(row: Mapping[str, Any]) -> str:
+    """Where the words of a row in ``core/publish/sources`` are read: its file or its data, when the reader is sent to a page about it."""
+    return str(row.get("pdf_url") or row.get("data_url") or row["url"])
 
 
 def faults(fact: Mapping[str, Any]) -> list[str]:
@@ -88,8 +96,11 @@ def sentence_with(lines: Iterable[str], fragment: str) -> str | None:
     and in the text: the number of a heading and the sign at the end make no other sentence, and the list of contents is not read. A sentence that is
     the fragment and nothing more comes before the longer ones, as in ``rows_with``."""
     found: dict[str, str] = {}
-    for line in lines:
-        for sentence in _SENTENCE.split(_NOTE.sub(r"\1", one_line(line))):
+    longest = max(fragment.split("."), key=len).strip()   # the number of a footnote is taken out after a full stop, so this piece stands in the line as it is
+    for line in map(one_line, lines):
+        if longest not in line:
+            continue
+        for sentence in _SENTENCE.split(_NOTE.sub(r"\1", line)):
             if (at := sentence.find(fragment)) >= 0 and not _CONTENTS.search(sentence):
                 said = sentence[at:] if fragment[0].isupper() else _HEADING_NUMBER.sub("", sentence)
                 known = found.get(said.rstrip(_END))
@@ -100,8 +111,14 @@ def sentence_with(lines: Iterable[str], fragment: str) -> str | None:
     return next(iter(found.values())) if len(found) == 1 and len(next(iter(found.values()))) <= LONGEST_WORDS else None
 
 
-def rows_with(lines: Iterable[str], fragment: str, every: bool = False) -> list[str] | None:
-    """The one line that has the fragment, whole, or ``every`` line that has it. A line that is the fragment and nothing more comes before the longer ones: Bø, and not Bømlo."""
+def rows_with(lines: Iterable[str], fragment: str, every: bool = False, until: str | None = None) -> list[str] | None:
+    """The one line that has the fragment, whole, or ``every`` line that has it. A line that is the fragment and nothing more comes before the longer ones: Bø, and not Bømlo.
+    With ``until`` the row goes on to the first line that ends so, and is one piece."""
+    if until is not None:
+        whole = [one_line(line).strip(" |") for line in lines]
+        starts = [n for n, line in enumerate(whole) if fragment in line]
+        end = next((n for n in range(starts[0], min(starts[0] + MOST_LINES, len(whole))) if whole[n].endswith(until)), None) if len(starts) == 1 else None
+        return None if end is None else [" ".join(whole[starts[0]:end + 1])]
     found = list(dict.fromkeys(line for raw in lines if fragment in (line := one_line(raw).strip(" |"))))
     if fragment in found and not every:
         return [fragment]
@@ -112,7 +129,7 @@ def words_at(place: Mapping[str, Any], text: Iterable[str], rows: Iterable[str] 
     """What the source says at a place, or None when one of the fragments is not found there. ``rows`` are the lines of the source where they are not its sentences."""
     text = list(text)
     lines = text if rows is None else list(rows)
-    said = [*([s] if (s := sentence_with(text, k)) else None for k in place.get("words", [])), *(rows_with(lines, k, bool(place.get("every"))) for k in place.get("rows", []))]
+    said = [*([s] if (s := sentence_with(text, k)) else None for k in place.get("words", [])), *(rows_with(lines, k, bool(place.get("every")), place.get("until")) for k in place.get("rows", []))]
     return None if None in said else list(dict.fromkeys(s for found in said for s in found))
 
 

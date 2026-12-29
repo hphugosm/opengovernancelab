@@ -256,6 +256,11 @@ def set_aside(kind: str, words: str, near: str, heading: str, title: str, file: 
     return None
 
 
+def strength(repeal: Mapping[str, Any]) -> tuple[bool, bool, str]:
+    """Which of several acts that repeal one document is told of: Lovdata's own marking before the words, a law before a regulation when it is a law that goes, and then the newest."""
+    return repeal["how"] == "marking", repeal["act"].split(":")[0] == repeal["document"].split(":")[0], repeal["act"].split(":")[1]
+
+
 def find(files: list[Mapping[str, Any]], repeals: Iterable[Mapping[str, Any]]) -> tuple[list[dict[str, Any]], Counter[str]]:
     """The rows, and a count of the links read and of those left out."""
     law, said, count = Law(files), defaultdict(list), Counter()
@@ -286,8 +291,7 @@ def find(files: list[Mapping[str, Any]], repeals: Iterable[Mapping[str, Any]]) -
             evidence = None
             if kind == "document_not_in_packs" and said.get(document):
                 kind = "document_repealed"
-                # Lovdata's own marking before the words, a law before a regulation when it is a law that goes, and then the newest.
-                best = max(said[document], key=lambda r: (r["how"] == "marking", r["act"].split(":")[0] == document.split(":")[0], r["act"].split(":")[1]))
+                best = max(said[document], key=strength)
                 evidence = {"from": "lovtidend", "words": best["words"], "act_id": best["act"], "act_title": best["act_title"], "date_in_force_raw": best["date_in_force_raw"], "how": best["how"]}
             elif kind in REPEALED and unit:
                 evidence = {"from": "note_under_the_section", "words": unit["note"]} if unit["note"] else {"from": "heading", "words": unit["said"]}
@@ -365,7 +369,7 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
     build.check("outdated references: the connector's run passed its own checks", manifest.get("ok") is True, "ok is " + repr(manifest.get("ok")))
     build.check("outdated references: Lovtidend's packs were read whole", len(repeals) >= options.get("fewest_repeals", FEWEST_REPEALS), f"{len(repeals)} repeals; at least {options.get('fewest_repeals', FEWEST_REPEALS)}")
     build.check("outdated references: the links of both packs were read", count["links"] >= options.get("fewest_links", FEWEST_LINKS), f"{count['links']} links; at least {options.get('fewest_links', FEWEST_LINKS)}")
-    build.check_none("outdated references: every row called repealed has the words that say so", [r["id"] for r in kept if r["kind"] in REPEALED and not _says_repealed(r["evidence"])])
+    build.check_none("outdated references: every row called repealed has the words that say so", [r["id"] for r in kept if r["kind"] in REPEALED and not says_repealed(r["evidence"])])
     build.check_none("outdated references: a row without such words is not called repealed", [r["id"] for r in kept if r["kind"] not in KINDS or (r["kind"] not in REPEALED and r["evidence"])])
     build.check_none("outdated references: no document called gone is in the build", [r["id"] for r in kept if r["kind"].startswith("document") and r["cited_document_id"] in documents])
     build.check_none("outdated references: every row is unreviewed", [r["id"] for r in kept if r["review_status"] != "unreviewed"])
@@ -379,5 +383,5 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
     }
 
 
-def _says_repealed(evidence: Mapping[str, Any] | None) -> bool:
+def says_repealed(evidence: Mapping[str, Any] | None) -> bool:
     return bool(evidence and evidence["words"] and re.search(r"opph", evidence["words"], re.IGNORECASE))
