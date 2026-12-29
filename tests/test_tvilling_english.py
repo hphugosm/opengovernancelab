@@ -169,8 +169,8 @@ def test_the_words_of_a_law_stand_untouched_on_the_english_page():
 
 
 def test_every_place_that_shows_a_law_says_which_language_it_is_in():
-    code = {n: (SITE / "src" / n).read_text("utf-8") for n in ("vindu.js", "vindu-innhold.js", "reise.js", "strommer.js", "flere-valg.js")}
+    code = {n: (SITE / "src" / n).read_text("utf-8") for n in ("vindu.js", "vindu-innhold.js", "reise.js", "strommer.js", "flere-valg.js", "forbedring.js", "forbedring-sak.js")}
     for name, text in code.items():
         assert not re.search(r'el\("(?:blockquote|q|del|ins)", \{\}, (?!start3)', text), f"a quote without its language in {name}"
         assert not re.search(r'el\("(?:p|h3|h4|b|li)", \{\}, (?:L\.t\b|[FL]\.c\[|s\[[126]\])', text), f"a text of a law without its language in {name}"
-    assert "ASIS.has(t)" in (SITE / "src" / "grunn.js").read_text("utf-8") and "ASIS.add(n2)" in code["reise.js"], "nor is it changed in the pictures"
+    assert "ASIS.has(t) &&" in (SITE / "src" / "grunn.js").read_text("utf-8") and "ASIS.add(n2)" in code["reise.js"], "nor is it changed in the pictures"
