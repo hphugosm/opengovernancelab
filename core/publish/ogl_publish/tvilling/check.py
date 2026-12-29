@@ -14,7 +14,7 @@ from .pack import FILES
 
 ASKED = re.compile(r"""["'`]([\w./-]+\.json)["'`]""")  # "data.json"
 ASKED_WITH_A_PART = re.compile(r"""["'`]([\w./-]+[-/])["'`] ?\+[^;\n]{1,60}?\+ ?["'`]\.json["'`]""")  # "t-" + n + ".json"
-NOT_OURS = {"tests.json"}
+NOT_OURS = {"tests.json", "e-data.json"}  # e-data.json comes with the drafts in English, and the page does without them
 REAL_BUILD = 1000  # laws and regulations
 
 
@@ -73,6 +73,9 @@ def faults(dist: Path, site: Path) -> list[str]:
     behind = _behind(dist, win) if "../data/doc/" in prefixes else {}
     for prefix in prefixes:
         names = _family(prefix, counties, win, kart, behind)
+        if prefix == "e-":  # all or none: the laws in English lie beside the laws
+            some = {path.name for path in folder.glob("e-*.json")} - {"e-data.json"}
+            names = {f"e-{n}.json" for n in range(max(win["shard"].values(), default=-1) + 1)} if some else set()
         if names is None:
             out.append(f"the page of /tvilling/ asks for files called {prefix}….json, and this check does not know which there should be")
         else:

@@ -490,3 +490,10 @@ def test_a_build_without_the_file_leaves_the_surface_out_of_the_menu_wherever_it
     assert done.returncode == 0, done.stderr[-800:]
     before, after = json.loads(done.stdout)
     assert "forenkling" in before and after == [x for x in before if x != "forenkling"]
+
+
+def test_the_words_of_a_law_in_the_surface_are_marked_as_norwegian():
+    """The English page changes what is not marked as another language: the source's own words stand as they are."""
+    code = (ROOT / "site/tvilling/src/forenkling.js").read_text("utf-8")
+    quotes = re.findall(r'el\("blockquote", (\{[^}]*\})', code)
+    assert len(quotes) >= 4 and set(quotes) == {'{ lang: "nb" }'}

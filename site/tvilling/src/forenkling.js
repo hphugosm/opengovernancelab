@@ -295,8 +295,8 @@ function ezBeside(r) {
   return el(
     "div",
     { class: "ezb" },
-    el("div", {}, ezLink(r.d, r.at[0]?.[0], n), r.x.n ? el("strong", {}, r.x.n.join(", ")) : null, el("blockquote", {}, a)),
-    el("div", {}, ezLink(o[0], o[1], o[2]), o[4] ? el("strong", {}, o[4].join(", ")) : null, el("blockquote", {}, b)),
+    el("div", {}, ezLink(r.d, r.at[0]?.[0], n), r.x.n ? el("strong", {}, r.x.n.join(", ")) : null, el("blockquote", { lang: "nb" }, a)),
+    el("div", {}, ezLink(o[0], o[1], o[2]), o[4] ? el("strong", {}, o[4].join(", ")) : null, el("blockquote", { lang: "nb" }, b)),
   );
 }
 const ezMore = (r, skip = 0) => {
@@ -319,7 +319,7 @@ function ezFacts(r) {
     many = r.at.length > 1;
   return [
     el("p", { class: "ezw" }, ezNb(r.why)),
-    two || r.quotes.slice(0, many ? 3 : 1).map((q) => el("blockquote", {}, q)),
+    two || r.quotes.slice(0, many ? 3 : 1).map((q) => el("blockquote", { lang: "nb" }, q)),
     two ? el("p", { class: "soft" }, "Ordene som er ulike, er merket. Utdragene er begynnelsen av paragrafene.") : null,
     ezMore(r, two ? 1 : 0),
     el(
@@ -360,7 +360,7 @@ function ezCase(c) {
       ...(p
         ? [
             el("p", { class: "ezw" }, ezNb(p.fact)),
-            p.q.map(([d, at, n, w]) => el("div", { class: "ezqv" }, ezLink(d, at, n), el("blockquote", {}, w))),
+            p.q.map(([d, at, n, w]) => el("div", { class: "ezqv" }, ezLink(d, at, n), el("blockquote", { lang: "nb" }, w))),
             el(
               "p",
               { class: "ezr" },

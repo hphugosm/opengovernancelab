@@ -159,6 +159,7 @@ YEARS = {
         "2005-06-17-64", "2023-06-09-30", "2003-07-04-84", "2024-03-08-9", "2021-06-18-97", "2011-06-24-30", "1999-07-02-63", "1999-07-02-61", "1999-07-02-62")},
     "kart-filter.js": set(),
     "forenkling.js": {'"29. desember 2026"'},   # when AI wrote the proposals
+    "sprak.js": {'" (Claude Opus 5.6, December 2026). Not validated, and some texts are still in Norwegian. The Norwegian text applies."'},   # when AI translated the page
     # the same column names, and the day AI wrote the questions
     "sporsmal.js": {
         '"18–66 år i 2040"', '"28. desember 2026"', '"80+ i 2026"', '"80+ i 2040"', '"Brukere til 2040"', '"Folketall til 2040"', '"Innbyggere 2026"', '"Under 18 år i 2026"', '"Under 18 år i 2040"',
@@ -396,7 +397,7 @@ def test_the_model_says_which_years_it_has():
     if not (SRC / "strommer.js").is_file():
         pytest.skip("comes with a later part")
     code = _code("strommer.js")
-    for said in ("KI har funnet feilene og skrevet forslagene. Ingen jurist har sett på dem.", "KI har skrevet forslagene. Ingen jurist har lest dem.", "boenheter én gang, mener KI"):
+    for said in ("KI har pekt på de mulige feilene og skrevet forslagene. Ingen jurist har sett på dem.", "KI har skrevet forslagene. Ingen jurist har lest dem.", "boenheter én gang, mener KI"):
         assert code.count(said) == 1
     assert "const { START, END, YEARS } = simModel," in code and "length: YEARS + 1 }" in code
     for name in ("strommer.js", "flere-valg.js"):
