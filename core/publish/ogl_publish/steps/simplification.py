@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -37,7 +37,8 @@ _MARKS = {"id", "kind", "written_on", "generated_by", "review_status"}
 SIGN_FIELDS = _MARKS | {"sign", "what", "pro", "con"}
 TEXTS = ("title", "fact", "purpose", "loses", "what", "pro", "con")
 PROPOSAL_FIELDS = _MARKS | {"place", "lane", "rests_on", "quotes", "sources", "documents", *TEXTS}
-_NOT_A_FIGURE = re.compile(r"§§?\s*[\d-]+[a-z]?|\d{1,2}\. (?:januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)|\b(?:1[6-9]|20)\d\d\b")
+_DOCUMENT_ID = re.compile(r"\b\d{4}-\d\d-\d\d-\d+\b")
+_NOT_A_FIGURE = re.compile(r"\b\d{4}-\d\d-\d\d-\d+\b|§§?\s*[\d-]+[a-z]?|\d{1,2}\. (?:januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)|\b(?:1[6-9]|20)\d\d\b")
 
 _MARK_COLUMNS = (
     Column("written_on", nullable=False, description="the day the model wrote it (YYYY-MM-DD)"), Column("generated_by", "json", nullable=False, description="model and version"),
@@ -134,6 +135,20 @@ def proposal_made_wrong(line: Mapping[str, Any]) -> list[str]:
 
 
 _REPEALS = re.compile(r"\b(?:opphev|fjern|slett|rydd|avvikl)", re.I)
+_WAS_REPEALED = re.compile(r"\b(?:ble|er) (?:vedtatt )?opphevet\b", re.I)   # what has happened to another act. A fact may say it
+
+
+def asks_for_repeal(row: Mapping[str, Any], guarded: Iterable[str]) -> list[str]:
+    """The texts of a proposal that speak of a repeal though a rule it rests on (``guarded``) gives a right, is part of the constitution or is leaned on. One form is allowed, and only in ``what`` of a
+    question: "Er svaret nei, kan ..., men forskrift <id> gir en rettighet som må vurderes for seg først", with the id of every such rule."""
+    ids = {d.split(":", 1)[-1] for d in guarded}
+    if not ids:
+        return []
+
+    def allowed(name: str, sentence: str) -> bool:
+        return row["lane"] == "ask" and name == "what" and bool(re.fullmatch(r"Er svaret nei, kan .+, men .+ må vurderes for seg først\.?", sentence)) and ids <= set(_DOCUMENT_ID.findall(sentence))
+
+    return [name for name in TEXTS for sentence in re.split(r"(?<=[.?!])\s+", _WAS_REPEALED.sub("", row[name]) if name == "fact" else row[name]) if _REPEALS.search(sentence) and not allowed(name, sentence)]
 
 
 def rests_on(line: Mapping[str, Any], findings: list[dict[str, Any]], title: Mapping[str, str]) -> list[dict[str, Any]]:
@@ -207,15 +222,18 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
             bare = re.sub(r"\{(\w+)\}", "", line[name])
             loose += [(line["id"], name, n) for n in re.findall(r"\d+", _NOT_A_FIGURE.sub("", bare)) if n not in re.findall(r"\d+", quoted)]
             loose += [(line["id"], name, "{" + n + "}") for n in re.findall(r"\{(\w+)\}", line[name]) if n not in known]
+            loose += [(line["id"], name, i) for i in _DOCUMENT_ID.findall(bare) if i not in {f["document_id"].split(":", 1)[-1] for f in found}]   # an act that is named is one it rests on
             said[name] = re.sub(r"\{(\w+)\}", lambda m: known.get(m[1], m[0]), line[name])
         rows.append({k: v for k, v in line.items() if k not in ("kind", "rests_on")} | said | {"sign": line["rests_on"]["sign"], "findings": [f["id"] for f in found], "mark": mark(line),
                      "quotes": [{**q, "document_id": current[q["section_id"]]["document_id"], "number": current[q["section_id"]]["number"]} for q in line["quotes"]]})
     lane = {f["id"]: f["lane"] for f in findings}
     build.check_none("simplification: no proposal to clear away rests on a finding a guard has made a question", [(r["id"], i) for r in rows if r["lane"] == "clear" for i in r["findings"] if lane[i] == "ask"])
+    document = {f["id"]: f["document_id"] for f in findings}
     guards = {f["id"]: simple.NEVER_CLEARED & set(f["guards"]) for f in findings}
     build.check_none("simplification: what asks for a repeal is a question where a rule gives a right, is part of the constitution or is leaned on",
-                     [r["id"] for r in rows if r["lane"] != "ask" and _REPEALS.search(r["what"]) and any(guards[i] for i in r["findings"])]
-                     + [s["id"] for s in signs if simple.LANE_OF[s["sign"]] != "clear" and _REPEALS.search(s["what"])])
+                     [(r["id"], name) for r in rows for name in asks_for_repeal(r, {document[i] for i in r["findings"] if guards[i]})]
+                     # The page never shows ``what`` of a sign of lane "clear" on a finding a guard has made a question. What speaks for and against is shown on every finding.
+                     + [(s["id"], name) for s in signs for name in ("what", "pro", "con") if _REPEALS.search(s[name]) and not (name == "what" and simple.LANE_OF[s["sign"]] == "clear")])
     build.check_none("simplification: a figure in a proposal is counted by the build or stands in a section it quotes", loose)
     build.add(replace(SIGN, sources=sources_of(build, SIGN, SIGN_KIND)), [{k: v for k, v in s.items() if k != "kind"} | {"lane": simple.LANE_OF[s["sign"]], "findings": count[s["sign"]], "sample": {**simple.SAMPLE[s["sign"]], "remade": s["sign"] in simple.REMADE}, "mark": mark(s)} for s in signs])
     build.add(replace(PROPOSAL, sources=sources_of(build, PROPOSAL, PROPOSAL_KIND)), rows)

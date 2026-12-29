@@ -262,15 +262,52 @@ def test_a_figure_the_build_has_not_counted_stops_it(tmp_path, sign_here):
     assert failed(built(tmp_path / "b", proposal(sign_here, fact="Vi fant 900."))) == ["simplification: a figure in a proposal is counted by the build or stands in a section it quotes"]
 
 
-def test_a_repeal_of_a_rule_that_gives_a_right_is_only_ever_a_question(tmp_path, sign_here, monkeypatch):
-    """Whatever kind the proposal says it is."""
-    name = "simplification: what asks for a repeal is a question where a rule gives a right, is part of the constitution or is leaned on"
+REPEAL = "simplification: what asks for a repeal is a question where a rule gives a right, is part of the constitution or is leaned on"
+WEIGHED = "Er svaret nei, kan begge oppheves, men forskrift {} gir en rettighet som må vurderes for seg først."
+
+
+@pytest.mark.parametrize("words", ["Opphev begge.", "Fjern begge.", "Begge kan slettes.", "Rydd bort begge.", "Avvikle ordningen."])
+@pytest.mark.parametrize("lane", ["settle", "ask"])
+def test_every_word_for_a_repeal_is_seen(words, lane):
+    row = {**dict.fromkeys(step.TEXTS, "Spør."), "lane": lane, "what": words}
+    assert step.asks_for_repeal(row, {REG}) == ["what"] and step.asks_for_repeal(row, set()) == []
+
+
+@pytest.mark.parametrize("field", step.TEXTS)
+@pytest.mark.parametrize("lane", ["settle", "ask"])
+def test_no_text_of_a_proposal_speaks_of_repealing_a_rule_that_gives_a_right(tmp_path, sign_here, monkeypatch, field, lane):
+    """QA and the product manager on PR #1275: every text is read, and a question is no way around it."""
     monkeypatch.setattr(simple.Corpus, "guards", lambda *_: ["right"])
-    for n, what in enumerate(("Opphev begge.", "Fjern begge.", "Begge kan slettes.", "Rydd bort begge.", "Avvikle ordningen.")):
-        assert failed(built(tmp_path / f"a{n}", proposal(sign_here, what=what))) == [name], what
-    assert failed(built(tmp_path / "b", proposal(sign_here, what="Opphev begge.", lane="ask"))) == failed(built(tmp_path / "c", proposal(sign_here))) == []
-    line = {"id": "simplification-sign-x", "kind": step.SIGN_KIND, "sign": "basis_repealed", "what": "Skriv det inn, eller opphev den.", "pro": "Kort.", "con": "Stille.", **MADE}
-    assert failed(built(tmp_path / "d", line)) == [name]
+    assert failed(built(tmp_path, proposal(sign_here, lane=lane, **{field: "Fjern begge."}))) == [REPEAL]
+
+
+def test_one_form_of_a_repeal_is_allowed_in_a_question():
+    """It names each rule that gives a right, and says that the right is weighed on its own first."""
+    a, b = "forskrift:1968-02-01-3641", "forskrift:1952-08-22-5"
+    row = {**dict.fromkeys(step.TEXTS, "Spør."), "lane": "ask", "what": "Spør departementet. " + WEIGHED.format("1968-02-01-3641")}
+    assert step.asks_for_repeal(row, {a}) == []
+    assert step.asks_for_repeal(row, {a, b}) == ["what"], "one of the two is not named"
+    assert step.asks_for_repeal({**row, "lane": "settle"}, {a}) == ["what"]
+    assert step.asks_for_repeal({**row, "pro": row["what"]}, {a}) == ["pro"]
+    for what in ("Er svaret nei, kan begge oppheves.", WEIGHED.format("fra 1968"), "Er svaret nei, kan begge oppheves, også forskrift 1968-02-01-3641.", "Opphev begge, men forskrift 1968-02-01-3641 må vurderes for seg først.", row["what"] + " Opphev begge."):
+        assert step.asks_for_repeal({**row, "what": what}, {a}) == ["what"], what
+    assert step.asks_for_repeal({**row, "fact": "Loven bak ble vedtatt opphevet i 2016."}, {a}) == [] and step.asks_for_repeal({**row, "fact": "Den bør bli opphevet."}, {a}) == ["fact"]
+
+
+@pytest.mark.parametrize("sign, field, stops", [("basis_repealed", "what", True), ("basis_repealed", "pro", True), ("year_over", "what", False), ("year_over", "pro", True), ("year_over", "con", True)])
+def test_what_is_said_of_a_sign_speaks_of_a_repeal_only_where_the_page_can_leave_it_out(tmp_path, sign, field, stops):
+    line = {"id": "simplification-sign-x", "kind": step.SIGN_KIND, "sign": sign, "what": "Spør.", "pro": "Kort.", "con": "Stille.", **MADE, field: "Fjern den."}
+    assert failed(built(tmp_path, line)) == ([REPEAL] if stops else [])
+
+
+def test_an_act_a_proposal_names_is_one_it_rests_on(tmp_path, sign_here):
+    assert failed(built(tmp_path, proposal(sign_here, what="Spør om forskrift 1999-01-01-1."))) == ["simplification: a figure in a proposal is counted by the build or stands in a section it quotes"]
+
+
+def test_the_proposal_on_civilian_service_weighs_the_right_first():
+    [line] = [d for d in DRAFTS if d["id"] == "simplification-rule-proposal-sivil-tjeneste"]
+    assert line["lane"] == "ask" and step.asks_for_repeal(line, {"forskrift:1968-02-01-3641"}) == []
+    assert "forskrift 1968-02-01-3641 gir en rettighet som må vurderes for seg først" in line["what"]
 
 
 def test_a_proposal_whose_words_are_gone_is_left_out(tmp_path, sign_here):
