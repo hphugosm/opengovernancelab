@@ -290,8 +290,8 @@ function recall(k) {
   s.dep = d >= 0 ? String(d) : "";
   s.area = A.area && A.rows.some((r) => r.area === k.area) ? k.area : "";
   s.q = String(k.q || "");
-  const so = k.sort === "" ? -1 : A.cols.findIndex((c) => c.h === k.sort);
-  s.sort = k.sort === "" || so >= 0 ? so : s.sort;
+  const so = k.sort === "" ? -1 : k.sort === "*" ? -2 : A.cols.findIndex((c) => c.h === k.sort);
+  s.sort = so !== -1 || k.sort === "" ? so : s.sort;
   s.desc = !!k.desc;
   s.view = Math.max(
     0,
@@ -619,7 +619,7 @@ function sorted() {
     moneyOnly() && !A.cols[S.sort]?.mo
       ? A.cols.find((x) => x.mo)
       : S.sort === -2
-        ? { v: (r) => (r.pay ? 1e6 + (r.pay[0][1] || r.pay[1][1]) : r.a ? 5e5 + r.a.at(-1) : r.size) }
+        ? { v: A.order || ((r) => (r.pay ? 1e6 + (r.pay[0][1] || r.pay[1][1]) : r.a ? 5e5 + r.a.at(-1) : r.size)) }
         : S.sort < 0
           ? { v: (r) => r.name }
           : A.cols[S.sort];

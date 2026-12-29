@@ -672,3 +672,95 @@ dropLags(); console.log(JSON.stringify([none, unread, ...now()]));"""
     boot = _code("om.js")
     assert boot.index("ABOUT = await aboutFile;") < boot.index("dropLags();") < boot.index("U = surfaces()"), "before the first surface asks which layers it opens with"
     assert "if (on && !ov(k)) return;" in _code("kart-filter.js") and 'k === "grid" && ov("kabel") &&' in _code("kart-filter.js") and "new Set(A.over.filter(ov))" in _code("tilstand.js")
+
+
+def _piece(name: str, start: str, end: str) -> str:
+    text = (SRC / name).read_text("utf-8")
+    at = text.index(start)
+    return text[at:text.index(end, at) + len(end)]
+
+
+def _run(program: str) -> object:
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    done = run_node(program, timeout=30)
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+def test_a_share_changes_by_percentage_points_and_nothing_is_reckoned_from_below_nought():
+    code = _piece("samme-tid.js", "const sinceOf =", "\n};")
+    said = _run(code + """
+      console.log(JSON.stringify([sinceOf([-1, 0.5], true), sinceOf([0, 2], true), sinceOf([-1, 0.5], false), sinceOf([0, 2], false),
+        sinceOf([100, 150], false), sinceOf([null, 2], true), sinceOf([], false)]));""")
+    assert said == [1.5, 2, None, None, 50, None, None]
+    assert '" prosentpoeng"' in _code("samme-tid.js")
+
+
+def test_a_sign_on_the_map_is_said_in_the_unit_of_its_layer():
+    code = _piece("kart.js", "const VSAY =", "VSAY[o.k];")
+    said = _run("const nf = (n, d = 0) => n.toFixed(d);" + code + """
+      console.log(JSON.stringify([["skole", 451], ["bhg", 40], ["tilf", 5600], ["farm", 780], ["hydro", 12.5], ["wind", 90]].map(([k, v]) => vSay({ k, v }))));""")
+    assert said == ["451 elever", "40 barn", "5600 plasser", "780 tonn", "12.5 MW", "90.0 MW"]
+    assert "o.v && VSAY[o.k]" in _code("kart.js"), "a fire station has no figure"
+
+
+def test_every_year_on_the_map_is_a_class_of_its_own_and_the_oldest_stands_out():
+    code = _piece("olje.js", "      const u = [...new Set(all)],", "String(u[0]);")
+    step = _piece("olje.js", "step = (v) => {\n      const b = m().breaks;\n      if (v == null)", "\n    };")
+    said = _run("""
+      const classes = (all) => { const m = {};""" + code + """
+        return m; };
+      const out = [[2022, 2022, 2023, 2024, 2025, 2025, 2026], [2024, 2025], [2018, 2019, 2022, 2023, 2024, 2025]].map((all) => {
+        const M = { ...classes(all), unit: "år" }, m = () => M; const """ + step + """
+        return [M.first, all.map(step), step(null)];
+      });
+      console.log(JSON.stringify(out));""")
+    assert said == [
+        ["2022", ["m5", "m5", "m4", "m3", "m2", "m2", "m1"], "m0"],
+        ["2024", ["m5", "m4"], "m0"],
+        ["2021 eller før", ["m5", "m5", "m4", "m3", "m2", "m1"], "m0"],
+    ]
+    assert '6 - i : i' in _code("kart.js"), "the legend turns the colours the same way"
+
+
+def test_a_kommune_alone_in_its_group_is_shown_with_others():
+    code = _piece("hvem-hvor.js", "const kgOf =", "\n};")
+    said = _run("""
+      const ORG = { kg: { "0301": 13, 4601: 12, 5001: 12, 4216: 1, 4217: 1 } },
+        DATA = { kom: { rows: [["0301", "", "", 700], ["4601", "", "", 290], ["5001", "", "", 210], ["4216", "", "", 5], ["4217", "", "", 6]] } };
+      """ + code + """
+      console.log(JSON.stringify(["0301", "4601", "4216"].map(kgOf)));""")
+    assert said == [12, 12, 1]
+    everywhere = " ".join(_code(p.name) for p in SRC.glob("*.js"))
+    assert "=== ORG.kg[S.place]) return" not in everywhere and "=== ORG.kg[c])" not in _code("flere-valg.js")
+    assert '"midt blant de " + nf(L.length) + " i utvalget i "' in _code("olje.js"), "the middle of some kommuner is not the middle of the country"
+
+
+def test_only_what_kommuner_do_is_counted_as_found_at_a_kommune():
+    code = _piece("kommune.js", "const svcOf =", "\n};")
+    said = _run("""
+      const KOM = { stid: ["a", "b", "c", "d"], page: [[0, 1], [1]], form: [[0, 2], []] },
+        DATA = { services: ["a", "b", "c", "d"].map((s) => [0, 0, 0, 0, s]) },
+        surf = () => ({ rows: [0, 1, 2, 3].map((kind) => ({ kind })) });
+      """ + code + """
+      console.log(JSON.stringify([svcOf(0), svcOf(1)]));""")
+    assert said == [2, 0]
+
+
+def test_the_economy_begins_with_savings_result_and_debt_and_has_the_cost_of_every_service():
+    side = _code("samme-tid.js")
+    assert 'ECON1 = ["sparepenger", "driftsresultat", "gjeld"]' in side and "order: (r) => (ECON1.includes(r.fid)" in side
+    assert 'id.startsWith("brukt-") && T.n !== ECON ? [T.n, ECON] : [T.n]' in side
+    assert "v: A.order ||" in _code("tilstand.js") and 'k.sort === "*" ? -2' in _code("tilstand.js")
+
+
+def test_the_buildings_in_a_zone_are_named_with_the_way_to_them():
+    code = _piece("kart.js", "const inZone =", "\n}\n")
+    said = _run("""
+      const LAYERS = [["flood", "Flom"], ["clay", "Kvikkleire"]], el = (t, o, w) => w, mapTo = () => 0,
+        MAP = { in: [[1, 2, "Skole", "1", ["flood", "clay"]], ...[1, 2, 3, 4].map(() => [1, 2, "Skole", "2", ["flood"]])] },
+        fare = { 3: { places: [{ name: "Skole: A", h: { flood: "in" } }, { name: "Skole: B", h: { flood: "open" } }] } };
+      """ + code + """
+      console.log(JSON.stringify(["1", "2", "3"].map(zoneSpots)));""")
+    assert said == [["Skole (flom og kvikkleire)"], [], ["Skole: A (flom)"]]

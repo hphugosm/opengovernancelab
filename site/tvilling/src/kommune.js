@@ -896,7 +896,13 @@ Object.assign(WT2, {
   },
 });
 /* The services found at a kommune. None at all means that its pages were not read, and not that it has none. */
-const svcOf = (i) => new Set([...KOM.page[i], ...KOM.form[i]]).size;
+const svcOf = (i) => {
+  // a service of the fylkeskommune or the state may have been found too, but it is not in the table of what kommuner do
+  const own = (svcOf.own ||= new Set(
+    surf("tjenester").rows.flatMap((r, j) => (r.kind === 0 || r.kind === 2 ? [KOM.stid.indexOf(DATA.services[j][4])] : [])),
+  ));
+  return new Set([...KOM.page[i], ...KOM.form[i]].filter((k) => own.has(k))).size;
+};
 /* The kommune's own regulations: null when the file did not come, and that is not the same as none. */
 const readLok = async (c) => {
   try {

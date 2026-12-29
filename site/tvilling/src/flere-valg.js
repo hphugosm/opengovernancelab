@@ -602,4 +602,4 @@ const inShape = (id, x, y) => {
     g.restore();
     return q;
   },
-  grpOf = (c) => KS.rows.filter((r) => r.level === "k" && ORG.kg[r.code] === ORG.kg[c]).sort((a, b) => b.people - a.people);
+  grpOf = (c) => KS.rows.filter((r) => r.level === "k" && (r.code === c || ORG.kg[r.code] === kgOf(c))).sort((a, b) => b.people - a.people);
