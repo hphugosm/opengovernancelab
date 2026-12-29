@@ -48,7 +48,7 @@ def test_a_piece_keeps_its_places_and_the_spaces_at_its_ends():
 def test_the_english_page_says_so_all_the_time_and_leads_back():
     page = _page(english.change(SITE))
     assert '<html lang="en">' in page and "const EN = true," in page and "const EN = false" not in page
-    assert "Unofficial translation by AI." in page and "The Norwegian text applies." in page
+    assert "Unofficial translation by AI" in page and "The Norwegian text applies." in page
     assert 'href: EN ? "./" : "en.html"' in page
     assert '<html lang="nb">' in _page() and "const EN = false," in _page()
 
@@ -93,9 +93,10 @@ def test_a_law_in_english_keeps_the_words_that_apply():
     code = {n: (SITE / "src" / n).read_text("utf-8") for n in ("vindu.js", "reise.js", "vindu-innhold.js", "sprak.js")}
     assert "await (L.en ||= inEnglish(L, k, n))" in code["vindu.js"], "asked for once, else the Norwegian is lost"
     assert '"The Norwegian text, the one that applies"' in code["vindu.js"] and '"The Norwegian text, the one that applies"' in code["reise.js"]
-    assert "Translated by AI (Claude Opus 5.6, December 2026). Not validated. The Norwegian text applies." in code["vindu.js"]
+    # One warning in one place is enough (the owner, 29 December 2026), and it says who, when and that nobody has checked it
+    said = " ".join(code.values())
+    assert said.count("Unofficial translation by AI\"") == 1 and "(Claude Opus 5.6, December 2026). Not validated" in code["sprak.js"] and "Translated by AI" not in said
     assert "t = noOf(L?.s[j])[1]" in code["reise.js"] and "/formål/i.test(noOf(s)[0]" in code["reise.js"]
-    assert code["reise.js"].count("enBy(") == 5 and "enBy(" in code["vindu-innhold.js"]
 
 
 def test_a_draft_is_found_by_the_norwegian_words_and_never_shown_for_other_words():
@@ -108,3 +109,21 @@ def test_a_draft_is_found_by_the_norwegian_words_and_never_shown_for_other_words
     assert english.write_laws(put.__setitem__, {}, {}, None) is None
     with pytest.raises(ValueError):
         english.write_laws(put.__setitem__, {}, {}, {**drafts, "review_status": "reviewed"})
+
+
+def test_every_file_of_drafts_says_itself_that_ai_made_it(tmp_path):
+    assert english.read_laws(tmp_path) is None
+    folder = tmp_path / "en" / "law"
+    folder.mkdir(parents=True)
+    marks = {"generated_by": "x", "review_status": "unreviewed"}
+    (folder / "1.json").write_text(json.dumps({**marks, "law": {"a": ["", "One"]}}), "utf-8")
+    (folder / "2.json").write_text(json.dumps({**marks, "law": {"b": ["", "Two"]}, "beside": {"Feil": "Error"}}), "utf-8")
+    held = english.read_laws(tmp_path)
+    assert held and held["law"] == {"a": ["", "One"], "b": ["", "Two"]} and held["beside"] == {"Feil": "Error"} and held["review_status"] == "unreviewed"
+    (folder / "3.json").write_text(json.dumps({"generated_by": "x", "law": {}}), "utf-8")
+    with pytest.raises(ValueError, match="3.json"):
+        english.read_laws(tmp_path)
+
+
+def test_the_drafts_that_are_here_carry_their_marks():
+    english.read_laws(SITE)
