@@ -28,7 +28,7 @@ const WT2 = {
                 },
               },
               el("option", { value: "" }, "Gå til kapittel"),
-              chs.map((c) => el("option", { value: c }, [L.c[c][0], L.c[c][1]].filter(Boolean).join(". "))),
+              chs.map((c) => el("option", { value: c, lang: langIn(L.c[c]) }, [L.c[c][0], L.c[c][1]].filter(Boolean).join(". "))),
             )
           : null;
     const draw = () => {
@@ -38,15 +38,15 @@ const WT2 = {
       let c = -1,
         m = 0;
       for (const s of L.s) {
-        if (w && !(parN(s[0]) + " " + (s[1] || "") + " " + s[2]).toLowerCase().includes(lw)) continue;
+        if (w && !(parN(s[0]) + " " + (s[1] || "") + " " + s[2] + " " + noOf(s).join(" ")).toLowerCase().includes(lw)) continue;
         m++;
         if (s[4] !== c && s[4] != null) {
           c = s[4];
-          H.push(el("h3", { "data-c": c }, [L.c[c][0], L.c[c][1]].filter(Boolean).join(". ")));
+          H.push(el("h3", { "data-c": c, lang: langIn(L.c[c]) }, [L.c[c][0], L.c[c][1]].filter(Boolean).join(". ")));
         }
         H.push(parBox(L, s, w));
       }
-      box.replaceChildren(...H);
+      box.replaceChildren(...H.filter(Boolean));
       n.textContent = w
         ? nf(m) + " av " + nf(L.s.length) + " paragrafer"
         : nf(L.s.length) + (L.s.length === 1 ? " paragraf" : " paragrafer");
@@ -70,14 +70,19 @@ const WT2 = {
         el(
           "article",
           { class: "ev" },
-          el("h3", {}, (c[0] ? dn(c[0]) : "Dagen er ikke fastsatt") + ": " + (c[2] || "Hele teksten")),
-          el("p", {}, (what[c[1]] || "Endres") + ". ", el("span", { class: "soft" }, c[3] || "")),
+          el(
+            "h3",
+            {},
+            (c[0] ? dn(c[0]) : "Dagen er ikke fastsatt") + ": ",
+            c[2] ? el("span", { lang: langOf(c[2]) }, c[2]) : "Hele teksten",
+          ),
+          el("p", {}, (what[c[1]] || "Endres") + ". ", el("span", { class: "soft", lang: langOf(c[3]) }, c[3] || "")),
           c[4].map(([sy, wo]) =>
             el(
               "div",
               { class: "new" },
-              el("p", { class: "soft" }, sy),
-              wo.map((p) => el("p", {}, p)),
+              el("p", { class: "soft", lang: langOf(sy) }, sy),
+              wo.map((p) => el("p", { lang: langOf(p) }, p)),
             ),
           ),
           c[5] && ltUrl(c[5]) ? out(ltUrl(c[5]), c[6] || act2(c[5])) : null,
@@ -90,7 +95,12 @@ const WT2 = {
         "article",
         { class: "ev" + (own ? " now" : "") },
         el("h3", {}, dn(a[0])),
-        el("p", {}, a[2] || act2(a[1]), ltUrl(a[1]) ? [" ", out(ltUrl(a[1]), "Endringen hos Lovdata")] : null),
+        el(
+          "p",
+          {},
+          a[2] ? el("span", { lang: langOf(a[2]) }, a[2]) : act2(a[1]),
+          ltUrl(a[1]) ? [" ", out(ltUrl(a[1]), "Endringen hos Lovdata")] : null,
+        ),
         a[3].length
           ? el(
               "p",
@@ -116,10 +126,10 @@ const WT2 = {
             "article",
             { class: "ev" },
             el("h3", {}, dn(x.k.slice(1, 11)) + ": Vedtatt"),
-            el("p", {}, first[0]),
+            el("p", { lang: langOf(first[0]) }, first[0]),
             storting(first, L.p["lov/" + x.k.slice(1)]),
           )
-        : el("article", { class: "ev" }, el("h3", {}, dn(x.k.slice(1, 11)) + ": Vedtatt"), el("p", {}, L.t));
+        : el("article", { class: "ev" }, el("h3", {}, dn(x.k.slice(1, 11)) + ": Vedtatt"), el("p", { lang: langOf(L.t) }, L.t));
     function storting(o, p) {
       return [
         el("p", { class: "soft" }, [o[3] ? "Foreslått av " + o[3] + "." : "", o[4] || ""].filter(Boolean).join(" ")),
@@ -346,7 +356,7 @@ const WT2 = {
                   el(
                     "div",
                     { class: "says" },
-                    el("p", {}, p[0]),
+                    el("p", { lang: langOf(p[0]) }, p[0]),
                     el(
                       "p",
                       { class: "soft" },
@@ -588,7 +598,7 @@ const WT2 = {
                 "section",
                 { class: "card" },
                 el("h3", {}, "Slik står det nå"),
-                s ? parBox(L, s, hq) : [el("blockquote", {}, r.q), out(url, "Åpne stedet")],
+                s ? parBox(L, s, hq) : [el("blockquote", { lang: langOf(r.q) }, r.q), out(url, "Åpne stedet")],
               ),
               el(
                 "section",
@@ -603,8 +613,8 @@ const WT2 = {
                   ? el(
                       "div",
                       { class: "diff" },
-                      el("p", {}, el("span", { class: "soft" }, "Nå: "), el("del", {}, r.was || r.q)),
-                      el("p", {}, el("span", { class: "soft" }, "Nytt: "), el("ins", {}, r.b)),
+                      el("p", {}, el("span", { class: "soft" }, "Nå: "), el("del", { lang: langOf(r.was || r.q) }, r.was || r.q)),
+                      el("p", {}, el("span", { class: "soft" }, "Nytt: "), el("ins", { lang: langOf(r.b) }, r.b)),
                     )
                   : null,
               ),
@@ -615,7 +625,7 @@ const WT2 = {
                 "section",
                 { class: "card" },
                 el("h4", {}, a[0] + " " + (a[1] || "")),
-                el("blockquote", {}, a[2]),
+                el("blockquote", { lang: langOf(a[2]) }, a[2]),
                 el(
                   "div",
                   { class: "acts" },
@@ -642,7 +652,7 @@ const WT2 = {
                   ),
                   el("h3", {}, "Klar til å lime inn i et utkast"),
                 ),
-                el("blockquote", {}, e[2]),
+                el("blockquote", { lang: langOf(e[2]) }, e[2]),
                 e[3] ? el("p", {}, e[3]) : null,
               ]
             : [el("p", { class: "soft" }, "KI har ikke skrevet en ferdig endringstekst for denne."), e[3] ? el("p", {}, e[3]) : null],
@@ -942,12 +952,17 @@ const WT2 = {
             el(
               "div",
               { class: "cards" },
-              el("section", { class: "card" }, el("h3", {}, "Slik står det nå"), s ? parBox(L, s, r.q) : el("blockquote", {}, r.q)),
+              el(
+                "section",
+                { class: "card" },
+                el("h3", {}, "Slik står det nå"),
+                s ? parBox(L, s, r.q) : el("blockquote", { lang: langOf(r.q) }, r.q),
+              ),
               el(
                 "section",
                 { class: "card aib" },
                 el("div", { class: "aih" }, kib(...Z.mark.slice(1)), el("h3", {}, r.b ? "Forslag" : "Kan stå som den er")),
-                r.b ? el("p", {}, r.b) : null,
+                r.b ? el("p", { lang: langOf(r.b) }, r.b) : null,
                 r.pro ? el("p", {}, el("b", {}, "For: "), r.pro) : null,
                 r.con ? el("p", {}, el("b", {}, "Mot: "), r.con) : null,
                 r.prot ? el("p", {}, el("b", {}, "Verner: "), r.prot) : null,
