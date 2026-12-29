@@ -105,6 +105,20 @@ def test_what_is_downloaded_is_what_the_table_shows():
     assert code.count("L = checked.size ? A.rows.filter((r) => checked.has(r.id)) : tabRows(),") == 2, "the file, and the text for one's own AI"
 
 
+def test_the_menu_for_downloads_takes_the_rows_the_table_shows():
+    """QA, 29 December 2026: the menu said 8 676 rows while the table showed 800. The page's own function is run here."""
+    code = (SRC / "nedlasting.js").read_text("utf-8")
+    picked = _between(code, "  picked = () =>", "\n  directOf")
+    got = _follow("""
+const checked = new Set(), %s;
+say.push(picked().length);
+pkFrom({ id: "st2", ghost: 1, dep: 2 }); say.push(picked().length);
+checked.add("d1"); say.push(picked().length); checked.clear();
+pkOff(); say.push(picked().length);
+""" % picked.strip().rstrip(","))
+    assert got == [200, 50, 1, 200], "all, those of the choice, those that are ticked, and all again"
+
+
 def test_every_choice_goes_through_it():
     code = {n: (SRC / n).read_text("utf-8") for n in ("detaljer.js", "pyramide.js", "tabell.js")}
     assert code["detaljer.js"].count("if (sel) seeRow(sel);") == 2, "both ways a row is chosen"
