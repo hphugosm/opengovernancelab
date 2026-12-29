@@ -128,7 +128,7 @@ YEARS = {
     "pyramide.js": set(),
     # the days AI found the faults, wrote the drafts and made the assumptions, and the year the climate act counts cuts in emissions from
     "strommer.js": {'"Kutt i utslipp siden 1990"', '"27. desember 2026"'},
-    "flere-valg.js": set(), "roller.js": set(), "reise.js": set(), "reise-rom.js": set(),
+    "flere-valg.js": set(), "roller.js": set(), "reise.js": set(), "reise-rom.js": set(), "reise-folk.js": {'"http://www.w3.org/2000/svg"'},
     # when AI tied the services to the pages and rules and found the faults, and the year of the projection the kommuner plan for
     "kommune.js": {'"http://www.w3.org/2000/svg"', '"27. desember 2026"', '"2040"', '" % til 2040"', '"er 80 år eller eldre i 2040, "'},
     "samme-tid.js": {'"http://www.w3.org/2000/svg"'},
@@ -555,7 +555,8 @@ SAID = {
     "kommune.js": 12,
     "om.js": 3,
     "pyramide.js": 1,
-    "reise.js": 4,
+    "reise-folk.js": 5,
+    "reise.js": 7,
     "roller.js": 4,
     "samme-tid.js": 3,
     "tilstand.js": 1,

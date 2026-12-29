@@ -13,6 +13,8 @@ const RSTYLE = [
     guide: "#6fd39a",
     err: "#ff8a80",
     svc: "#ff9a62",
+    use: "#ffbd8f",
+    seg: "#9be7ff",
     form: "#e3b34c",
     sol: "#ff8fc4",
     kom: "#4fe0d0",
@@ -43,6 +45,8 @@ const RV = {
   z: 0,
   grow: 1,
   acc: 0,
+  yr: 0, // which of the four years the people are from
+  yf: 0, // and the year the figures are at while they move
 };
 let rraf = 0,
   rg = null,
@@ -64,11 +68,11 @@ const FIGURE = 25000, // so many people is one of the figures in the pyramid
 function dotsOf() {
   const key = A.id + "|" + vis.length + "|" + (vis[0]?.id || "") + "|" + (vis.at(-1)?.id || "");
   if (rdots?.key === key) return rdots;
-  if (!RG) return { P: [], Q: [], n: FLOOR.map(() => 0), folk: 0, coins: 0 };
+  if (!RG) return { P: [], Q: [], n: FLOOR.map(() => 0), at: new Map(), coins: 0 };
   const F = FLOOR.map(() => []);
   for (const r of vis) {
     const id = nodeId(r);
-    if (id) F[RT[nodeT(id)][2]].push(nodeT(id));
+    if (id) F[RT[nodeT(id)][2]].push([nodeT(id), id]);
   }
   const P = [];
   F.forEach((L, f) => {
@@ -91,23 +95,22 @@ function dotsOf() {
           s = Math.floor(u),
           a = (u - s) * 2 * h - h,
           [x, z] = s === 0 ? [a, h] : s === 1 ? [h, -a] : s === 2 ? [-a, -h] : [-h, a];
-        P.push([x, y, z, L[k]]);
+        P.push([x, y, z, L[k][0], L[k][1]]);
       }
     }
   });
   // The same rows as stars: a disc for each type, wound round the same middle
-  const Q = P.map(([, , , t], i) => {
+  const Q = P.map(([, , , t, id], i) => {
     const f = RT[t][2],
       a = hsh(i) * 6.283,
       r = 10 + 46 * Math.sqrt(hsh(i + 0.3)),
       w = a + r * 0.05;
-    return [Math.cos(w) * r, (2.5 - f) * 7 + (hsh(i + 0.7) - 0.5) * 9 * (1 - r / 70), Math.sin(w) * r, t];
+    return [Math.cos(w) * r, (2.5 - f) * 7 + (hsh(i + 0.7) - 0.5) * 9 * (1 - r / 70), Math.sin(w) * r, t, id];
   });
-  const people = KS.rows.reduce((n, r) => n + (r.level === "k" ? r.people : 0), 0),
-    out2 = RG
-      ? [...RG.post0.values()].filter((r) => r.side === "out").reduce((n, r) => n + (r.a.filter((x) => x != null).at(-1) || 0), 0)
-      : 0;
-  return (rdots = { key, P, Q, n: F.map((L) => L.length), folk: Math.round(people / FIGURE), coins: Math.round(out2 / COIN) });
+  const out2 = RG
+    ? [...RG.post0.values()].filter((r) => r.side === "out").reduce((n, r) => n + (r.a.filter((x) => x != null).at(-1) || 0), 0)
+    : 0;
+  return (rdots = { key, P, Q, n: F.map((L) => L.length), at: new Map(P.map((p, i) => [p[4], i])), coins: Math.round(out2 / COIN) });
 }
 /* ---- The camera. The eye looks along z. A point behind it is not drawn, and a line is cut where it passes the eye. ---- */
 const cam3 = { x: 0, y: 0, z: 0, a: 0, b: 0, f: 600 };
@@ -160,9 +163,9 @@ const r_rgba = (h, a) => "rgba(" + [1, 3, 5].map((i) => parseInt(h.slice(i, i + 
     [-h, y, -h],
   ];
 const RSPR = new Map();
-function rspr(t, s) {
+function rspr(t, s, col) {
   s = Math.max(6, Math.round(s / 2) * 2);
-  const k = t + s;
+  const k = t + s + (col || "");
   if (!RSPR.has(k)) {
     const c = document.createElement("canvas"),
       d = devicePixelRatio || 1;
@@ -186,7 +189,7 @@ function rspr(t, s) {
         q.fillText("kr", m, m + s * 0.14);
       }
     } else if (t === "one") {
-      q.fillStyle = "#bff5ee";
+      q.fillStyle = col || "#bff5ee";
       q.beginPath();
       q.arc(s / 2, s * 0.2, s * 0.15, 0, 7);
       q.fill();
@@ -204,16 +207,16 @@ function rspr(t, s) {
   }
   return RSPR.get(k);
 }
-function sprite3(t, x, y, z, size) {
+function sprite3(t, x, y, z, size, col) {
   const e = eye(x, y, z);
   if (e[2] < 1) return;
   const [a, b] = px3(e),
     s = (size / e[2]) * cam3.f;
   if (a < -s || a > rW + s || b < -s || b > rH + s || s > 260) return;
   if (s < 5) {
-    rg.fillStyle = t === "mon" ? "#ffd24a" : t === "one" ? "#bff5ee" : RCOL[t];
+    rg.fillStyle = t === "mon" ? "#ffd24a" : t === "one" ? col || "#bff5ee" : RCOL[t];
     rg.fillRect(a - s / 4, b - s, Math.max(1, s / 2), Math.max(1, s));
-  } else rg.drawImage(rspr(t, s), a - s / 2, b - s, s, s);
+  } else rg.drawImage(rspr(t, s, col), a - s / 2, b - s, s, s);
 }
 /* The rows as points. Near ones that are laws or regulations are written as a paragraph sign. */
 function points(P, a0, big) {
@@ -294,17 +297,19 @@ function drawPyr() {
     rg.fillRect(0, 0, rW, rH);
   }
   points(D.P, 0.34 + 0.5 * e, 0.42);
+  if (e < 0.5) r_lights(D.P, D.at);
   // The people stand on their floor, and the coins lie at the bottom
   const seen = [];
   const hb = hwOf(flY(4)) - 1.3;
-  for (let i = 0; i < D.folk; i++) {
-    const u = ((i + 0.5) / D.folk) * 4,
+  const crowd2 = hasFolk() ? figuresAt(RV.yf, "", FIGURE) : [];
+  crowd2.forEach(([k, late], i) => {
+    const u = ((i + 0.5) / crowd2.length) * 4,
       s = Math.floor(u),
       a = (u - s) * 2 * hb - hb,
       j = (hsh(i) - 0.5) * 1.4,
       [x, z] = s === 0 ? [a, hb + j] : s === 1 ? [hb + j, -a] : s === 2 ? [-a, -hb + j] : [-hb + j, a];
-    seen.push(["one", x, flY(4), z, 1.7]);
-  }
+    seen.push(["one", x, flY(4), z, late ? 2.3 : 1.7, SEG[k][4]]);
+  });
   for (let i = 0; i < D.coins; i++) {
     const a = i * 2.39996,
       r = 0.8 * Math.sqrt(i) * 1.25;
@@ -313,7 +318,85 @@ function drawPyr() {
   seen.sort((p, q) => eye(q[1], q[2], q[3])[2] - eye(p[1], p[2], p[3])[2]);
   for (const s of seen) sprite3(...s);
 }
-/* What stands in the room of a node: people for one that counts people, coins for money, and a sign for each paragraph of a law. One figure is a round number of them. */
+/* What the node is tied to, where it is on the wall or in the sky: lit, and in the sky with a thread from the node itself */
+function r_lights(P, at, thread) {
+  const own = RV.id && P[at.get(RV.id)],
+    c0 = own && eye(own[0], own[1], own[2]),
+    from = c0 && c0[2] > 1 ? px3(c0) : [rW / 2, rH / 2],
+    beat = calm ? 1 : 0.75 + 0.25 * Math.sin(performance.now() / 500);
+  let n = 0;
+  for (const x of RV.direct || []) {
+    const p = P[at.get(x.id)];
+    if (!p || n++ > 700) continue;
+    const e = eye(p[0], p[1], p[2]);
+    if (e[2] < 1.2) continue;
+    const [a, b] = px3(e);
+    if (a < -40 || a > rW + 40 || b < -40 || b > rH + 40) continue;
+    const c = RCOL[p[3]],
+      r = clamp((0.5 / e[2]) * cam3.f, 2, 9);
+    if (thread) {
+      rg.globalAlpha = 0.26;
+      rg.strokeStyle = c;
+      rg.lineWidth = 1;
+      rg.beginPath();
+      rg.moveTo(...from);
+      rg.lineTo(a, b);
+      rg.stroke();
+    }
+    rg.globalAlpha = 0.22 * beat;
+    rg.fillStyle = c;
+    rg.beginPath();
+    rg.arc(a, b, r * 2.4, 0, 7);
+    rg.fill();
+    rg.globalAlpha = 1;
+    rg.fillStyle = "#fff";
+    rg.beginPath();
+    rg.arc(a, b, r * 0.5, 0, 7);
+    rg.fill();
+  }
+  rg.globalAlpha = 1;
+}
+/* The people as the Milky Way: a point for so many of them, in the colour of their part of life, once round the sky */
+const STARP = 2500;
+function milkyWay() {
+  if (!hasFolk()) return;
+  const L = figuresAt(RV.yf, "", STARP),
+    n = L.length;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.283,
+      r = 74 + (hsh(i) - 0.5) * 9,
+      e = eye(Math.cos(a) * r, Math.sin(a) * 26 + (hsh(i + 0.5) - 0.5) * 13 + 6, Math.sin(a) * r);
+    if (e[2] < 2) continue;
+    const x = rW / 2 + (e[0] / e[2]) * cam3.f,
+      y = rH / 2 - (e[1] / e[2]) * cam3.f;
+    if (x < 0 || x > rW || y < 0 || y > rH) continue;
+    const q = clamp((0.42 / e[2]) * cam3.f, 1.3, 5) * (L[i][1] ? 1.5 : 1);
+    rg.globalAlpha = L[i][1] ? 0.95 : 0.7;
+    rg.fillStyle = SEG[L[i][0]][4];
+    rg.fillRect(x, y, q, q);
+  }
+  rg.globalAlpha = 1;
+}
+/* Each floor of the sky by its name */
+function r_names(D, e) {
+  if (e < 0.3) return;
+  rg.globalAlpha = clamp((e - 0.3) * 2, 0, 0.9);
+  rg.font = "600 14px Arial,Helvetica,sans-serif";
+  rg.textAlign = "center";
+  FLOOR.forEach((w, f) => {
+    if (!D.n[f]) return;
+    const q = eye(0, (2.5 - f) * 7 + 1.5, 0);
+    if (q[2] < 1) return;
+    const [x, y] = px3(q);
+    rg.fillStyle = "rgba(5,12,26,.7)";
+    const m = rg.measureText(w).width;
+    rg.fillRect(x - m / 2 - 7, y - 14, m + 14, 20);
+    rg.fillStyle = FCOL[f];
+    rg.fillText(w, x, y + 1);
+  });
+  rg.globalAlpha = 1;
+}
+/* What stands in the room of a node: people for one that counts people, in the colours of their parts of life, and coins for money. One figure is a round number of them. */
 function crowd() {
   const id = RV.id;
   if (!id || !RG) return null;
@@ -323,181 +406,381 @@ function crowd() {
         .flatMap((k) => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((e) => k * 10 ** e))
         .sort((a, b) => a - b)
         .find((u) => v / u <= max),
-    mk = (t, v, w, max = 90) => {
+    few = (v, w, max) => {
       const u = round(v, max);
-      return {
-        t,
-        n: Math.max(1, Math.round(v / u)),
-        w: "Hver " + (t === "mon" ? "mynt" : t === "one" ? "figur" : "§") + " er " + (u === 1 ? "" : nf(u) + " ") + w,
-      };
+      return { u, w: "Hver " + w[0] + " er " + (u === 1 ? "" : nf(u) + " ") + w[1] };
     };
-  if (id[0] === "k") return mk("one", KS.rows.find((r) => r.id === id).people, "innbyggere");
-  if (id[0] === "s") {
-    const i = surf("tjenester").rows[n].base.find((x) => KOM.use[x]);
-    return i == null ? null : mk("one", KOM.use[i][1], KOM.use[i][3]);
+  if (id[0] === "b" || id[0] === "o") {
+    const v =
+        id[0] === "b"
+          ? RG.dep0[n].m.w / 1e9
+          : RG.post0
+              .get(id.slice(1))
+              .a.filter((x) => x != null)
+              .at(-1) || 1,
+      q = few(v, ["mynt", "mrd. kr"], 130);
+    return { t: "mon", n: Math.max(1, Math.round(v / q.u)), w: q.w };
   }
-  if (id[0] === "m") return RG.dep0[n].fte ? mk("one", RG.dep0[n].fte, "årsverk") : null;
-  if (id[0] === "b") return mk("mon", RG.dep0[n].m.w / 1e9, "mrd. kr", 120);
-  if (id[0] === "o")
-    return mk(
-      "mon",
-      RG.post0
-        .get(id.slice(1))
-        .a.filter((x) => x != null)
-        .at(-1) || 1,
-      "mrd. kr",
-      120,
-    );
-  if (id[0] === "d" && RDOC.get(n))
+  if (id[0] === "m" && RG.dep0[n].fte) {
+    const q = few(RG.dep0[n].fte, ["figur på galleriet", "årsverk"], 150);
+    return { t: "one", L: () => Array(Math.round(RG.dep0[n].fte / q.u)).fill(["#dfe7f5"]), w: q.w };
+  }
+  if (!hasFolk()) return null;
+  const seg2 = (f, w, max = 190) => {
+    const top = Math.max(...RAHEAD.map((_, i) => SEG.reduce((a, __, k) => a + f(k, yearAt(i)), 0))),
+      q = few(top, ["figur på galleriet", w], max);
     return {
-      t: DT[DATA.docs[n][1]],
-      n: Math.min(400, RDOC.get(n).s.length),
-      w: "Hver § er en paragraf" + (RDOC.get(n).s.length > 400 ? ". Bare de første 400 står her" : ""),
+      t: "one",
+      w: q.w,
+      L: (y) =>
+        SEG.flatMap(([, , , , c], k) =>
+          Array.from({ length: Math.round(f(k, y) / q.u) }, (_, i) => [c, i >= Math.round(f(k, RP.y) / q.u)]),
+        ),
     };
-  return null;
+  };
+  if (id[0] === "g") return seg2((k, y) => (k === n ? segN(k, y) : 0), "mennesker");
+  if (id[0] === "u") return seg2((k, y) => useN(FOLK.s[n], y, "", k), FOLK.s[n].many);
+  if (id[0] === "k") return seg2((k, y) => segN(k, y, id.slice(1)), "innbyggere");
+  const u =
+    id[0] === "d" ? usesOf(n).sort((a, b) => useN(b[0], RP.y) - useN(a[0], RP.y))[0] : id[0] === "p" ? usesOf(parOf(id)[0])[0] : null;
+  return u ? seg2((k, y) => useN(u[0], y, "", k), u[0].many) : seg2((k, y) => segN(k, y), "innbyggere i landet");
 }
-const RMW = 6.5,
-  RMH = 7.4,
-  RML = 26;
-function drawRom() {
-  const e = 1 - Math.min(1, RV.z),
+/* ---- The hall. After the chamber of Stortinget: a half circle, with the seats in rows bent round the one who speaks, arches in a wall of columns, and the gallery above
+   where people sit and listen. The card stands where the president's place is, in a frame of gold. Every seat is a tie. ---- */
+const HR = 16, // from the middle to the wall
+  HE = 5.6, // the eye, as one who stands up in the last row
+  HA = 10.4, // the top of the arches
+  hallF = () => Math.min(rW * 0.52, rH * 0.95),
+  hallY = (y, th) => rH / 2 - ((y - HE) / (HR * Math.cos(th))) * hallF(),
+  onWall = (th, y, r = HR) => [Math.sin(th) * r, y, Math.cos(th) * r];
+function drawHall() {
+  const e = 1 - clamp(RV.z, 0, 1),
     c = RCOL[RV.id ? nodeT(RV.id) : "dep"];
-  cam3.f = Math.min(rW * 0.52, rH * 0.95);
+  cam3.f = hallF();
   cam3.a = (RV.yaw - (RV.yawT || 0)) * 0.5 + RV.lx * 0.035;
   cam3.b = RV.ly * 0.02;
-  cam3.x = RV.dx * 0.6;
-  cam3.y = 3.2;
-  cam3.z = RV.dz * 0.9 - e * 14;
-  const w = RMW,
-    h = RMH,
-    l = RML,
-    q = (P, a, s) => poly3(P, a, s, 1);
-  const g3 = rg.createRadialGradient(rW / 2, rH * 0.46, 20, rW / 2, rH * 0.46, Math.max(rW, rH) * 0.7);
-  g3.addColorStop(0, r_rgba(c, 0.3));
-  g3.addColorStop(1, r_rgba(c, 0.02));
+  cam3.x = RV.dx * 0.5;
+  cam3.y = HE;
+  cam3.z = RV.dz * 0.55 - e * 20;
+  const st = 0.07,
+    A0 = -1.26,
+    A1 = 1.26,
+    lamp = (th) => 0.55 + 0.45 * Math.cos(th * 1.1);
+  const bg = rg.createLinearGradient(0, 0, 0, rH);
+  bg.addColorStop(0, "#1a1420");
+  bg.addColorStop(0.6, "#2a1b18");
+  bg.addColorStop(1, "#16090c");
+  rg.fillStyle = bg;
+  rg.fillRect(0, 0, rW, rH);
+  // The roof: ribs that meet in a round window of light
+  for (let th = A0; th <= A1 + 0.01; th += 0.18)
+    poly3([onWall(th, 16.5), [Math.sin(th) * 3, 20.5, Math.cos(th) * 3 + 5]], null, "rgba(240,200,130,.28)", 1.4);
+  poly3(
+    Array.from({ length: 24 }, (_, i) => [Math.sin(i * 0.2618) * 3.4, 20.5, Math.cos(i * 0.2618) * 3.4 + 5]),
+    "rgba(255,240,205,.5)",
+  );
+  // The wall, plank by plank, lit from the middle
+  for (let th = A0; th < A1; th += st) {
+    const k = lamp(th + st / 2),
+      q = (y0, y1, col) => poly3([onWall(th, y0), onWall(th + st * 1.02, y0), onWall(th + st * 1.02, y1), onWall(th, y1)], col);
+    q(0, 11, "rgb(" + [74, 47, 30].map((v) => Math.round(v * (0.55 + 0.6 * k))).join(",") + ")");
+    q(13.6, 16.5, "rgb(" + [58, 40, 34].map((v) => Math.round(v * (0.5 + 0.6 * k))).join(",") + ")");
+    q(11, 13.6, "rgb(" + [28, 20, 24].map((v) => Math.round(v * (0.7 + 0.5 * k))).join(",") + ")");
+  }
+  // The floor, and the red carpet in rings round the middle
+  for (const [r0, r1, col] of [
+    [0.5, 9, "#3a0f17"],
+    [9, 12.6, "#4a141d"],
+    [12.6, 16, "#3a0f17"],
+  ])
+    for (let th = A0; th < A1; th += st * 2)
+      poly3([onWall(th, 0, r0), onWall(th + st * 2, 0, r0), onWall(th + st * 2, 0, r1), onWall(th, 0, r1)], col);
+  // The arches: each type its own, with its light on the floor before it
+  for (const d of RV.doors || []) {
+    const C2 = RCOL[d.t],
+      m = (d.a0 + d.a1) / 2,
+      w = (d.a1 - d.a0) / 2,
+      arch = (g, r = HR - 0.05) => {
+        const P = [onWall(m - w - g, 0, r)];
+        for (let i = 0; i <= 14; i++) {
+          const t = Math.PI - (i / 14) * Math.PI;
+          P.push(onWall(m + Math.cos(t) * (w + g), HA - 1.5 + Math.sin(t) * (1.5 + g * 9), r));
+        }
+        P.push(onWall(m + w + g, 0, r));
+        return P;
+      },
+      on = RV.hot >= 0 && RV.nb[RV.hot] && nodeT(RV.nb[RV.hot].id) === d.t;
+    poly3(arch(0.022), "#c99b4a");
+    poly3(arch(0), "#0b1022");
+    poly3(arch(0), r_rgba(C2, on ? 0.42 : 0.24), r_rgba(C2, 0.95), on ? 3.4 : 1.8);
+    poly3(
+      [onWall(m - w, 0.02), onWall(m + w, 0.02), onWall(m + w * 1.4, 0.02, 9.4), onWall(m - w * 1.4, 0.02, 9.4)],
+      r_rgba(C2, on ? 0.3 : 0.16),
+    );
+  }
+  // Columns between them
+  const ends = [...new Set((RV.doors || []).flatMap((d) => [d.a0 - 0.035, d.a1 + 0.035]).map((x) => x.toFixed(3)))].map(Number);
+  for (const th of ends) {
+    const k = lamp(th);
+    for (const [g, v] of [
+      [0.02, 0.62],
+      [0.013, 1],
+      [0.005, 1.25],
+    ])
+      poly3(
+        [onWall(th - g, 0, HR - 0.3), onWall(th + g, 0, HR - 0.3), onWall(th + g, 11, HR - 0.3), onWall(th - g, 11, HR - 0.3)],
+        "rgb(" + [150, 128, 104].map((x) => Math.min(255, Math.round(x * v * (0.5 + 0.55 * k)))).join(",") + ")",
+      );
+    poly3(
+      [
+        onWall(th - 0.032, 10.5, HR - 0.4),
+        onWall(th + 0.032, 10.5, HR - 0.4),
+        onWall(th + 0.032, 11.1, HR - 0.4),
+        onWall(th - 0.032, 11.1, HR - 0.4),
+      ],
+      "#d8ab57",
+    );
+  }
+  // The gallery and those who sit there
+  const K = RV.crowd;
+  if (K?.t === "one") {
+    const L = K.L(RV.yf),
+      row = 3,
+      per = Math.ceil(L.length / row),
+      sz = Math.min(1.5, (2.05 * HR) / Math.max(per, 26));
+    for (let r = row - 1; r >= 0; r--)
+      for (let i = r; i < L.length; i += row) {
+        const th = (((i - r) / row + 0.5) / per - 0.5) * 2.05 + (r % 2 ? 0.01 : 0);
+        sprite3("one", ...onWall(th, 11.35 + r * 0.55, HR + r * 0.7), L[i][1] ? sz * 1.22 : sz, L[i][0]);
+      }
+  }
+  for (let th = A0; th < A1; th += st) {
+    poly3(
+      [
+        onWall(th, 11, HR - 0.2),
+        onWall(th + st * 1.02, 11, HR - 0.2),
+        onWall(th + st * 1.02, 11.75, HR - 0.2),
+        onWall(th, 11.75, HR - 0.2),
+      ],
+      "rgba(92,58,36,.96)",
+    );
+    poly3([onWall(th, 11.75, HR - 0.2), onWall(th + st, 11.75, HR - 0.2)], null, "#d8ab57", 2);
+    poly3([onWall(th, 11, HR - 0.2), onWall(th + st, 11, HR - 0.2)], null, "#a8803b", 1.4);
+  }
+  if (K?.t === "mon")
+    for (let i = K.n - 1; i >= 0; i--) {
+      const r = 9.6 + (i % 5) * 0.62,
+        th = ((Math.floor(i / 5) + 0.5) / Math.ceil(K.n / 5) - 0.5) * 1.7;
+      sprite3("mon", ...onWall(th, 0.1 + (hsh(i) > 0.6 ? 0.5 : 0), r), 0.95);
+    }
+  // The seats, one for each tie, in the colours of the types and in the order of the arches
+  const T = RV.seats || [];
+  if (T.length && e < 0.6 && K?.t !== "mon") {
+    const rows = [13.4, 12, 10.6, 9.2],
+      len = rows.reduce((a, r) => a + r, 0);
+    let i = 0;
+    for (const r of rows) {
+      const n = Math.round((T.length * r) / len) || 1;
+      for (let j = 0; j < n && i < T.length; j++, i++) {
+        const th = ((j + 0.5) / n - 0.5) * 1.95,
+          c2 = RCOL[T[Math.min(T.length - 1, Math.floor(((j + 0.5) / n) * T.length))]];
+        seat(th, r, Math.min(0.42, (1.95 * r) / n / 2.5), c2);
+      }
+    }
+  }
+  // The colour of the node itself lies in the air round it
+  const g3 = rg.createRadialGradient(rW / 2, rH / 2, 30, rW / 2, rH / 2, Math.max(rW, rH) * 0.42);
+  g3.addColorStop(0, r_rgba(c, 0.34));
+  g3.addColorStop(1, r_rgba(c, 0));
   rg.fillStyle = g3;
   rg.fillRect(0, 0, rW, rH);
-  // Floor, ceiling, walls
-  q(
-    [
-      [-w, 0, -20],
-      [w, 0, -20],
-      [w, 0, l],
-      [-w, 0, l],
-    ],
-    "rgba(14,34,66,.75)",
-  );
-  for (let x = -w; x <= w + 0.1; x += w / 5)
-    poly3(
-      [
-        [x, 0, -20],
-        [x, 0, l],
-      ],
-      null,
-      r_rgba(c, 0.22),
-      1,
-    );
-  for (let z = -20; z <= l; z += 2.2)
-    poly3(
-      [
-        [-w, 0, z],
-        [w, 0, z],
-      ],
-      null,
-      r_rgba(c, 0.22),
-      1,
-    );
-  q(
-    [
-      [-w, 0, l],
-      [w, 0, l],
-      [w, h, l],
-      [-w, h, l],
-    ],
-    r_rgba(c, 0.1),
-    r_rgba(c, 0.6),
-  );
-  for (const s of [-1, 1]) {
-    q(
-      [
-        [s * w, 0, -20],
-        [s * w, 0, l],
-        [s * w, h, l],
-        [s * w, h, -20],
-      ],
-      "rgba(20,46,84,.6)",
-      r_rgba(c, 0.35),
-    );
-    for (let y = 1.2; y < h; y += 1.2)
+}
+function seat(th, r, w, col) {
+  const a = onWall(th, 0, r),
+    c = Math.cos(th),
+    s = Math.sin(th),
+    P = (dx, y, dz = 0) => [a[0] + dx * c + dz * s, y, a[2] - dx * s + dz * c];
+  poly3([P(-w, 0.45, -0.35), P(w, 0.45, -0.35), P(w, 0.45, 0.35), P(-w, 0.45, 0.35)], "#6d1622");
+  poly3([P(-w, 0.45, -0.35), P(w, 0.45, -0.35), P(w * 0.92, 1.35, -0.45), P(-w * 0.92, 1.35, -0.45)], "#8d1f2d", r_rgba(col, 0.95), 1.4);
+  poly3([P(-w * 0.92, 1.18, -0.46), P(w * 0.92, 1.18, -0.46), P(w * 0.92, 1.38, -0.46), P(-w * 0.92, 1.38, -0.46)], col);
+}
+/* ---- From outside: the house on Løvebakken. The round part with its nine arches and nine tall windows, a wing to each side, a lion on each side of the way up, and the
+   people on the square before it. ---- */
+function drawHouse() {
+  const e = 1 - clamp(RV.z / 0.55, 0, 1),
+    D = dotsOf();
+  cam3.f = Math.min(rW * 0.62, rH * 1.05) * 1.25;
+  cam3.a = RV.lx * 0.05;
+  cam3.b = RV.ly * 0.03 - 0.02;
+  cam3.x = -RV.lx * 6;
+  cam3.y = 9.5;
+  cam3.z = -62 * e - 12 * (1 - e);
+  const br = (k) => "rgb(" + [196, 154, 84].map((v) => Math.round(v * k)).join(",") + ")",
+    R = 12,
+    Z = 6,
+    on = (th, y, r = R) => [Math.sin(th) * r, y, Z - Math.cos(th) * r],
+    present = [...new Set((RV.direct || []).map((x) => nodeT(x.id)))],
+    box = (x0, x1, y0, y1, z, col, line) =>
       poly3(
         [
-          [s * w, y, -20],
-          [s * w, y, l],
+          [x0, y0, z],
+          [x1, y0, z],
+          [x1, y1, z],
+          [x0, y1, z],
         ],
-        null,
-        "rgba(140,190,240,.06)",
-        1,
+        col,
+        line,
       );
+  // The square, and the light on it
+  poly3(
+    [
+      [-90, 0, -40],
+      [90, 0, -40],
+      [90, 0, 30],
+      [-90, 0, 30],
+    ],
+    "#101a30",
+  );
+  for (let x = -60; x <= 60; x += 6)
+    poly3(
+      [
+        [x, 0.01, -40],
+        [x * 0.7, 0.01, 0],
+      ],
+      null,
+      "rgba(150,180,230,.1)",
+      1,
+    );
+  // The wings: three floors of windows
+  for (const s of [-1, 1]) {
+    box(Math.min(s * 9, s * 34), Math.max(s * 9, s * 34), 1.6, 17, 8, br(0.52));
+    box(Math.min(s * 26, s * 34), Math.max(s * 26, s * 34), 1.6, 18.4, 5, br(0.6));
+    box(Math.min(s * 9, s * 34), Math.max(s * 9, s * 34), 0, 1.6, 4.9, "#6d7280");
+    for (let f = 0; f < 3; f++)
+      for (let i = 0; i < 6; i++) {
+        const x = s * (13.6 + i * 3.7),
+          z = i > 3 ? 4.95 : 7.95,
+          y = 3 + f * 4.8,
+          P = [[x - 0.8, y, z]];
+        for (let q = 0; q <= 6; q++) P.push([x - Math.cos((q / 6) * Math.PI) * 0.8, y + 2.2 + Math.sin((q / 6) * Math.PI) * 0.8, z]);
+        P.push([x + 0.8, y, z]);
+        poly3(P, hsh(i + f * 7 + s) > 0.35 ? "rgba(255,216,140,.62)" : "rgba(40,48,74,.9)", "rgba(255,235,190,.4)");
+      }
+  }
+  // The round part
+  for (let th = -1.5; th < 1.5; th += 0.06) {
+    const k = 0.62 + 0.5 * Math.cos(th - 0.25);
+    poly3([on(th, 1.8), on(th + 0.062, 1.8), on(th + 0.062, 20), on(th, 20)], br(k));
+    poly3(
+      [on(th, 0), on(th + 0.062, 0), on(th + 0.062, 1.8), on(th, 1.8)],
+      "rgb(" + [120, 126, 140].map((v) => Math.round(v * k)).join(",") + ")",
+    );
+    for (const y of [9.4, 19.4])
+      poly3(
+        [on(th, y, R + 0.3), on(th + 0.062, y, R + 0.3), on(th + 0.062, y + 0.7, R + 0.3), on(th, y + 0.7, R + 0.3)],
+        "rgb(" + [214, 204, 186].map((v) => Math.round(v * k)).join(",") + ")",
+      );
+  }
+  const roof = Array.from({ length: 25 }, (_, i) => on(-1.5 + i * 0.125, 20.1));
+  poly3([...roof, [0, 25.5, Z]], "#39465e", "rgba(200,220,255,.3)");
+  for (let i = 0; i < 9; i++) {
+    const th = (i - 4) * 0.29,
+      t = present[i % Math.max(1, present.length)],
+      col = present.length ? RCOL[t] : "#ffd88c",
+      win = (y0, y1, w) => {
+        const P = [on(th - w, y0, R + 0.05)];
+        for (let q = 0; q <= 8; q++) P.push(on(th - Math.cos((q / 8) * Math.PI) * w, y1 + Math.sin((q / 8) * Math.PI) * 1.1, R + 0.05));
+        P.push(on(th + w, y0, R + 0.05));
+        return P;
+      };
+    poly3(win(1.8, 6.6, 0.095), "#ffd88c", "#f5e6c4", 1.6);
+    poly3(win(1.8, 6.6, 0.095), r_rgba(col, 0.45));
+    poly3(win(11, 16.4, 0.095), r_rgba(col, 0.85), "#f5e6c4", 1.6);
+    poly3([on(th, 11, R + 0.08), on(th, 17.4, R + 0.08)], null, "rgba(20,28,50,.6)", 1.2);
   }
   poly3(
     [
-      [-w, h, -20],
-      [-w, h, l],
-      [w, h, l],
-      [w, h, -20],
+      [0, 25.5, Z],
+      [0, 30, Z],
     ],
-    "rgba(6,16,34,.7)",
+    null,
+    "#dfe7f5",
+    1.6,
   );
-  for (let z = 0; z <= l; z += 5.2)
+  // A flag, in its three colours
+  const fl = (x0, x1, y0, y1, col) =>
     poly3(
       [
-        [-w, h, z],
-        [w, h, z],
+        [x0, y0, Z],
+        [x1, y0, Z],
+        [x1, y1, Z],
+        [x0, y1, Z],
       ],
-      null,
-      r_rgba(c, 0.3),
-      2,
+      col,
     );
-  // The doors
-  for (const d of RV.doors || []) {
-    const C2 = RCOL[d.t],
-      P = (y0, y1, g0 = 0) => [
-        [d.s * (w - 0.05), y0, d.z0 - g0],
-        [d.s * (w - 0.05), y0, d.z1 + g0],
-        [d.s * (w - 0.05), y1, d.z1 + g0],
-        [d.s * (w - 0.05), y1, d.z0 - g0],
-      ];
-    poly3(P(0, 6.3, 0.25), r_rgba(C2, 0.1));
-    poly3(P(0, 6), r_rgba(C2, 0.22), r_rgba(C2, 0.95), 2);
+  fl(0, 3.2, 27.7, 30, "#ba0c2f");
+  fl(0.9, 1.6, 27.7, 30, "#fff");
+  fl(0, 3.2, 28.55, 29.15, "#fff");
+  fl(1.08, 1.42, 27.7, 30, "#00205b");
+  fl(0, 3.2, 28.7, 29, "#00205b");
+  // The way up, and the lions
+  for (const s of [-1, 1]) {
     poly3(
       [
-        [d.s * w, 0.02, d.z0],
-        [d.s * w, 0.02, d.z1],
-        [d.s * (w - 3.4), 0.02, d.z1 + 0.7],
-        [d.s * (w - 3.4), 0.02, d.z0 - 0.7],
+        [s * 4, 0, -14],
+        [s * 9, 0, -14],
+        [s * 15, 1.8, -3],
+        [s * 11, 1.8, -5],
       ],
-      r_rgba(C2, 0.14),
+      "#7d8494",
     );
+    lion(s * 11.5, -15, s);
   }
-  const K = RV.crowd;
-  if (K && e < 0.5) {
-    const L = [];
-    if (K.t === "law" || K.t === "reg" || K.t === "guide") {
-      const per = Math.ceil(Math.sqrt(K.n * 2.6)),
-        s = Math.min(1.5, (2 * w - 2) / per);
-      for (let i = 0; i < K.n; i++) {
-        const r = Math.floor(i / per);
-        L.push([K.t, -((per - 1) / 2) * s + (i % per) * s, h - 0.9 - r * s, l - 0.1, s * 0.82]);
-      }
-    } else
-      for (let i = 0; i < K.n; i++) {
-        const a = hsh(i + 5) * 2 - 1,
-          z = 5 + hsh(i + 9) * (l - 8);
-        L.push([K.t, a * (w - 3), 0, z, K.t === "mon" ? 1 : 1.9]);
-      }
-    L.sort((a, b) => b[3] - a[3]);
-    for (const s of L) sprite3(...s);
+  if (hasFolk()) {
+    const L = figuresAt(RV.yf, "", FIGURE);
+    L.map(([k, late], i) => {
+      const u = i / L.length,
+        x = (u - 0.5) * 78 + (hsh(i + 0.3) - 0.5) * 3,
+        z = -17 - hsh(i) * 15;
+      return ["one", x, 0, z, late ? 2.7 : 2, SEG[k][4]];
+    })
+      .sort((a, b) => b[3] - a[3])
+      .forEach((q) => sprite3(...q));
   }
+  if (!D.P.length) return;
+}
+function lion(x, z, s) {
+  const e = eye(x, 0, z);
+  if (e[2] < 2) return;
+  const [a, b] = px3(e),
+    u = cam3.f / e[2];
+  rg.save();
+  rg.translate(a, b);
+  rg.scale(u * -s, u);
+  rg.fillStyle = "#8b92a3";
+  rg.fillRect(-2.1, -1.7, 4.2, 1.7);
+  rg.fillStyle = "#c9ced9";
+  rg.beginPath(); // lying, with the head up
+  rg.ellipse(0.2, -2.4, 1.8, 0.75, 0, 0, 7);
+  rg.fill();
+  rg.beginPath();
+  rg.arc(-1.35, -3.45, 0.95, 0, 7);
+  rg.fill();
+  rg.fillStyle = "#e6e9f0";
+  rg.beginPath();
+  rg.arc(-1.55, -3.4, 0.55, 0, 7);
+  rg.fill();
+  rg.fillRect(-2.3, -2.1, 1.9, 0.42);
+  rg.fillStyle = "#4b5468";
+  rg.fillRect(-1.85, -3.6, 0.14, 0.14);
+  rg.fillRect(-1.45, -3.6, 0.14, 0.14);
+  rg.strokeStyle = "#c9ced9";
+  rg.lineWidth = 0.22;
+  rg.beginPath();
+  rg.moveTo(1.8, -2.3);
+  rg.quadraticCurveTo(2.7, -2.6, 2.4, -3.5);
+  rg.stroke();
+  rg.restore();
 }
 function drawSky() {
   const D = dotsOf(),
@@ -509,7 +792,10 @@ function drawSky() {
   cam3.x = B2[0] * (1 - e) - Math.sin(cam3.a) * 92 * e;
   cam3.y = B2[1] * (1 - e) + 26 * e;
   cam3.z = B2[2] * (1 - e) - Math.cos(cam3.a) * 92 * e;
+  milkyWay();
   points(D.Q, 0.5 + 0.4 * e, 0.5);
+  if (e < 0.5) r_lights(D.Q, D.at, 1);
+  r_names(D, e);
 }
 /* ---- The nodes around: where on the screen each stands. The room decides the order and the side, the screen how many there is space for. ---- */
 const small = () => rW < 720,
@@ -517,13 +803,13 @@ const small = () => rW < 720,
 function place() {
   const L = RV.all,
     cw = cardW(),
-    top = small() ? 96 : 74,
-    bot = rH - (small() ? 94 : 96),
+    top = small() ? 132 : 88,
+    bot = rH - (small() ? 94 : rH > 700 ? 118 : 100),
     nW = small() ? (rW - 28) / 2 : Math.min(236, (rW - cw) / 2 - 34),
     rh = 68;
   RV.nw = nW;
   RV.doors = [];
-  if (!RV.id) return placeOut(top, bot, nW);
+  if (!RV.id) return r_placeOut(top, bot, nW);
   if (small()) {
     const y0 = RV.lev > 2 ? bot - rh + 4 : top + (bot - top) * 0.5 + 22,
       rows = Math.max(1, Math.floor((bot - y0 + 6) / (rh + 4))),
@@ -533,56 +819,104 @@ function place() {
   const side = (rW - cw) / 2,
     rows = Math.max(1, Math.floor((bot - top) / rh));
   if (RV.style === "rom") {
-    // Doors: as many to each side as there is width for. A door further in is smaller, and holds the names there is height for.
-    const f = Math.min(rW * 0.52, rH * 0.95),
-      per = Math.max(1, Math.min(3, Math.floor((side - 16) / 164))),
+    // Arches along the wall, as many to each side as there is width for, each with the names there is height for
+    const f = hallF(),
+      per = Math.max(1, Math.min(4, Math.floor((side - 12) / 158))),
       G3 = groupT(L),
       pages = Math.max(1, Math.ceil(G3.length / (per * 2))),
       pg = ((RV.page % pages) + pages) % pages,
       now = G3.slice(pg * per * 2, (pg + 1) * per * 2),
+      half = Math.ceil(now.length / 2),
       O = [];
     RV.pages = pages;
     now.forEach(([t, M2], i) => {
-      const s = i % 2 ? 1 : -1,
-        c = Math.floor(i / 2),
-        n = Math.max(1, Math.min(per, Math.ceil((now.length - (s > 0 ? 1 : 0)) / 2))),
-        cell = (side - 16) / n,
-        w = Math.min(320, cell),
-        sx = 8 + cell * (c + 0.5),
-        far = (RMW * f) / Math.max(30, rW / 2 - sx), // how far in the inner post of the door is
-        y0 = Math.max(top + 34, rH / 2 - (2.7 * f) / far),
-        y1 = Math.min(bot, rH / 2 + (3 * f) / far),
-        dn = Math.max(1, Math.min(6, Math.floor((y1 - y0) / 66))),
-        gap = Math.min(76, (y1 - y0) / dn),
+      const s = i < half ? -1 : 1,
+        n = s < 0 ? half : now.length - half,
+        c = s < 0 ? i : i - half,
+        cell = (side - 12) / n,
+        w = Math.min(290, cell) - 16,
+        sx = s < 0 ? 6 + cell * (c + 0.5) : rW - side + 6 + cell * (c + 0.5),
+        a0 = Math.atan((sx - w / 2 - rW / 2) / f),
+        a1 = Math.atan((sx + w / 2 - rW / 2) / f),
+        m = (a0 + a1) / 2,
+        y0 = Math.max(top + 32, hallY(HA - 1.2, m)),
+        y1 = Math.min(bot, hallY(0.4, m)),
+        dn = Math.max(1, Math.min(7, Math.floor((y1 - y0) / 64))),
+        gap = Math.min(74, (y1 - y0) / dn),
         skip = (RV.tpage?.[t] || 0) * dn,
         Z = M2.slice(skip, skip + dn);
-      RV.doors.push({ t, s, sx: s < 0 ? sx : rW - sx, y: Math.max(top + 4, y0 - 34), w: w - 14, all: M2.length, dn });
-      Z.forEach((x, k) =>
-        O.push({ ...x, sx: s < 0 ? sx : rW - sx, sy: (y0 + y1) / 2 + (k - (Z.length - 1) / 2) * gap, d: 8, bw: Math.min(250, w - 30) }),
-      );
+      RV.doors.push({ t, a0, a1, sx, y: Math.max(top, y0 - 32), all: M2.length, dn });
+      Z.forEach((x, k) => O.push({ ...x, sx, sy: y0 + gap * (k + 0.5), d: 8, bw: w - 12, g: t, side: s }));
     });
+    ports(O);
     return O;
   }
-  const M2 = mixT(L, rows * 2, RV.style === "pyr" ? 3 : 2);
-  M2.sort((a, b) => RT[nodeT(a.id)][2] - RT[nodeT(b.id)][2] || RTK.indexOf(nodeT(a.id)) - RTK.indexOf(nodeT(b.id)));
-  const lft = M2.filter((_, i) => i % 2 === 0),
-    rgt = M2.filter((_, i) => i % 2);
-  return [lft, rgt].flatMap((Z, s) =>
-    Z.map((x, i) => {
-      const n = Z.length,
-        gap = Math.min(96, (bot - top) / n),
-        sy = (top + bot) / 2 + (i - (n - 1) / 2) * gap,
+  // The types to the left and the right, each in one block, in the order of the floors, so that everything of one kind is reached by one branch
+  const M2 = mixT(L, rows * 2, RV.style === "pyr" ? 3 : 2),
+    H = [[], []];
+  for (const [t, v] of groupT(M2).sort((a, b) => RT[a[0]][2] - RT[b[0]][2])) {
+    const k = H[0].length <= H[1].length ? 0 : 1;
+    H[k].push(...v.map((x) => ({ ...x, g: t })));
+  }
+  const O = H.flatMap((Z, s) => {
+    const breaks = Z.reduce((n, x, i) => n + (i && x.g !== Z[i - 1].g ? 1 : 0), 0),
+      gap = Math.min(80, (bot - top - breaks * 9) / Math.max(1, Z.length)),
+      tall = gap * Z.length + breaks * 9;
+    let y = (top + bot) / 2 - tall / 2;
+    return Z.map((x, i) => {
+      if (i && x.g !== Z[i - 1].g) y += 9;
+      const sy = y + gap / 2,
         v = (sy - (top + bot) / 2) / ((bot - top) / 2 || 1), // −1 on top, 1 at the bottom
-        room = side - nW - 18,
-        inn = RV.style === "pyr" ? room * (0.5 - v * 0.45) : room * (0.2 + 0.7 * v * v + (hsh(i + s * 7) - 0.5) * 0.25);
+        room = Math.max(0, side - nW - 100),
+        inn = RV.style === "pyr" ? room * (0.5 - v * 0.45) : room * (0.15 + 0.75 * v * v);
+      y += gap;
       return {
         ...x,
-        sx: s ? rW - 9 - nW / 2 - Math.max(0, inn) : 9 + nW / 2 + Math.max(0, inn),
+        side: s ? 1 : -1,
+        sx: s ? rW - 9 - nW / 2 - inn : 9 + nW / 2 + inn,
         sy,
-        d: RV.style === "sky" ? 7 + hsh(i + 3 * s) * 5 : 8 - v * 1.5,
+        d: RV.style === "sky" ? 7 + hsh(i + 3 * s) * 4 : 8 - v * 1.5,
       };
-    }),
-  );
+    });
+  });
+  ports(O);
+  return O;
+}
+/* Where each type leaves the card: one port for each, on the side its nodes are, at the height of the middle of them and never on top of another */
+function ports(O) {
+  const n = new Map(groupT(RV.all).map(([t, v]) => [t, v.length]));
+  RV.ports = [];
+  for (const s of [-1, 1]) {
+    const m = new Map();
+    for (const x of O) if (x.side === s) m.set(x.g, [...(m.get(x.g) || []), x.sy]);
+    [...m].forEach(([t, Y]) => RV.ports.push({ t, side: s, want: Y.reduce((a, b) => a + b, 0) / Y.length, n: n.get(t) }));
+  }
+}
+/* From outside: the heaviest nodes of each floor, beside the pyramid */
+function r_placeOut(top, bot, nW) {
+  RV.ports = [];
+  const rows = Math.max(3, Math.floor((bot - top) / 58)),
+    L = mixT(RV.all, small() ? Math.min(8, rows) : rows * 2, small() ? 1 : 2),
+    F = L.sort((a, b) => RT[nodeT(a.id)][2] - RT[nodeT(b.id)][2]);
+  if (small())
+    return F.map((x, i) => ({
+      ...x,
+      sx: 10 + nW / 2 + (i % 2) * (nW + 8),
+      sy: bot - 30 - (Math.ceil(F.length / 2) - 1 - Math.floor(i / 2)) * 62,
+      d: 6,
+    }));
+  return [0, 1].flatMap((s) => {
+    const Z = F.filter((_, i) => i % 2 === s);
+    return Z.map((x, i) => {
+      const v = (i + 0.5) / Z.length;
+      return {
+        ...x,
+        sx: s ? rW - 12 - nW / 2 - (1 - v) * rW * 0.13 : 12 + nW / 2 + (1 - v) * rW * 0.13,
+        sy: top + v * (bot - top),
+        d: 8,
+      };
+    });
+  });
 }
 const groupT = (L) => {
   const m = new Map();
@@ -615,25 +949,272 @@ function mixT(L, max, each) {
     return v.slice(a, a + k);
   });
 }
-/* From outside: the heaviest nodes of each floor, beside the pyramid */
-function placeOut(top, bot, nW) {
-  const rows = Math.max(3, Math.floor((bot - top) / 58)),
-    L = mixT(RV.all, small() ? Math.min(8, rows) : rows * 2, small() ? 1 : 2),
-    F = L.sort((a, b) => RT[nodeT(a.id)][2] - RT[nodeT(b.id)][2]);
-  if (small())
-    return F.map((x, i) => ({
-      ...x,
-      sx: 10 + nW / 2 + (i % 2) * (nW + 8),
-      sy: bot - 30 - (Math.ceil(F.length / 2) - 1 - Math.floor(i / 2)) * 62,
-      d: 6,
-    }));
-  return [0, 1].flatMap((s) => {
-    const Z = F.filter((_, i) => i % 2 === s);
-    return Z.map((x, i) => {
-      const v = (i + 0.5) / Z.length;
-      return { ...x, sx: s ? rW - 12 - nW / 2 - (1 - v) * rW * 0.13 : 12 + nW / 2 + (1 - v) * rW * 0.13, sy: top + v * (bot - top), d: 8 };
+/* ---- The ties. A branch for each type leaves the card at its own port, and parts into one line for each node. The arrow points at the one that rests on the other. ---- */
+/* The colour of a node: of its type, and for a part of life its own */
+const colOf = (id) => (id[0] === "g" ? SEG[+id.slice(1)][4] : RCOL[nodeT(id)]),
+  RESTS = new Set(["reg", "guide", "svc", "form", "err", "sol", "bill", "kom", "use", "seg"]); // these rest on a law; from one of them the way to the law goes the other way
+function cables(now) {
+  if (!RV.id || small() || !RV.ports) return portsAt(null);
+  const me = nodeT(RV.id),
+    hot = RV.nb[RV.hot],
+    lx = -RV.lx * 7,
+    Lc = rW / 2 + lx - RV.cw / 2,
+    Rc = rW / 2 + lx + RV.cw / 2,
+    at = new Map();
+  for (const s of [-1, 1]) {
+    const P = RV.ports.filter((p) => p.side === s).sort((a, b) => a.want - b.want),
+      y0 = RV.ct + 26,
+      y1 = RV.cb - 26,
+      gap = Math.min(40, (y1 - y0) / Math.max(1, P.length - 1));
+    P.forEach((p, i) => (p.y = Math.max(clamp(p.want, y0, y1), i ? P[i - 1].y + gap : y0)));
+    for (let i = P.length - 1; i >= 0; i--) P[i].y = Math.min(P[i].y, y1 - (P.length - 1 - i) * gap);
+    P.forEach((p) => at.set(p.t, { x: s < 0 ? Lc : Rc, y: p.y, s }));
+  }
+  portsAt(at);
+  // When the law lies open, the chosen tie begins in the paragraphs it is about
+  const tiles2 =
+    hot?.at?.length && RV.lev === 3 && RV.id[0] === "d"
+      ? hot.at
+          .slice(0, 12)
+          .map((j) => $("rcard").querySelector('[data-go="p' + RV.id.slice(1) + "." + j + '"]'))
+          .filter(Boolean)
+      : [];
+  if (RV.lit !== tiles2.map((x) => x.dataset.go).join()) {
+    RV.lit = tiles2.map((x) => x.dataset.go).join();
+    for (const b of $("rcard").querySelectorAll(".lit")) b.classList.remove("lit");
+    tiles2.forEach((b) => b.classList.add("lit"));
+  }
+  const top = {};
+  for (const x of RV.nb) top[x.g] = Math.max(top[x.g] || 0, x.w || 0);
+  const draw1 = (x, i) => {
+    const p = at.get(x.g);
+    if (!p || !x.e) return;
+    const c = colOf(x.id),
+      on = x === hot,
+      kin = hot && x.g === hot.g,
+      ex = x.nx - (p.s * (x.bw || RV.nw)) / 2 - p.s * 2,
+      ey = x.ny,
+      sx = p.x + p.s * 14,
+      jx = sx + p.s * Math.max(16, Math.abs(ex - sx) * 0.3), // the branch goes so far as one
+      w = on ? 5 : 1.6 + 2.2 * Math.sqrt((x.w || 0) / (top[x.g] || 1)),
+      path = () => {
+        rg.beginPath();
+        rg.moveTo(sx, p.y);
+        rg.lineTo(sx + (jx - sx) * 0.4, p.y);
+        rg.bezierCurveTo(jx, p.y, (jx + ex) / 2, ey, ex - p.s * 9, ey);
+      };
+    rg.globalAlpha = RV.grow * (on ? 1 : kin ? 0.75 : 0.42);
+    rg.strokeStyle = c;
+    if (on) {
+      rg.lineWidth = 15;
+      rg.globalAlpha = 0.22 * RV.grow;
+      path();
+      rg.stroke();
+      rg.globalAlpha = RV.grow;
+    }
+    rg.lineWidth = w;
+    rg.setLineDash(x.way ? [2, 7] : x.ki ? [9, 6] : []);
+    path();
+    rg.stroke();
+    rg.setLineDash([]);
+    // Which way: to the node when it rests on this one, and to the card when this one rests on it
+    const up = x.g === "dep" || x.g === "mon" || (RESTS.has(me) && (x.g === "law" || x.g === "par")) || (me === "reg" && x.g === "law"),
+      ax = up ? sx + p.s * 1 : ex,
+      ay = up ? p.y : ey,
+      q = up ? -p.s : p.s,
+      z = on ? 9 : 6;
+    rg.fillStyle = c;
+    rg.beginPath();
+    rg.moveTo(ax, ay);
+    rg.lineTo(ax - q * z * 1.3, ay - z * 0.8);
+    rg.lineTo(ax - q * z * 1.3, ay + z * 0.8);
+    rg.fill();
+    if (!calm)
+      for (let k = 0; k < (on ? 3 : 1); k++) {
+        let t = (now / (on ? 1300 : 2400) + hsh(i) + k / 3) % 1;
+        if (up) t = 1 - t;
+        const u = 1 - t,
+          b = (a0, a1, a2, a3) => u * u * u * a0 + 3 * u * u * t * a1 + 3 * u * t * t * a2 + t * t * t * a3;
+        rg.fillStyle = "#fff";
+        rg.beginPath();
+        rg.arc(b(sx, jx, (jx + ex) / 2, ex), b(p.y, p.y, ey, ey), on ? 3 : 1.7, 0, 7);
+        rg.fill();
+      }
+    rg.globalAlpha = 1;
+  };
+  RV.nb.forEach((x, i) => x !== hot && draw1(x, i));
+  if (hot) draw1(hot, RV.hot);
+  if (tiles2.length && at.get(hot.g)) {
+    const p = at.get(hot.g),
+      o = $("rc").getBoundingClientRect(),
+      b = $("rcard").querySelector(".rbd").getBoundingClientRect(),
+      q = $("rtl").getContext("2d");
+    q.strokeStyle = RCOL[hot.g];
+    q.lineWidth = 2;
+    q.globalAlpha = 0.9;
+    for (const el3 of tiles2) {
+      const r = el3.getBoundingClientRect(),
+        y = clamp(r.top + r.height / 2, b.top + 4, b.bottom - 4) - o.top,
+        x = (p.s < 0 ? r.left : r.right) - o.left;
+      q.beginPath();
+      q.moveTo(x, y);
+      q.bezierCurveTo(x + p.s * 40, y, p.x - p.s * 40, p.y, p.x, p.y);
+      q.stroke();
+    }
+  }
+}
+/* In the hall a runner is laid on the floor from the card to each arch, and the chosen tie goes the whole way to its name */
+function runners(now) {
+  portsAt(null);
+  if (!RV.id || small() || RV.z < 0.6) return;
+  const hot = RV.nb[RV.hot],
+    y0 = Math.min(rH - 6, RV.cb + 8),
+    cx = rW / 2 - RV.lx * 7;
+  const path = (x, y) => {
+    rg.beginPath();
+    rg.moveTo(cx + Math.sign(x - cx) * RV.cw * 0.3, y0);
+    rg.bezierCurveTo(cx + (x - cx) * 0.5, y0 + 46, x, y0 + 40, x, y);
+  };
+  for (const d of [...(RV.doors || [])].sort((a, b) => (a.t === hot?.g) - (b.t === hot?.g))) {
+    const on = d.t === hot?.g,
+      c = RCOL[d.t],
+      x = d.sx - RV.lx * 29,
+      y = hallY(0.1, (d.a0 + d.a1) / 2);
+    for (const [w, a] of on
+      ? [
+          [26, 0.22],
+          [12, 0.95],
+        ]
+      : [[7, 0.5]]) {
+      rg.globalAlpha = a * RV.grow;
+      rg.strokeStyle = c;
+      rg.lineWidth = w;
+      path(x, y);
+      rg.stroke();
+    }
+    rg.globalAlpha = 1;
+  }
+  if (!hot?.e) return;
+  // Along the wall behind the names, from the frame to the chosen one
+  const s = hot.side,
+    c = colOf(hot.id),
+    sx = cx + (s * RV.cw) / 2,
+    ex = hot.nx - (s * hot.bw) / 2,
+    sy = clamp(hot.ny, RV.ct + 24, RV.cb - 24);
+  for (const [w, a] of [
+    [15, 0.22],
+    [4.5, 1],
+  ]) {
+    rg.globalAlpha = a * RV.grow;
+    rg.strokeStyle = c;
+    rg.lineWidth = w;
+    rg.setLineDash(w < 9 && (hot.ki || hot.way) ? [10, 6] : []);
+    rg.beginPath();
+    rg.moveTo(sx, sy);
+    rg.bezierCurveTo(sx + s * 40, sy, ex - s * 40, hot.ny, ex, hot.ny);
+    rg.stroke();
+  }
+  rg.setLineDash([]);
+  rg.globalAlpha = 1;
+  if (!calm)
+    for (let k = 0; k < 3; k++) {
+      const t = (now / 1300 + k / 3) % 1;
+      rg.fillStyle = "#fff";
+      rg.beginPath();
+      rg.arc(sx + (ex - sx) * t, sy + (hot.ny - sy) * (t * t * (3 - 2 * t)), 3, 0, 7);
+      rg.fill();
+    }
+}
+/* The ports themselves: the sign of the type and how many there are */
+function portsAt(at) {
+  const B = $("rpo"),
+    d = Math.min(2, devicePixelRatio || 1),
+    t = $("rtl");
+  if (t.width !== Math.round(rW * d) || t.height !== Math.round(rH * d)) {
+    t.width = Math.round(rW * d);
+    t.height = Math.round(rH * d);
+  }
+  const q = t.getContext("2d");
+  q.setTransform(d, 0, 0, d, 0, 0);
+  q.clearRect(0, 0, rW, rH);
+  const key = at ? RV.ports.map((p) => p.t + p.n + p.side).join() : "";
+  if (B.dataset.k !== key) {
+    B.dataset.k = key;
+    B.replaceChildren(
+      ...(at
+        ? RV.ports.map((p) =>
+            el(
+              "button",
+              {
+                type: "button",
+                class: "rport" + (p.side < 0 ? " l" : ""),
+                "data-t": p.t,
+                style: "--c:" + RCOL[p.t],
+                title: "Bare " + RT[p.t][1].toLowerCase(),
+                onclick: () => setOn(RV.on.size === 1 && RV.on.has(p.t) ? new Set(RTK) : new Set([p.t])),
+              },
+              rsign(p.t, 17),
+              el("b", {}, nf(p.n)),
+            ),
+          )
+        : []),
+    );
+  }
+  if (!at) return;
+  const h = RV.nb[RV.hot]?.g;
+  for (const b of B.children) {
+    const p = at.get(b.dataset.t);
+    b.style.transform = "translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px) translate(" + (p.s < 0 ? "-70%" : "-30%") + ",-50%)";
+    b.style.opacity = RV.grow.toFixed(2);
+    b.classList.toggle("on", b.dataset.t === h);
+  }
+}
+/* What the chosen tie says, in words at the foot of the card, and where it leads on */
+const RONW = new Map();
+function why() {
+  const x = RV.nb[RV.hot],
+    B = $("rcard").querySelector(".rwy");
+  if (!B) return;
+  if (!x || !RV.id) return B.replaceChildren();
+  const g2 = nodeT(x.id),
+    par = x.at?.length && RDOC.get(+RV.id.slice(1)) ? x.at.slice(0, 5).map((j) => parN(RDOC.get(+RV.id.slice(1)).s[j][0])) : [];
+  B.style.setProperty("--c", RCOL[g2]);
+  B.replaceChildren(
+    rsign(g2, 18),
+    el(
+      "span",
+      {},
+      el("b", {}, nodeN(x.id)),
+      ": " +
+        (x.way
+          ? "nås forbi " + x.way.map((w) => nodeN(w)).join(" og ")
+          : (x.why || "henger sammen med denne") + (par.length > 1 ? " (" + par.join(", ") + (x.at.length > 5 ? " …" : "") + ")" : "")) +
+        "." +
+        (x.ki ? " KI har koblet dem. Ikke validert." : ""),
+    ),
+  );
+  const show2 = (m) => {
+    if (RV.nb[RV.hot] !== x || !x.e) return;
+    x.e.querySelector(".on2")?.remove();
+    x.e.lastChild.append(
+      el(
+        "span",
+        { class: "on2" },
+        [...m]
+          .slice(0, 6)
+          .map(([t, n]) => el("i", { style: "--c:" + RCOL[t], title: n + " " + RT[t][1].toLowerCase() }, rsign(t, 13), nf(n))),
+      ),
+    );
+  };
+  if (RONW.has(x.id)) return show2(RONW.get(x.id));
+  setTimeout(() => {
+    if (RV.nb[RV.hot] !== x) return;
+    ties(x.id, false).then((L) => {
+      const m = new Map(groupT(L).map(([t, v]) => [t, v.length]));
+      RONW.set(x.id, m);
+      show2(m);
     });
-  });
+  }, 160);
 }
 /* ---- Drawing ---- */
 function rdraw(now) {
@@ -671,26 +1252,14 @@ function rdraw(now) {
   to("yaw", RV.yawT || 0, 3.4);
   to("pitch", RV.pitchT || 0, 4);
   to("grow", 1, 5.5);
+  if (hasFolk()) to("yf", yNow(), 1.6);
   to("dx", 0, 4.2);
   to("dz", 0, 3.6);
   if (RV.star) {
     RV.sx = RV.sx.map((v, i) => (calm ? RV.star[i] : v + (RV.star[i] - v) * Math.min(1, dt * 2.6)));
     if (RV.sx.some((v, i) => Math.abs(v - RV.star[i]) > 0.02)) moving = true;
   }
-  if (RV.style === "rom") {
-    // The camera of the room first, so that a door stands where its names do
-    cam3.f = Math.min(rW * 0.52, rH * 0.95);
-    cam3.a = cam3.b = cam3.x = 0;
-    cam3.z = 0;
-    for (const D of RV.doors) {
-      const zOf = (x) => cam3.z + (RMW * cam3.f) / Math.max(30, Math.abs(x - rW / 2)),
-        a = zOf(D.sx - D.w / 2),
-        b = zOf(D.sx + D.w / 2);
-      D.z0 = Math.min(a, b);
-      D.z1 = Math.min(RML - 0.4, Math.max(a, b));
-    }
-  }
-  RV.style === "pyr" ? drawPyr() : RV.style === "rom" ? (RV.id ? drawRom() : drawPyr()) : drawSky();
+  RV.style === "pyr" ? drawPyr() : RV.style === "rom" ? (RV.z < 0.55 ? drawHouse() : drawHall()) : drawSky();
   if (RV.id) {
     const v = rg.createRadialGradient(rW / 2, rH / 2, rH * 0.2, rW / 2, rH / 2, rW * 0.62);
     v.addColorStop(0, "rgba(5,12,26,.1)");
@@ -698,39 +1267,13 @@ function rdraw(now) {
     rg.fillStyle = v;
     rg.fillRect(0, 0, rW, rH);
   }
-  // The ties, from the card to each node, with a light that runs along the one that is chosen
-  const hotI = RV.hot;
-  RV.nb.forEach((x, i) => {
-    if (!x.e || !RV.id || RV.style === "rom") return;
-    const X = x.nx,
-      Y = x.ny,
-      side = X < rW / 2 ? -1 : 1,
-      cx = small() ? X : rW / 2 + (side * RV.cw) / 2,
-      cy = small() ? RV.cb : Math.max(RV.ct + 20, Math.min(RV.cb - 20, Y)),
-      ex = small() ? X : X - (side * (x.bw || RV.nw)) / 2,
-      c = RCOL[nodeT(x.id)],
-      on = i === hotI;
-    rg.globalAlpha = (on ? 1 : 0.42) * RV.grow;
-    rg.strokeStyle = c;
-    rg.lineWidth = on ? 2.6 : 1.2;
-    rg.setLineDash(x.way ? [2, 6] : x.ki ? [7, 5] : []);
-    rg.beginPath();
-    rg.moveTo(cx, cy);
-    const mx = (cx + ex) / 2;
-    rg.bezierCurveTo(mx, cy, mx, Y, ex, small() ? Y - 26 : Y);
-    rg.stroke();
-    rg.setLineDash([]);
-    if (!calm) {
-      const t = (now / 1600 + hsh(i)) % 1,
-        u = 1 - t,
-        bz = (a, b2, c2, d2) => u * u * u * a + 3 * u * u * t * b2 + 3 * u * t * t * c2 + t * t * t * d2;
-      rg.fillStyle = c;
-      rg.beginPath();
-      rg.arc(bz(cx, mx, mx, ex), bz(cy, cy, Y, small() ? Y - 26 : Y), on ? 3.6 : 2, 0, 7);
-      rg.fill();
-    }
-    rg.globalAlpha = 1;
-  });
+  if (RV.id) {
+    const k = $("rcard");
+    RV.cw = k.offsetWidth;
+    RV.ct = small() ? k.offsetTop : k.offsetTop - k.offsetHeight / 2;
+    RV.cb = RV.ct + k.offsetHeight;
+  }
+  RV.style === "rom" ? runners(now) : cables(now);
   // The nodes hang in the room, and shift a little with the eye, the near ones most
   for (const x of RV.nb) {
     if (!x.e) continue;
@@ -761,7 +1304,7 @@ const rwake = () => {
 };
 document.addEventListener("visibilitychange", () => !document.hidden && isReise() && rwake());
 /* ---- What is shown: the card in front, the nodes around, the types, and the way that has been walked ---- */
-function rcardNow() {
+function rcardNow(still) {
   const id = RV.id,
     c = $("rcard"),
     t = id && nodeT(id),
@@ -770,17 +1313,20 @@ function rcardNow() {
   R0().dataset.lev = RV.lev;
   R0().dataset.style = RV.style;
   if (!id) return;
-  c.style.setProperty("--c", RCOL[t]);
+  c.style.setProperty("--c", colOf(id));
   const head = el(
     "header",
     {},
     rsign(t, RV.lev > 2 ? 34 : 52),
     el("div", {}, el("small", {}, RT[t][0]), el("h2", { id: "rh" }, nodeN(id))),
   );
-  const box = el("div", { class: "rbd", tabindex: "0" }, el("p", { class: "soft" }, "Henter …"));
+  const box = el("div", { class: "rbd", tabindex: "0" }, el("p", { class: "soft" }, "Henter …")),
+    top0 = still ? c.querySelector(".rbd")?.scrollTop : 0;
+  if (still) box.replaceChildren(...(c.querySelector(".rbd")?.childNodes || []));
   c.replaceChildren(
     head,
     box,
+    el("p", { class: "rwy", "aria-live": "off" }),
     el("footer", {}, el("button", { type: "button", class: "lnk", onclick: () => openWin(rspec(id)) }, "Alle detaljer")),
   );
   if (!rspec(id)) c.lastChild.remove();
@@ -789,6 +1335,8 @@ function rcardNow() {
       if (my !== RV.job) return;
       head.querySelector("h2").textContent = nodeN(id);
       box.replaceChildren(...L.filter(Boolean));
+      if (top0) box.scrollTop = top0;
+      why();
       RV.crowd = crowd();
       rsay();
       measure();
@@ -801,6 +1349,9 @@ const rspec = (id) => {
   switch (id[0]) {
     case "d":
       return specOf(docRow(n));
+    case "g":
+    case "u":
+      return null;
     case "p":
       return specOf(docRow(parOf(id)[0]));
     case "s":
@@ -846,7 +1397,7 @@ function around() {
           {
             type: "button",
             class: "rn r-" + t,
-            style: "--c:" + RCOL[t] + ";width:" + (x.bw || RV.nw) + "px",
+            style: "--c:" + colOf(x.id) + ";width:" + (x.bw || RV.nw) + "px",
             onclick: () => ride(x.id, x),
             onpointerenter: () => hotN(i),
             onfocus: () => hotN(i),
@@ -887,24 +1438,30 @@ function around() {
   );
   if (held) R0().focus({ preventScroll: true });
   hotN(RV.hot);
+  why();
   const M2 = $("rmore");
   M2.hidden = RV.pages < 2;
   measure();
 }
 function hotN(i) {
   RV.hot = i;
+  const other = !RV.nb[i]?.e?.classList.contains("hot");
   RV.nb.forEach((x, k) => x.e?.classList.toggle("hot", k === i));
+  if (other) why();
   rwake();
 }
 function rsay() {
   const D = rdots,
     L = [];
-  if (RV.style !== "rom" || !RV.id)
-    L.push(RV.style === "sky" ? "Hver stjerne er en rad i utvalget" : "Hvert punkt på veggen er en rad i utvalget");
-  if (RV.style !== "sky" && (RV.style === "pyr" || !RV.id) && D?.coins)
-    L.push("Hver figur er " + nf(FIGURE) + " innbyggere, hver mynt " + COIN + " mrd. kr statlige utgifter");
-  if (RV.style === "rom" && RV.crowd) L.push(RV.crowd.w);
-  if (RV.nb.some((x) => x.ki) && RV.id) L.push(RV.style === "rom" ? "KI har koblet tjenester og lover" : "Stiplet: KI har koblet dem");
+  const rom2 = RV.style === "rom";
+  if (!rom2) L.push(RV.style === "sky" ? "Hver stjerne er en rad i utvalget" : "Hvert punkt på veggen er en rad i utvalget");
+  if (rom2 && RV.id && RV.direct?.length && RV.crowd?.t !== "mon")
+    L.push(RV.direct.length > 260 ? "Hver stol er om lag " + Math.ceil(RV.direct.length / 200) + " koblinger" : "Hver stol er en kobling");
+  if (rom2 && RV.id && RV.crowd) L.push(RV.crowd.w);
+  else if (hasFolk())
+    L.push(RV.style === "sky" ? "Melkeveien er menneskene, ett punkt for " + nf(STARP) : "Hver figur er " + nf(FIGURE) + " innbyggere");
+  if (RV.style === "pyr" && D?.coins) L.push("Hver mynt er " + COIN + " mrd. kr statlige utgifter");
+  if (RV.nb.some((x) => x.ki) && RV.id) L.push("Stiplet: KI har koblet dem");
   $("rfs").textContent = $("app").matches(".full") ? "Avslutt fullskjerm" : "Fullskjerm";
   $("rsay").hidden = rH < 620;
   $("rsay").textContent = L.map((x) => x + ".").join(" ");
@@ -972,7 +1529,7 @@ function rtrail() {
   );
 }
 /* The nodes that can be reached from here */
-async function load() {
+async function load(stay) {
   const my = (RV.ask = (RV.ask || 0) + 1);
   await graph();
   let L;
@@ -998,17 +1555,22 @@ async function load() {
   }
   if (my !== RV.ask || !isReise()) return;
   RV.all = L;
+  RV.seats = groupT(RV.direct).flatMap(([t, v]) =>
+    Array(RV.direct.length > 260 ? Math.max(1, Math.round((v.length / RV.direct.length) * 200)) : v.length).fill(t),
+  );
   // Going back, the node one came from is the one that is chosen
   const back = RV.came && L.findIndex((x) => x.id === RV.came);
-  RV.hot = 0;
+  if (!stay) RV.hot = 0;
   around();
   if (back > 0) {
     const i = RV.nb.findIndex((x) => x.id === RV.came);
     if (i >= 0) hotN(i);
   }
   RV.came = null;
+  RV.crowd = crowd();
   rtypes();
   rtrail();
+  rpeople();
   rsay();
 }
 /* Go to a node */
@@ -1082,6 +1644,10 @@ const RKEY = {
   "-": () => step(-1),
   PageDown: () => pageN(1),
   PageUp: () => pageN(-1),
+  1: () => setYr(0),
+  2: () => setYr(1),
+  3: () => setYr(2),
+  4: () => setYr(3),
 };
 function r_turn(k) {
   const n = RV.nb.length;
@@ -1105,6 +1671,9 @@ function rbuild() {
   if (B.firstChild) return;
   B.append(
     el("canvas", { id: "rc", "aria-hidden": "true" }),
+    el("canvas", { id: "rtl", "aria-hidden": "true" }),
+    el("div", { id: "rpo", role: "group", "aria-label": "Slag av koblinger" }),
+    el("div", { id: "rpp", role: "group", "aria-label": "Menneskene", hidden: true }),
     el("div", { id: "rnb", role: "group", "aria-label": "Veier videre" }),
     el("article", { id: "rcard", "aria-labelledby": "rh", "aria-live": "polite", hidden: true }),
     el("nav", { id: "rtr", "aria-label": "Veien du har gått" }),
@@ -1150,7 +1719,9 @@ function rbuild() {
       el("kbd", {}, "↑"),
       " fram ",
       el("kbd", {}, "↓"),
-      " tilbake",
+      " tilbake ",
+      el("kbd", {}, "1–4"),
+      " år",
     ),
   );
   rg = $("rc").getContext("2d");
@@ -1160,7 +1731,7 @@ function rbuild() {
   B.addEventListener(
     "wheel",
     (e) => {
-      if (e.target.closest("#rty,#rtr")) return;
+      if (e.target.closest("#rty,#rtr,#rpp")) return;
       const box = e.target.closest(".rbd"),
         d = e.deltaMode ? e.deltaY * 30 : e.deltaY,
         now = performance.now();

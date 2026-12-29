@@ -91,6 +91,9 @@
   line-height: 1.25;
 }
 .rn.hot b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   white-space: normal;
 }
 .rn small {
@@ -122,8 +125,8 @@
 #rcard {
   position: absolute;
   left: 50%;
-  top: calc(50% - 8px);
-  max-height: calc(100% - 186px);
+  top: calc(50% - 4px);
+  max-height: calc(100% - 200px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -333,7 +336,7 @@
   display: none;
 }
 /* What one steers with */
-#reise :is(#rtr, #rtp, #rlv, #rty, #rmore, #rsay, #rhl) {
+#reise :is(#rtr, #rtp, #rlv, #rty, #rmore, #rsay, #rhl, #rpp) {
   position: absolute;
   z-index: 3;
 }
@@ -342,7 +345,7 @@
 #rty,
 #rlv {
   display: flex;
-  gap: 4px;
+  gap: 3px;
 }
 #reise :is(#rtr, #rst, #rty, #rlv) button,
 #rmore,
@@ -412,9 +415,9 @@
 }
 #reise #rty button {
   flex: none;
-  gap: 5px;
-  padding: 3px 7px;
-  font-size: 13px;
+  gap: 4px;
+  padding: 3px 5px;
+  font-size: 12.5px;
 }
 #rty button small {
   opacity: 0.8;
@@ -431,8 +434,8 @@
   color: #0a1a34;
 }
 #rmore {
-  left: 10px;
-  bottom: 50px;
+  left: calc(50% + 238px);
+  bottom: 52px;
 }
 #rmore[hidden] {
   display: none;
@@ -450,13 +453,12 @@
 #rsay {
   right: 12px;
   bottom: 54px;
-  max-width: calc(50% - 300px);
+  max-width: calc(50% - 370px);
   text-align: right;
 }
 #rhl {
-  left: 50%;
-  top: 50px;
-  transform: translateX(-50%);
+  left: 10px;
+  bottom: 54px;
   white-space: nowrap;
 }
 #rhl kbd {
@@ -466,14 +468,276 @@
   border: 1px solid #42618c;
   border-radius: 5px;
 }
+#rtl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+#rcard {
+  z-index: 1;
+}
+.rport {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 3px 9px 3px 7px;
+  border-radius: 99px;
+  border: 1.5px solid var(--c);
+  background: color-mix(in srgb, var(--c) 22%, #0a1730);
+  font-size: 13px;
+}
+.rport.l {
+  flex-direction: row-reverse;
+  padding: 3px 7px 3px 9px;
+}
+.rport.on,
+.rport:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--c) 60%, #0a1730);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--c) 60%, transparent);
+  outline: none;
+}
+#rcard .rwy {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 7px 10px;
+  min-height: 34px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  line-height: 1.35;
+  background: color-mix(in srgb, var(--c, #456) 20%, transparent);
+}
+.rwy:empty {
+  display: none !important;
+}
+.on2 {
+  overflow: hidden;
+  display: flex;
+  gap: 8px;
+  margin-top: 3px;
+  font-size: 12px;
+}
+.on2 i {
+  flex: none;
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  font-style: normal;
+}
+.rti button.lit {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px #fff;
+}
+/* The people */
+#rpp {
+  left: 10px;
+  right: 10px;
+  top: 48px;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#rpp[hidden] {
+  display: none;
+}
+#rpp button {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex: none;
+  min-height: 28px;
+  padding: 2px 6px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: rgb(9 24 48 / 0.82);
+}
+#rpp button:is(:hover, :focus-visible),
+#rpp > button[aria-pressed="true"] {
+  border-color: var(--s, #8fd0ff);
+  outline: none;
+}
+#rpp button > i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--s);
+}
+#rpp small {
+  color: #b9cbe6;
+}
+.yrs {
+  display: flex;
+  flex: none;
+  margin-right: 6px;
+  border-radius: 9px;
+  background: rgb(9 24 48 / 0.82);
+}
+#rpp .yrs button {
+  background: none;
+}
+#rpp .yrs button[aria-pressed="true"] {
+  background: #dcecff;
+  color: #0a1a34;
+  font-weight: 650;
+}
+.r4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+.r4 button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 132px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: rgb(255 255 255 / 0.05);
+}
+.r4 b {
+  font-size: 15.5px;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.r4 i {
+  width: 62%;
+  margin: 4px 0;
+  border-radius: 4px 4px 0 0;
+  background: var(--c);
+  opacity: 0.6;
+}
+.r4 button[aria-pressed="true"] {
+  border-color: var(--c);
+}
+.r4 button[aria-pressed="true"] i {
+  opacity: 1;
+}
+.r4 span {
+  font-size: 13px;
+}
+#rcard .rsb {
+  list-style: none;
+  padding: 0;
+}
+.rsb li {
+  display: grid;
+  grid-template-columns: 118px 1fr auto 62px;
+  gap: 8px;
+  align-items: center;
+  font-size: 13.5px;
+  padding: 1px 0;
+}
+.rsb .t {
+  position: relative;
+  height: 13px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.06);
+}
+.rsb .t i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: var(--s);
+}
+.rsb .t em {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: #fff;
+}
+.rln {
+  position: relative;
+  margin: 4px 0 22px;
+}
+.rln svg {
+  display: block;
+  width: 100%;
+}
+.rln .a {
+  fill: color-mix(in srgb, var(--c) 24%, transparent);
+}
+.rln .l {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 3;
+}
+.rln .p {
+  fill: #fff;
+}
+.rln small {
+  position: absolute;
+  top: 100%;
+  left: 0;
+}
+.rln small:last-child {
+  left: auto;
+  right: 0;
+}
+.rch2 {
+  margin: 2px 0 12px;
+}
+.rch2 > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin-top: 4px;
+}
+.rch2 :is(button, div > span) {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--c) 50%, transparent);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+  font-size: 13.5px;
+}
+.rch2 button:hover {
+  border-color: #fff;
+}
+.rch2 i {
+  font-style: normal;
+  color: #8fa9cf;
+}
+/* In the hall the card hangs as the picture does behind the president: in a frame of gold */
+#reise[data-style="rom"] #rcard {
+  border: 5px solid #c99b4a;
+  border-radius: 6px;
+  outline: 1.5px solid #6e4d18;
+  outline-offset: -8px;
+  box-shadow:
+    0 0 0 2px #6e4d18,
+    0 0 60px color-mix(in srgb, var(--c) 34%, transparent),
+    0 24px 60px rgb(0 0 0 / 0.6);
+}
+#reise[data-style="rom"] .rn {
+  background: rgb(12 14 30 / 0.9);
+}
 @media (max-width: 760px) {
   #rcard {
-    top: 84px;
-    max-height: calc((100% - 178px) * 0.5);
+    top: 118px;
+    max-height: calc((100% - 212px) * 0.5);
     padding: 11px 12px 8px;
   }
   #reise:is([data-lev="3"], [data-lev="4"]) #rcard {
-    max-height: calc(100% - 262px);
+    max-height: calc(100% - 296px);
   }
   #rcard h2 {
     font-size: 17px;
@@ -517,6 +781,13 @@
   }
   #rty {
     max-width: calc(100% - 20px);
+  }
+  #rpp {
+    top: 84px;
+  }
+  #rpo,
+  #rcard .rwy {
+    display: none;
   }
   #rmore {
     display: none;

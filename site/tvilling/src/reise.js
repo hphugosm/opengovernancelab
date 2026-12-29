@@ -11,14 +11,16 @@ const RT = {
     guide: ["Veiledning", "Veiledninger", 2],
     err: ["Mulig feil", "Feil", 2],
     svc: ["Tjeneste", "Tjenester", 3],
+    use: ["Velferdstjeneste", "Velferd", 3],
     form: ["Skjema", "Skjemaer", 3],
     sol: ["Løsning", "Løsninger", 3],
+    seg: ["Mennesker", "Mennesker", 4],
     kom: ["Kommune", "Kommuner", 4],
     dep: ["Departement", "Departementer", 4],
     mon: ["Budsjett", "Budsjett", 5],
   },
   RTK = Object.keys(RT),
-  FLOOR = ["Lover", "Forskrifter", "Veiledning", "Tjenester", "Kommuner og departementer", "Penger"],
+  FLOOR = ["Lover", "Forskrifter", "Veiledning", "Tjenester", "Mennesker, kommuner og departementer", "Penger"],
   RLEV = ["Hele utvalget", "Navn og tall", "Kort fortalt", "Innhold", "Full tekst"],
   /* The signs, each in a box of 48. They are the ones the pictures use: the paragraph sign, the key to a service, the gold coin. */
   RSIGN = {
@@ -34,6 +36,10 @@ const RT = {
     err: '<path fill-rule="evenodd" d="M24 4 3 42h42zM21.500 17h5l-.8 13h-3.400zM24 33a2.800 2.800 0 1 1 0 5.600 2.800 2.800 0 0 1 0-5.600z"/>',
     bill: '<path d="M8 6h22l10 10v26H8z"/><path class="k" d="M15 20h16M15 27h18"/><path class="k" d="m15 35 4 4 8-8"/>',
   };
+RSIGN.seg =
+  '<circle cx="15" cy="14" r="7"/><circle cx="34" cy="17" r="6"/><path d="M3 42c0-12 5-18 12-18s12 6 12 18zM30 42c0-7-1-12-3-15 2-1 4-2 7-2 6 0 11 5 11 17z"/>';
+RSIGN.use =
+  '<path d="M24 22c-9-6-13-10-13-15a6 6 0 0 1 13-3 6 6 0 0 1 13 3c0 5-4 9-13 15zM3 28h8v16H3zM14 30c5-3 9-1 13 1h6c4 0 4 5 0 5h-8l1 2h9l7-6c3-2 6 1 4 4l-9 9H14z"/>';
 RSIGN.reg = RSIGN.par = RSIGN.law;
 const rsign = (t, s = 48) => {
     const e = el("span", { class: "rsg r-" + t, "aria-hidden": "true" });
@@ -53,6 +59,7 @@ async function graph() {
   if (RG) return RG;
   WD ||= await getF("win.json");
   await getBud().catch(() => {});
+  await readPeople().catch((e) => console.error(e));
   const D = DATA.docs,
     put = (m, k, v) => (m.has(k) ? m.get(k).push(v) : m.set(k, [v])),
     G2 = {
@@ -116,7 +123,7 @@ function nodeT(id) {
     case "b":
       return "mon";
     default:
-      return { p: "par", s: "svc", f: "form", m: "dep", k: "kom", e: "err", l: "sol", v: "bill" }[id[0]];
+      return { g: "seg", u: "use", p: "par", s: "svc", f: "form", m: "dep", k: "kom", e: "err", l: "sol", v: "bill" }[id[0]];
   }
 }
 const parOf = (id) => id.slice(1).split(".").map(Number),
@@ -131,6 +138,10 @@ function nodeN(id) {
         s = secN(i, j);
       return parN(s?.[0] ?? "") + (s?.[1] ? " " + s[1] : "");
     }
+    case "g":
+      return SEG[+n][0] + " (" + SEG[+n][1] + ")";
+    case "u":
+      return FOLK.s[+n].n;
     case "s":
       return DATA.services[+n][0];
     case "f":
@@ -237,9 +248,10 @@ async function ties(id, deep = true) {
   const G2 = await graph(),
     L = [],
     n = +id.slice(1),
-    add = (id2, why, w = 0, ki = 0) => L.push({ id: id2, why, w, ki }),
-    doc = (i, why, w = 0) => {
-      if (DATA.docs[i]?.[1] < 3) add("d" + i, why, w + (docRow(i).size || 0) / 1e4);
+    add = (id2, why, w = 0, ki = 0, at = null) => L.push({ id: id2, why, w, ki, at }),
+    // `at` is where in the law one stands at the tie begins: the paragraphs, by their place in it
+    doc = (i, why, w = 0, at = null) => {
+      if (DATA.docs[i]?.[1] < 3) add("d" + i, why, w + (docRow(i).size || 0) / 1e4, 0, at);
     },
     par = async (i, no, why, w, ki) => {
       if (DATA.docs[i][1] > 1) return doc(i, why, w);
@@ -258,7 +270,12 @@ async function ties(id, deep = true) {
       );
       for (const [k, , J] of F.r)
         if (docOf(k) != null)
-          doc(docOf(k), J.length ? "viser til " + parN(F.s[J[0]][0]) + (J.length > 1 ? " med flere" : "") : "viser hit", J.length);
+          doc(
+            docOf(k),
+            J.length ? "viser til " + parN(F.s[J[0]][0]) + (J.length > 1 ? " og " + (J.length - 1) + " til" : "") : "viser hit",
+            J.length,
+            J,
+          );
     }
     for (const i of G2.up.get(n) || []) doc(i, "bygger på denne", 100);
     for (const i of G2.down.get(n) || []) doc(i, d[1] === 0 ? "står under loven" : "viser hit");
@@ -269,6 +286,7 @@ async function ties(id, deep = true) {
         q.length ? "bygger på " + parN(q[0][1]) + (q.length > 1 ? " med flere" : "") : "bygger på loven",
         q.length + (G2.svcKom.get(k)?.length || 0) / 1e3,
         1,
+        F ? q.map((x) => F.s.findIndex((s) => s[0] === x[1])).filter((j) => j >= 0) : null,
       );
     }
     for (const k of G2.form.get(n) || []) add("f" + k, "oppgir denne som hjemmel", surf("skjemaer").rows[k].hours || 0);
@@ -379,6 +397,7 @@ async function ties(id, deep = true) {
     for (const i of r.base || []) doc(i, "forslaget vil endre den", 50);
     if (r.dep >= 0) depTie(r.dep, "har saken");
   }
+  folkTies(id, add);
   return uniq(L.sort((a, b) => b.w - a.w)).filter((x) => x.id !== id);
 }
 const isMine = (i) => (store.lock || S.place) && String(komCode(i)) === String(store.lock || S.place);
@@ -516,6 +535,7 @@ async function tell(id, lev) {
   const t = nodeT(id),
     n = +id.slice(1),
     G2 = await graph();
+  if (id[0] === "g" || id[0] === "u") return tellFolk(id, lev);
   if (id[0] === "d") {
     const r = docRow(n),
       d = DATA.docs[n],
@@ -533,6 +553,8 @@ async function tell(id, lev) {
     if (lev === 2)
       return [
         f,
+        lawChain(n, dn, F),
+        usesOf(n).length ? kib(HOWF) : G2.post.has(n) ? kib("KI har koblet loven til posten på budsjettet.") : null,
         aim ? el("blockquote", {}, start3(aim[2]), el("small", {}, parN(aim[0]) + (aim[1] ? " " + aim[1] : ""))) : null,
         el("p", { class: "rl" }, depName(d[2]), r.changed != null ? ". Sist endret " + say(r.changed) + "." : "."),
         r.hits.length ? el("div", {}, el("small", {}, "Endringer per år"), r_cols2(years10(r.hits))) : null,
@@ -617,6 +639,7 @@ async function tell(id, lev) {
         s.result ? el("p", { class: "big" }, s.result) : null,
         s.who ? el("p", { class: "rl" }, el("b", {}, "For: "), s.who) : null,
         f,
+        svcChain(n, q, c),
         c ? el("p", { class: "rl" }, "Kommunene bruker " + nf(c[1], 2) + " mrd. kr i året på: " + c[0] + ".") : null,
         ki,
       ];
@@ -731,9 +754,26 @@ async function tell(id, lev) {
             .slice(0, 99)
             .map((k) => [KOM.fig[k][1], nf(KOM.v[k][i], 1)]),
         );
-    if (lev === 1) return [f];
-    if (lev === 2) return [f, figs([0, 1, 2, 3, 4, 5])];
-    if (lev === 3) return [figs(KOM.fig.map((_, k) => k))];
+    const c = id.slice(1),
+      ppl = hasFolk() && FOLK.k[c],
+      y = ppl ? yNow() : 0;
+    if (lev === 1) return [f, ppl ? fourYears((q) => folkN(q, c), "Innbyggere i hvert av årene", c) : null];
+    if (lev === 2)
+      return [
+        f,
+        ppl ? fourYears((q) => folkN(q, c), "Innbyggere i hvert av årene", c) : null,
+        ppl ? el("small", {}, "Hvem de er" + (RV.yr ? " i " + y + ". Den hvite streken er i dag" : "")) : null,
+        ppl ? segBars(c) : null,
+        ppl
+          ? fact([
+              ["tjenestene de bruker, koster" + (RV.yr ? " i " + y : ""), money(costN(-1, y, c))],
+              ["i dag", RV.yr ? money(costN(-1, RP.y, c)) : null],
+              ["for hver mellom 20 og 66 år", krn(costN(-1, y, c) / (segN(3, y, c) + segN(4, y, c)))],
+            ])
+          : null,
+        ppl ? kib(HOWF) : null,
+      ];
+    if (lev === 3) return [ppl ? longLine((q) => folkN(q, c), c) : null, figs(KOM.fig.map((_, k) => k))];
     return [
       el("h4", {}, "Tjenester vi har funnet på nettsidene"),
       sv.length

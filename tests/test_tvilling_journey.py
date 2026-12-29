@@ -13,6 +13,9 @@ from node_script import run_node
 SRC = Path(__file__).resolve().parents[1] / "site" / "tvilling" / "src"
 
 
+MIX_END = "\n/* ----"
+
+
 def _part(name: str, start: str, end: str) -> str:
     text = (SRC / name).read_text("utf-8")
     return text[text.index(start): text.index(end, text.index(start))]
@@ -41,7 +44,7 @@ console.log(JSON.stringify([
 def test_every_type_has_a_place_around_a_node_and_the_next_page_shows_others():
     program = """
 const RTK = ["law", "svc", "kom"], RV = {page: 0}, nodeT = (id) => ({l: "law", s: "svc", k: "kom"})[id[0]];
-""" + _part("reise-rom.js", "const groupT =", "/* From outside") + """
+""" + _part("reise-rom.js", "const groupT =", MIX_END) + """
 const L = [...Array(50)].map((_, i) => ({id: "l" + i})).concat([{id: "s0"}], [...Array(9)].map((_, i) => ({id: "k" + i})));
 const a = mixT(L, 10, 3).map((x) => x.id); RV.page = 1;
 const b = mixT(L, 10, 3).map((x) => x.id);
@@ -53,4 +56,17 @@ def test_the_journey_is_a_choice_on_every_surface_with_rows_and_marks_what_ai_ti
     pictures = (SRC / "flere-bilder.js").read_text("utf-8")
     assert 'if (u.id !== "simnorge") u.views.push(["Reisen", "reise", ""]);' in pictures
     rooms = (SRC / "reise-rom.js").read_text("utf-8")
-    assert '"KI har koblet tjenester og lover" : "Stiplet: KI har koblet dem"' in rooms and "x.way ? [2, 6] : x.ki ? [7, 5] : []" in rooms
+    assert 'L.push("Stiplet: KI har koblet dem");' in rooms and "x.way ? [2, 7] : x.ki ? [9, 6] : []" in rooms and "hot.ki || hot.way ? [10, 6] : []" in rooms.replace("(hot.ki || hot.way)", "hot.ki || hot.way")
+    assert '" KI har koblet dem. Ikke validert."' in rooms
+
+
+def test_the_people_are_counted_by_part_of_life_and_a_group_nobody_can_part_is_left_out():
+    people = (SRC / "reise-folk.js").read_text("utf-8")
+    program = """
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), nf = String, RV = {yr: 0}, gone = async () => ({
+  y: 2026, cuts: [0, 6, 16, 20, 40, 67, 80], m: [[1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5, 6, 21]], k: [[1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5, 6, 21]], lo: [], hi: []});
+let getF = gone;
+const FOLK = {all: [[2, 4, 6, 8, 10, 12, 14]], k: {}, s: [{id: "home", ages: [[0, 66, 30], [67, 79, 6], [80, null, 7]], rate: [1, 1, 1, 1, 1, .5, .5]}]}, getFolk = async () => {};
+""" + people[: people.index("/* Four columns, one for each")] + """
+readPeople().then(() => console.log(JSON.stringify([folkN(2026, ""), segN(6, 2026, ""), segN(6, 2027, ""), segN(6, 2026.5, ""), useN(FOLK.s[0], 2027, "", 6), useN(FOLK.s[0], 2026, "", 4), useN(FOLK.s[0], 2026, ""), FOLK.s[0].rest])));"""
+    assert _run(program) == [56, 14, 42, 28, 21, 0, 43, [[0, 66]]]
