@@ -1233,7 +1233,7 @@ COMING_CHANGES_DUTY = ("A change is said to touch a possible duty when it is to 
                        "fylkeskommune; no person has validated those. When the note is on a chapter or a whole document, it is said that such sections stand there. It is "
                        "never said that the duty itself changes: read the new words.")
 COMING_CHANGES_WORDS = ("The new words are the amending act's own. For a law Lovdata marks which part each change is to. For a regulation a program reads the line that "
-                        "opens the change, and it does not find them all. When an act changes a section on two days, all its changes to that section are shown at both.")
+                        "opens the change, and it does not find them all. A new title is read the same way, from the act's line \"Lovens tittel skal lyde:\" or \"Forskriftens tittel skal lyde:\". When an act changes a section on two days, all its changes to that section are shown at both.")
 COMING_CHANGE_TEXTS = ("What a change means for a kommune, for some of the changes, is written by a language model from the old and the new words. No person has reviewed it, and "
                        "it is left out as soon as the words it rests on change. What to find out and the ways to go are proposals: people decide.")
 COMING_STATEMENTS = {"link_class": "asserted", "review_status": None,
@@ -5054,7 +5054,7 @@ NORWEGIAN: dict[str, str] = {
                           "kommune eller fylkeskommune. Ingen person har validert disse. Gjelder noten et kapittel eller hele dokumentet, står det at slike paragrafer finnes der. "
                           "Det står aldri at selve plikten endres: les de nye ordene."),
     COMING_CHANGES_WORDS: ("De nye ordene er endringslovens eller endringsforskriftens egne. I lover merker Lovdata hvilken del hver endring gjelder. I forskrifter leser et program linjen som "
-                           "innleder endringen, og det finner ikke alle. Endres en paragraf på to datoer ved samme lov, vises alle endringene i paragrafen begge steder."),
+                           "innleder endringen, og det finner ikke alle. En ny tittel leses på samme måte, fra linjen «Lovens tittel skal lyde:» eller «Forskriftens tittel skal lyde:». Endres en paragraf på to datoer ved samme lov, vises alle endringene i paragrafen begge steder."),
     COMING_CHANGE_TEXTS: ("Hva en endring betyr for en kommune, er for noen av endringene skrevet av en språkmodell ut fra de gamle og de nye ordene. Ingen person har kontrollert det, og "
                           "teksten tas ut så snart ordene den bygger på, endres. Det som bør avklares, og de ulike veiene, er forslag: mennesker bestemmer."),
     CHANGED_SECTIONS_ARE: ("En endret paragraf er en paragraf i en lov eller en sentral forskrift der noten nevner det samme som dokumentets hode oppgir som siste endring. Begge deler "
