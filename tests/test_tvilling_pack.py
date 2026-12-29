@@ -651,7 +651,7 @@ def test_the_export_adds_what_the_build_has(tmp_path: Path):
 
 def test_what_a_full_run_brings_is_what_the_page_lists():
     """The jobs name their files here, so that a new one is not forgotten in the list the page reads its words from."""
-    brought = {"base.json", "krets-*.json", "bydel2.json", "oil.json", *(f"lag-{name}.json" for name in ("kabel", "ref", "hydro", "wind", "grid", "zone", "farm", "area", "fish", "gear", "spawn", "dep", "min", "right", "skole", "bhg", "brann", "tilf"))}
+    brought = {"base.json", "krets-*.json", "bydel2.json", "oil.json", "life.json", "folk30.json", "qol.json", *(f"lag-{name}.json" for name in ("kabel", "ref", "hydro", "wind", "grid", "zone", "farm", "area", "fish", "gear", "spawn", "dep", "min", "right", "skole", "bhg", "brann", "tilf"))}
     assert brought == set(FILES) and set(PARTS) == {"ages", "money_by_age", "administration", "bydeler", "kostra_groups", "earlier_names", "ks"}
 
 
