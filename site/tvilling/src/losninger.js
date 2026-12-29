@@ -52,8 +52,10 @@ function solRows() {
       places: o[8] ? new Map(o[8].map((i) => [i, ["", 1]])) : null,
     }),
   );
-  for (const [name, by, api, note, url, day, dep] of SOLF?.state || [])
-    R.push(row({ name, by, src: api ? 2 : 1, note, dep, day, links: [null, url || ALTR], sol: { ref: "stat", v: R.length, own: by } }));
+  for (const [name, by, api, note, url, day, m] of SOLF?.state || [])
+    R.push(
+      row({ name, by, src: api ? 2 : 1, note, dep: minNo(m), day, links: [null, url || ALTR], sol: { ref: "stat", v: R.length, own: by } }),
+    );
   for (const [name, group, note, url] of SOLF?.common || [])
     R.push(
       row({
@@ -62,7 +64,7 @@ function solRows() {
         src: 3,
         note,
         group,
-        dep: SOLF.dep,
+        dep: minNo(SOLF.ministry),
         links: [null, url],
         sol: { ref: "felles", v: R.length, own: "Digdir" },
       }),
@@ -90,6 +92,8 @@ function solRows() {
   R.forEach((r, k) => (r.id = "sol" + k));
   return R;
 }
+/* A ministry by its name, as the register writes it */
+const minNo = (name) => (name ? DATA.dep.findIndex((_, i) => depName(i) === name) : -1);
 /* The forms of the register are a class of solutions too. In the twin the ones that rest on a rule are there already, by the number of the form. */
 function formRows() {
   const T = surf("tvillingen"),

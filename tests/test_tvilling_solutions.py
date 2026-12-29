@@ -26,12 +26,12 @@ def _run(program: str):
 
 
 PAGE = """
-const DATA = { services: [[0, 0, 0, 0, "plass"], [0, 0, 0, 0, "hjelp"]], docs: [["Skjema A", 4, 0, null, "service:x:101"]] },
+const DATA = { services: [[0, 0, 0, 0, "plass"], [0, 0, 0, 0, "hjelp"]], dep: [0, 1, 2, 3, 4], docs: [["Skjema A", 4, 0, null, "service:x:101"]] },
   SIX = { sol: [["Demo", 0, "KI", [0], "demo", "d", "u", null, null, null], ["Fiks", 1, "KS Digital", [], "ks", 0, "u", null, null, "Under utvikling"],
     ["Kode", 2, "Digdir", [], "sys", 1, "u", null, null, "for utvikling av tjenester"], ["Altinn-skjema", 3, "En kommune", [1], "form", 2, "u", 9, null, null],
     ["Fagsystem", 4, "Firma", [1], "sys", 3, "u", null, [0, 3], null], ["Uten tall", 4, "Firma", [1], "sys", 4, "u", null, null, null]] },
-  LIFE = {}, LIV = [{ w: "Blir født", s: ["hjelp", "finnes ikke"] }], fixAt = () => ["Fødselen er søknaden", "Slik"], getF = async () => SOL,
-  SOL = { read: "2026-12-29", state: [["Portal", "Skatteetaten", 0, "Slik", "https://x.no", "2026-01-01", 4], ["API", "Nav", 1, "", "", "2026-01-01", 0]], common: [["ID-porten", "Tillit", "Trygt", "https://y.no"]], dep: 2 },
+  LIFE = {}, LIV = [{ w: "Blir født", s: ["hjelp", "finnes ikke"] }], fixAt = () => ["Fødselen er søknaden", "Slik"], getF = async () => SOL, depName = (i) => ["A", "B", "Digdep", "D", "Finansdepartementet"][i],
+  SOL = { read: "2026-12-29", state: [["Portal", "Skatteetaten", 0, "Slik", "https://x.no", "2026-01-01", "Finansdepartementet"], ["API", "Nav", 1, "", "", "2026-01-01", null]], common: [["ID-porten", "Tillit", "Trygt", "https://y.no"]], ministry: "Digdep", src: [] },
   T = { rows: [{ kind: 4, i: 0, dep: 7 }] }, X = { rows: [] },
   F = { rows: [{ name: "Skjema A", owner: "Etat", links: [null, "https://data/skjema/101"] }, { name: "Skjema B", owner: "Etat", links: [null, "https://data/skjema/102"] }] },
   surf = (id) => ({ tjenester: { rows: [{ dep: 1 }, { dep: 6 }] }, tvillingen: T, losninger: X, skjemaer: F })[id];
@@ -54,7 +54,7 @@ def test_each_class_is_said_with_what_we_know_of_its_use():
     assert all(r[0] for r in rows), "the number in the id is the place in the list: windows and the journey find it by that"
     assert [r[1:4] for r in rows] == [
         ["Prototyper", "Prototype, ikke i drift", 1], ["Fra KS", "Under utvikling", -1], ["Åpen kode", "Åpen kode", -1], ["Skjemaer", "I bruk", 6],
-        ["Systemer i kommunene", "I bruk", 6], ["Systemer i kommunene", "Ikke oppgitt", 6], ["Statens løsninger", "I bruk", 4], ["Datadeling i staten", "I bruk", 0],
+        ["Systemer i kommunene", "I bruk", 6], ["Systemer i kommunene", "Ikke oppgitt", 6], ["Statens løsninger", "I bruk", 4], ["Datadeling i staten", "I bruk", -1],
         ["Nasjonale fellesløsninger", "I bruk", 2], ["Prototyper", "Prototype, ikke i drift", 6]]
     assert own == twin == [3, 1, 1, 1, 1, 2, 1, 2], "the twin and the page of the solutions count the same"
 
