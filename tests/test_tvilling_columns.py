@@ -592,3 +592,30 @@ def test_a_barnehage_one_person_owns_has_no_name():
     if not (SRC / "samme-tid.js").is_file():
         pytest.skip("comes with a later part")
     assert '(q[0] === q[6] ? j : "")' in _code("samme-tid.js") and "Familiebarnehager og barnehager som én person eier, vises uten navn" in _code("kart-filter.js")
+
+
+def test_a_map_layer_the_build_lacks_cannot_be_chosen_and_comes_back_with_its_file():
+    """The menu follows ``missing`` in om.json. The menu and the lists are the page's own; only the functions around them are left out."""
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    layers, bar = (SRC / "kart-lag.js").read_text("utf-8"), (SRC / "kart-filter.js").read_text("utf-8")
+    own = layers[layers.index("const lagFile = (k) =>"): layers.index("function lagInfo() {")]
+    menu = layers[layers.index("const OVER = ["): layers.index("const NOLAG = new Set()")]
+    quick = bar[bar.index("const MQ = ["): bar.index("function mapBar() {")]
+    program = """const NVE = [], FD = [], KR = {kold: 1, ksmall: 1, kpop: 1}, HAZ4 = ["flood", "slide", "clay", "surge"], lagOrder = ["zone", "gear", "fish", "spawn", "min", "dep", "farm", "kold", "skole"];
+let ABOUT = {missing: []};
+""" + menu + quick + own + """
+const now = () => [OVER.map((g) => [g[0], ...g[1].map((l) => l[0])]), lagOrder.join(), MQ.map((q) => q[0]).join()], whole = JSON.stringify(now());
+dropLags(); const none = JSON.stringify(now()) === whole;
+ABOUT = null; dropLags(); const unread = JSON.stringify(now()) === whole;
+ABOUT = {missing: ["lag-farm.json", "lag-fish.json", "lag-spawn.json", "lag-dep.json", "lag-min.json", "lag-right.json", "krets-*.json", null].map((file) => ({file}))};
+dropLags(); console.log(JSON.stringify([none, unread, ...now()]));"""
+    done = run_node(program, timeout=30)
+    assert done.returncode == 0, done.stderr[-800:]
+    none, unread, groups, order, quick_ones = json.loads(done.stdout)
+    assert none and unread, "with nothing missing, or with om.json not read, the menu is whole"
+    assert [g for g in groups if g[0] == "Fisk og hav"] == [["Fisk og hav", "gear"]] and "Mineraler" not in [g[0] for g in groups] and ["Fare", "flood", "slide", "clay", "surge"] in groups
+    assert order == "zone,gear,skole" and quick_ones == "skole,bhg,brann,tilf,flood,slide,clay,surge"
+    boot = _code("om.js")
+    assert boot.index("ABOUT = await aboutFile;") < boot.index("dropLags();") < boot.index("U = surfaces()"), "before the first surface asks which layers it opens with"
+    assert "if (on && !ov(k)) return;" in _code("kart-filter.js") and 'k === "grid" && ov("kabel") &&' in _code("kart-filter.js") and "new Set(A.over.filter(ov))" in _code("tilstand.js")

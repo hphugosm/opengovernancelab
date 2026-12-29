@@ -846,6 +846,7 @@ function setDay() {
   }
   ABOUT = await aboutFile;
   if (ABOUT?.law_read_to) setToday(ABOUT.law_read_to);
+  dropLags();
   [WHEN, MIXED] = madeBy("data.json services", WHEN, MIXED);
   DEP = DATA.dep;
   CLOCK.money = DATA.money.years.map(String);

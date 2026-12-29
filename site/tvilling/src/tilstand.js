@@ -245,7 +245,7 @@ function recall(k) {
   const s = fresh();
   if (A.geo) s.gm = A.geo[0];
   if (A.over && !(k && Array.isArray(k.over))) {
-    s.over = new Set(A.over);
+    s.over = new Set(A.over.filter(ov));
     Object.assign(s, sets(s.over));
   }
   if (!k) return s;
