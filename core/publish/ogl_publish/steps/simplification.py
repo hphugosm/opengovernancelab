@@ -234,7 +234,7 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
     lane = {f["id"]: f["lane"] for f in findings}
     build.check_none("simplification: no proposal to clear away rests on a finding a guard has made a question", [(r["id"], i) for r in rows if r["lane"] == "clear" for i in r["findings"] if lane[i] == "ask"])
     document = {f["id"]: f["document_id"] for f in findings}
-    guards = {f["id"]: simple.NEVER_CLEARED & set(f["guards"]) for f in findings}
+    guards = {f["id"]: simple.NEVER_CLEARED & set(f["guards"]) | ({"foundation"} if f["document_id"] in simple.FOUNDATIONS else set()) for f in findings}
     build.check_none("simplification: what asks for a repeal is a question where a rule gives a right, is part of the constitution or is leaned on",
                      [(r["id"], name) for r in rows for name in asks_for_repeal(r, {document[i] for i in r["findings"] if guards[i]}, all(guards[i] <= {"right"} for i in r["findings"]))]
                      # The page never shows ``what`` of a sign of lane "clear" on a finding a guard has made a question. What speaks for and against is shown on every finding.

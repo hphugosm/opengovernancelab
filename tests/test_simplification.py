@@ -281,6 +281,14 @@ def test_no_text_of_a_proposal_speaks_of_repealing_a_rule_that_gives_a_right(tmp
     assert failed(built(tmp_path, proposal(sign_here, lane=lane, **{field: "Fjern begge."}))) == [REPEAL]
 
 
+def test_no_text_speaks_of_repealing_a_law_the_country_rests_on(tmp_path, sign_here, monkeypatch):
+    """One of the forty-one, also when no guard stands on it."""
+    monkeypatch.setattr(simple.Corpus, "guards", lambda *_: [])
+    assert failed(built(tmp_path / "a", proposal(sign_here, lane="settle", what="Fjern den."))) == []
+    monkeypatch.setattr(simple, "FOUNDATIONS", frozenset({LAW, REG}))
+    assert failed(built(tmp_path / "b", proposal(sign_here, lane="settle", what="Fjern den."))) == [REPEAL]
+
+
 def test_one_form_of_a_repeal_is_allowed_in_a_question():
     """It names each rule that gives a right, and says that the right is weighed on its own first."""
     a, b = "forskrift:1968-02-01-3641", "forskrift:1952-08-22-5"
