@@ -183,7 +183,9 @@ function protoDraw() {
         el(
           "div",
           { class: "ppd" },
-          b.know.map((c) => el("span", { class: st >= (fresh ? 2 : 1) ? "on" : "" }, el("b", {}, KNOWN[c][0]), fresh ? null : el("small", {}, KNOWN[c][1]))),
+          b.know.map((c) =>
+            el("span", { class: st >= (fresh ? 2 : 1) ? "on" : "" }, el("b", {}, KNOWN[c][0]), fresh ? null : el("small", {}, KNOWN[c][1])),
+          ),
         ),
         el("h4", {}, done ? "Organene er i gang" : "Organene som står klare"),
         el(

@@ -1412,7 +1412,9 @@ function draw(now) {
 }
 /* The line round a row, d points outside it: a rectangle where the row is a part of a bar, else a circle */
 const edge = (p, d) =>
-  p.bar ? g.rect(p.x - p.bar[0] / 2 - d, p.y - p.bar[1] / 2 - d, Math.max(0.6, p.bar[0] + 2 * d), p.bar[1] + 2 * d) : g.arc(p.x, p.y, p.r + d, 0, 7);
+  p.bar
+    ? g.rect(p.x - p.bar[0] / 2 - d, p.y - p.bar[1] / 2 - d, Math.max(0.6, p.bar[0] + 2 * d), p.bar[1] + 2 * d)
+    : g.arc(p.x, p.y, p.r + d, 0, 7);
 const timedLit = (r) => !A.notime && !A.yearly && !A.only && A.views[S.view][1] !== "calendar" && A.views[S.view][1] !== "stack" && lit(r);
 const wake = () => {
   if (!raf) raf = requestAnimationFrame(draw);

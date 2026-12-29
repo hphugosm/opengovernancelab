@@ -26,6 +26,8 @@ const $ = (i) => document.getElementById(i),
     e.append(...k.flat(3).filter((x) => x != null && x !== false));
     return e;
   },
+  /* The language of words quoted from a law. On the English page the ones known are changed one by one, and a quotation must not be: it stands in Norwegian unless all of it has an English draft. */
+  langOf = (t) => (EN && !Object.hasOwn(WORDS, (t || "").trim()) ? "nb" : null),
   /* A number in words. One that is not nought is never written as "0": what is too small for the decimals asked for, gets one figure of its own (0,03). */
   nf = (n, d = 0) => {
     const w = n.toLocaleString(LOC, { maximumFractionDigits: d });

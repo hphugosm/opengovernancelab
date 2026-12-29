@@ -46,16 +46,7 @@ function hist() {
   lg.globalAlpha = 1;
   if (n) {
     let mx = 1;
-    const F = S.focus.size ? new Set(focus().flatMap(actOf)) : null,
-      src = A.only
-        ? A.rows.filter(
-            (r) =>
-              (!F || F.has(r)) &&
-              S.kinds.has(r.kind) &&
-              (S.dep === "" || r.dep === +S.dep) &&
-              (!S.q || r.name.toLowerCase().includes(S.q.toLowerCase())),
-          )
-        : vis;
+    const src = A.only ? found : vis;
     for (const r of src)
       for (const d of r.hits)
         if (d >= a0 && d <= b0) {
@@ -410,7 +401,7 @@ function mark() {
   $("play").parentElement.hidden = waiting();
   next();
   sign2($("play"), playing ? "pause" : "play", playing ? "Pause" : S.t < S.to && S.t > S.from ? "Fortsett" : "Spill av");
-  const n = vis.reduce((n, r) => n + (lit(r) && !r.still ? 1 : 0), 0),
+  const n = vis.reduce((n, r) => n + (changedIn(r) ? 1 : 0), 0),
     dated = vis.filter((r) => r.wait && r.due != null).length;
   $("now").setAttribute("aria-live", playing ? "off" : "polite"); // not three times a second in the ear of the one who listens
   $("now").replaceChildren(
@@ -435,10 +426,10 @@ function mark() {
                   ? dated
                     ? nf(dated) + " lovforslag har en dato foran seg"
                     : ""
-                : nf(n - (A.only ? vis.filter((r) => r.wait).length : 0)) +
-                  (ahead()
-                    ? " endringer fram til " + short(S.to)
-                    : (A.only ? " endringer" : " av " + nf(vis.length) + " berørt") + " siden " + short(S.from)),
+                  : nf(n - (A.only ? vis.filter((r) => r.wait).length : 0)) +
+                    (ahead()
+                      ? " endringer fram til " + short(S.to)
+                      : (A.only ? " endringer" : " av " + nf(vis.length) + " berørt") + " siden " + short(S.from)),
   );
   $("glyph").hidden = A.views[S.view][1] !== "map";
   if ($("glyph").dataset.k !== S.glyph) {

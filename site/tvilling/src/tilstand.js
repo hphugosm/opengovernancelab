@@ -30,6 +30,7 @@ const lit = (r) =>
     ahead()
       ? r.wait || r.hits.some((h) => h >= S.from && h <= S.to)
       : A.notime || r.still || A.yearly || r.wait || r.hits.some((h) => h >= S.from && h <= S.t),
+  changedIn = (r) => lit(r) && !r.still, // a row without a date is drawn bright, but nothing says it has changed
   weight = (r) => (A.weight ? A.weight(r, S.t) : 1);
 /* What the reader has set is kept in this browser: for each surface its choices, picture, columns and ticked rows, and which surface was open. A period with a name is kept by its name, so "the last 12 months" stays the last 12. */
 const STORE = "lovgraf.tvilling-valg",
@@ -592,20 +593,32 @@ function apply() {
   base = A.rows.filter((r) => through(r));
   narrow();
 }
+/* What a search looks in: the name of a row, its field and whom it is for, and the services a solution or a life event belongs to */
+let bySlug = null;
+const servicesOf = (r) => {
+    if (r.liv == null) return (r.base2 || []).map((i) => DATA.services[i][0]);
+    bySlug ||= new Map(DATA.services.map((s) => [s[4], s[0]]));
+    return r.e.s.map((s) => bySlug.get(s));
+  },
+  wordsIn = (r) => {
+    const L = [r.name, r.area, r.who, r.e?.k, ...servicesOf(r)].filter(Boolean);
+    return (EN ? [...L, ...L.map(asShown)] : L).join("\n").toLowerCase();
+  },
+  // Every word has to be there, in any order
+  finder = (q) => {
+    const W2 = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return (r) => {
+      if (!W2.length) return true;
+      const t = wordsIn(r);
+      return W2.every((w) => t.includes(w));
+    };
+  };
+let found = []; // the rows after the search and what is pressed at left, before the period
 function narrow(jump) {
-  const q = S.q.toLowerCase();
-  const F = S.focus.size ? new Set(focus().flatMap(actOf)) : null;
-  vis = base.filter(
-    (r) =>
-      (!F || F.has(r)) &&
-      (!q ||
-        (EN ? asShown(r.name) + " " + r.name : r.name).toLowerCase().includes(q) ||
-        (r.area || "").toLowerCase().includes(q) ||
-        (r.who || "").toLowerCase().includes(q)) &&
-      (S.only !== "lit" || lit(r)) &&
-      (S.only !== "checked" || checked.has(r.id)) &&
-      (!A.only || lit(r)),
-  );
+  const F = S.focus.size ? new Set(focus().flatMap(actOf)) : null,
+    has = finder(S.q);
+  found = base.filter((r) => (!F || F.has(r)) && has(r));
+  vis = found.filter((r) => (S.only !== "lit" || changedIn(r)) && (S.only !== "checked" || checked.has(r.id)) && (!A.only || lit(r)));
   sorted();
   figures();
   layout(jump);
@@ -634,6 +647,7 @@ function sorted() {
     return (S.desc ? -d : d) || (A.id === "tvillingen" ? b.size - a.size : 0) || a.name.localeCompare(b.name, "nb");
   });
 }
+/* The figures count the rows that are chosen. Where only the period is shown, they count the changes in it themselves, and their line goes over all the years. */
 function figures() {
   figures.t = S.t;
   $("kpis").replaceChildren(
@@ -641,7 +655,7 @@ function figures() {
       ? folkKpis()
       : A.id === "min" && !A.codes
         ? deskKpis()
-        : A.kpis(base, A.clk === "life" ? { ...S, ...S.own, t: Math.min(S.own.to, TODAY) } : S)
+        : A.kpis(A.only ? found : vis, A.clk === "life" ? { ...S, ...S.own, t: Math.min(S.own.to, TODAY) } : S)
     )
       .filter((x) => x[0] !== "0")
       .map(([v, w, a, c, at]) => {

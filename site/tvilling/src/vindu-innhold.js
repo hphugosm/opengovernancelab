@@ -363,7 +363,7 @@ const WT2 = {
                   el(
                     "div",
                     { class: "says" },
-                    el("p", {}, p[0]),
+                    el("p", { lang: langOf(p[0]) }, p[0]),
                     el(
                       "p",
                       { class: "soft" },
@@ -605,7 +605,7 @@ const WT2 = {
                 "section",
                 { class: "card" },
                 el("h3", {}, "Slik står det nå"),
-                s ? parBox(L, s, hq) : [el("blockquote", {}, r.q), out(url, "Åpne stedet")],
+                s ? parBox(L, s, hq) : [el("blockquote", { lang: langOf(r.q) }, r.q), out(url, "Åpne stedet")],
               ),
               el(
                 "section",
@@ -620,8 +620,8 @@ const WT2 = {
                   ? el(
                       "div",
                       { class: "diff" },
-                      el("p", {}, el("span", { class: "soft" }, "Nå: "), el("del", {}, r.was || r.q)),
-                      el("p", {}, el("span", { class: "soft" }, "Nytt: "), el("ins", {}, r.b)),
+                      el("p", {}, el("span", { class: "soft" }, "Nå: "), el("del", { lang: langOf(r.was || r.q) }, r.was || r.q)),
+                      el("p", {}, el("span", { class: "soft" }, "Nytt: "), el("ins", { lang: langOf(r.b) }, r.b)),
                     )
                   : null,
               ),
@@ -632,7 +632,7 @@ const WT2 = {
                 "section",
                 { class: "card" },
                 el("h4", {}, a[0] + " " + (a[1] || "")),
-                el("blockquote", {}, a[2]),
+                el("blockquote", { lang: langOf(a[2]) }, a[2]),
                 el(
                   "div",
                   { class: "acts" },
@@ -659,7 +659,7 @@ const WT2 = {
                   ),
                   el("h3", {}, "Klar til å lime inn i et utkast"),
                 ),
-                el("blockquote", {}, e[2]),
+                el("blockquote", { lang: langOf(e[2]) }, e[2]),
                 e[3] ? el("p", {}, e[3]) : null,
               ]
             : [el("p", { class: "soft" }, "KI har ikke skrevet en ferdig endringstekst for denne."), e[3] ? el("p", {}, e[3]) : null],
@@ -954,12 +954,17 @@ const WT2 = {
             el(
               "div",
               { class: "cards" },
-              el("section", { class: "card" }, el("h3", {}, "Slik står det nå"), s ? parBox(L, s, r.q) : el("blockquote", {}, r.q)),
+              el(
+                "section",
+                { class: "card" },
+                el("h3", {}, "Slik står det nå"),
+                s ? parBox(L, s, r.q) : el("blockquote", { lang: langOf(r.q) }, r.q),
+              ),
               el(
                 "section",
                 { class: "card aib" },
                 el("div", { class: "aih" }, kib(...Z.mark.slice(1)), el("h3", {}, r.b ? "Forslag" : "Kan stå som den er")),
-                r.b ? el("p", {}, r.b) : null,
+                r.b ? el("p", { lang: langOf(r.b) }, r.b) : null,
                 r.pro ? el("p", {}, el("b", {}, "For: "), r.pro) : null,
                 r.con ? el("p", {}, el("b", {}, "Mot: "), r.con) : null,
                 r.prot ? el("p", {}, el("b", {}, "Verner: "), r.prot) : null,
