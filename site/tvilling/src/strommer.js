@@ -669,6 +669,7 @@ function sixSurfaces() {
         },
         { h: "Står under", n: 1, v: (r) => (r.chap ? null : r.size), f: (r) => (r.chap ? "–" : nf(r.size)) },
         { h: "Sist endret", n: 1, v: (r) => r.changed, f: (r) => (r.changed == null ? "–" : say(r.changed)) },
+        ...solTab(),
         SOURCE,
       ],
       sort: 1,

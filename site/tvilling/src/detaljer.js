@@ -170,9 +170,13 @@ function body2(r, whole, A, A1) {
         : el(
             "button",
             { type: "button", class: "pri", onclick: () => openWin(r) },
-            { law: "Les teksten", form: "Se hele skjemaet", formid: "Se hele skjemaet", sol: "Se løsningen", feil: "Se hele feilen" }[
-              specOf(r).t
-            ] || "Se alle detaljer",
+            {
+              law: "Les teksten",
+              form: "Se hele skjemaet",
+              formid: "Se hele skjemaet",
+              sol: "Se alt om løsningen",
+              feil: "Se hele feilen",
+            }[specOf(r).t] || "Se alle detaljer",
           ),
       r.links[1]
         ? out(
@@ -183,7 +187,9 @@ function body2(r, whole, A, A1) {
                 ? "GitHub"
                 : /ksdigital/.test(r.links[1])
                   ? "KS Digital"
-                  : "Kilden",
+                  : r.links[1] === ALTR
+                    ? "Altinns register"
+                    : "Kilden",
           )
         : null,
       r.links[0]?.includes("ssb") ? out(r.links[0], "SSB") : null,

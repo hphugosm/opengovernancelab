@@ -100,6 +100,7 @@ class Web:
         file = self.cache / name if self.cache else None
         if file and file.is_file():
             return file.read_bytes()
+        time.sleep(self.pauses.get(urlsplit(address).netloc, 0))
         body = patiently(address, {**NAME, **(headers or {})}, patience)
         if file:
             file.parent.mkdir(parents=True, exist_ok=True)
