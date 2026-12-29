@@ -374,4 +374,4 @@ def test_what_is_around_a_person_is_said_as_what_may_come():
 def test_a_law_with_a_section_without_words_can_be_read_in_full():
     """662 of the texts have one: the whole law gave way at it."""
     code = (SRC / "reise.js").read_text("utf-8")
-    assert 'prose = (t) => (t || "").split(' in code and 'const L = (t || "").split(' in code
+    assert 'prose = (t, s) => (t || "").split(' in code and 'const L = (t || "").split(' in code

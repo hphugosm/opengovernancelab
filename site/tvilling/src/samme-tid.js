@@ -1474,7 +1474,7 @@ function navMark() {
       );
       if (on && has) {
         b.setAttribute("aria-haspopup", "dialog");
-        b.title = "Trykk en gang til for å filtrere " + w;
+        b.title = "Trykk en gang til for å filtrere " + asShown(w);
       } else {
         b.removeAttribute("aria-haspopup");
         b.removeAttribute("title");

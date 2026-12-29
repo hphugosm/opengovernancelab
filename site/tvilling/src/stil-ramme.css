@@ -1477,6 +1477,9 @@ dialog::backdrop {
 #rows.sx .nm {
   box-shadow: 9px 0 12px -10px #000a;
 }
+#rows.sr .ac {
+  box-shadow: -9px 0 12px -10px #000a;
+}
 #rows td.nm > div {
   display: flex;
   align-items: center;

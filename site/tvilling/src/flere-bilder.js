@@ -884,11 +884,7 @@ function drawStream() {
     const byK = new Set((A.only ? base : vis).map((r) => r.kind)).size > 1 && A.kinds.length > 1,
       key = (r) => (byK ? r.kind : A.area ? A.area(r) : r.dep),
       cnt = new Map(),
-      qq = S.q.toLowerCase(),
-      FF = S.focus.size ? new Set(focus().flatMap(actOf)) : null,
-      R = (A.only ? base.filter((r) => (!qq || r.name.toLowerCase().includes(qq)) && (!FF || FF.has(r))) : vis).filter(
-        (r) => r.hits.length && !r.side,
-      );
+      R = (A.only ? found : vis).filter((r) => r.hits.length && !r.side);
     const yrs = (S.to - S.from) / 365.25 > 4,
       b0 = new Date(T0 + S.from * 864e5),
       b1 = new Date(T0 + S.to * 864e5),

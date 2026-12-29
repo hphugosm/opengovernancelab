@@ -415,7 +415,17 @@ function kommuneSurface() {
           home = rows.find((r) => r.id === HOME),
           v = L.map((r) => val(r)).filter((z) => z != null);
         return [
-          [fmt(mid(L, y)), (x.level === "b" ? "midt i bydelene i " : "midt i landet i ") + y, x.years.map((z) => mid(L, z)), "law", q],
+          [
+            fmt(mid(L, y)),
+            (L.length < rows.filter((r) => r.level === x.level).length
+              ? "midt i utvalget i "
+              : x.level === "b"
+                ? "midt i bydelene i "
+                : "midt i landet i ") + y,
+            x.years.map((z) => mid(L, z)),
+            "law",
+            q,
+          ],
           [nf(v.length) + " av " + nf(L.length), x.level === "b" ? "bydeler har tall" : "kommuner har tall", null, "law"],
           home && home.level === x.level
             ? [fmt(val(home)), home.name + " i " + y, x.years.map((z) => val(home, x.id, z) ?? mid(L, z)), "svc", q]

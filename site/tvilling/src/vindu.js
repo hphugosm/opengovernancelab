@@ -87,7 +87,7 @@ function parBox(L, s, q, h = "h4") {
       s[5] ? el("span", { class: "tg" }, "Opphevet") : null,
       out(ldUrl(L, s[0]), "Lovdata"),
     ),
-    ...linesOf(s[2]).map((t) => el("p", {}, marked(t, q))),
+    ...linesOf(s[2]).map((t) => el("p", { lang: s.no ? null : langOf(t) }, marked(t, q))),
     s.no
       ? el(
           "details",
@@ -127,7 +127,7 @@ function refBox(ref, note, start, q) {
     );
   if (!k) {
     b.replaceChildren(
-      ...(q ? [el("blockquote", {}, q)] : []),
+      ...(q ? [el("blockquote", { lang: langOf(q) }, q)] : []),
       url ? out(url, "Åpne kilden") : el("p", { class: "soft" }, "Vi har ikke teksten."),
     );
     return d;

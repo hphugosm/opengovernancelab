@@ -43,7 +43,7 @@ function sixSurfaces() {
               null,
             ],
             [
-              w >= 1e6 ? nf(w / 1e6, 1) + " mill. ord" : nf(w) + " ord",
+              w >= 1e6 ? nf(w / 1e6, 1) + " mill. ord" : w ? nf(w) + " ord" : "0",
               "i disse lovene og forskriftene. Det tar " +
                 (w / 200 / 60 >= 75 ? nf(w / 200 / 60 / 37.5) + " arbeidsuker" : nf(Math.max(1, w / 200 / 60)) + " timer") +
                 " å lese med 200 ord i minuttet",
@@ -221,11 +221,11 @@ function sixSurfaces() {
     ],
     group: (r) => (S && A.views[S.view][1] === "bars" ? depName(r.dep) : TY[r.kind][0]),
     facts: (r) => [
-      ["Slik står det", el("q", {}, r.q)],
+      ["Slik står det", el("q", { lang: langOf(r.q) }, r.q)],
       ["Hva er galt", r.wrong],
       ["Hvorfor det betyr noe", r.why],
       ["Forslag til retting", r.fix],
-      ...(r.b ? [["Ny tekst", el("q", {}, r.b)]] : []),
+      ...(r.b ? [["Ny tekst", el("q", { lang: langOf(r.b) }, r.b)]] : []),
       ["Ansvarlig", depName(r.dep)],
     ],
     lists: (r) => (r.doc ? [["Regelen", [r.doc]]] : []),
@@ -340,9 +340,9 @@ function sixSurfaces() {
     ],
     group: (r) => depName(r.dep),
     facts: (r) => [
-      ["Slik står det", el("q", {}, r.q)],
+      ["Slik står det", el("q", { lang: langOf(r.q) }, r.q)],
       ["Hva saken er", r.eff],
-      ...(r.b ? [["Forslag", el("q", {}, r.b)]] : [["Hva den verner", r.prot]]),
+      ...(r.b ? [["Forslag", el("q", { lang: langOf(r.b) }, r.b)]] : [["Hva den verner", r.prot]]),
     ],
     lists: (r) => (r.doc ? [["Regelen", [r.doc]]] : []),
     mark: [
@@ -419,7 +419,12 @@ function sixSurfaces() {
     kindLabel: "Hvordan det sendes inn",
     noDep: 1,
     kpis: (rows) => [
-      [nf(rows.reduce((n, r) => n + r.hours, 0) / 1e6, 1) + " mill. timer", "bruker næringslivet på skjemaene i året", null, "form"],
+      [
+        ((h) => (h < 1e5 ? nf(h) + " timer" : nf(h / 1e6, 1) + " mill. timer"))(rows.reduce((n, r) => n + r.hours, 0)),
+        "bruker næringslivet på skjemaene i året",
+        null,
+        "form",
+      ],
       [nf(rows.length), "skjemaer i utvalget", null, "law"],
       [nf(rows.filter((r) => r.kind).length), "kan sendes på papir", null, "svc"],
     ],
@@ -501,13 +506,21 @@ function sixSurfaces() {
         color: HUE[k % 16],
         laws: L.filter((r) => r.kind === 0).length,
         regs: L.filter((r) => r.kind === 1).length,
-        svcs: L.filter((r) => r.kind === 3).length,
+        svcs: V.rows.filter((r) => r.dep === m.d).length,
         fte: m.f[fy.at(-1)],
         faults: fOf(m.d),
         links: [null, m.c[0]?.[4] || null],
         to: "dep-" + slug(DEP[m.d]),
       };
     });
+  /* The services of a ministry are those the surface "Tjenester" gives it, so that both say the same number. One the twin has is that row; the state's own are not there. */
+  const inTwin = new Map(docs.filter((r) => r.kind === 3).map((r) => [DATA.docs[r.i][4].split(":")[1], r])),
+    servicesFor = (dep) =>
+      V.rows.flatMap((r, k) =>
+        r.dep !== dep
+          ? []
+          : inTwin.get(DATA.services[k][4]) || { ...r, kind: 3, color: "svc", hits: [], changed: null, size: 0, places: null },
+      );
   const departement = {
     ...still,
     id: "departement",
@@ -520,7 +533,12 @@ function sixSurfaces() {
     noDep: 1,
     noKind: 1,
     kpis: (rows) => [
-      [bn2(rows.reduce((n, r) => n + r.m.w, 0)), bY("går gjennom departementene i {Y}"), null, "out"],
+      [
+        rows.length ? bn2(rows.reduce((n, r) => n + r.m.w, 0)) : "0",
+        rows.length < deps.length ? bY("går gjennom departementene i utvalget i {Y}") : bY("går gjennom departementene i {Y}"),
+        null,
+        "out",
+      ],
       ...((F) =>
         F.length
           ? [
@@ -611,7 +629,7 @@ function sixSurfaces() {
   };
   const single = deps.map((d) => {
     const m = d.m,
-      L = docs.filter((r) => r.dep === m.d),
+      L = [...docs.filter((r) => r.dep === m.d && r.kind !== 3), ...servicesFor(m.d)],
       ch = m.c.map((c, k) => ({
         id: "c" + m.d + "-" + k,
         name: c[1],
@@ -689,8 +707,8 @@ function sixSurfaces() {
               [bY("{Y-1}"), bn2(r.b)],
               ["Endring", r.b ? sg(growth(r.b, r.w), 1) + " %" : bY("Nytt i {Y}")],
             ]
-          : T.facts(r),
-      lists: (r) => (r.chap ? [] : T.lists(r)),
+          : (r.giver ? V : T).facts(r),
+      lists: (r) => (r.chap ? [] : (r.giver ? V : T).lists(r)),
       actions: [
         ...m.k.map((q, k) => ({
           id: "valg" + k,

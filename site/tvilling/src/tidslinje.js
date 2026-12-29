@@ -46,16 +46,7 @@ function hist() {
   lg.globalAlpha = 1;
   if (n) {
     let mx = 1;
-    const F = S.focus.size ? new Set(focus().flatMap(actOf)) : null,
-      src = A.only
-        ? A.rows.filter(
-            (r) =>
-              (!F || F.has(r)) &&
-              S.kinds.has(r.kind) &&
-              (S.dep === "" || r.dep === +S.dep) &&
-              (!S.q || r.name.toLowerCase().includes(S.q.toLowerCase())),
-          )
-        : vis;
+    const src = A.only ? found : vis;
     for (const r of src)
       for (const d of r.hits)
         if (d >= a0 && d <= b0) {
@@ -406,7 +397,7 @@ function mark() {
   keep();
   next();
   sign2($("play"), playing ? "pause" : "play", playing ? "Pause" : S.t < S.to && S.t > S.from ? "Fortsett" : "Spill av");
-  const n = vis.reduce((n, r) => n + (lit(r) && !r.still ? 1 : 0), 0);
+  const n = vis.reduce((n, r) => n + (changedIn(r) ? 1 : 0), 0);
   $("now").replaceChildren(
     el("b", {}, A.measures ? A.yr(S.t) : A.yearly ? iso(S.t).slice(0, 4) : say(S.t)),
     A.clk === "work"
