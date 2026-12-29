@@ -730,7 +730,8 @@ function sixSurfaces() {
                 go: [
                   "Se feilene",
                   () => {
-                    store.s.feil = { ...(store.s.feil || {}), dep: DEP[m.d] };
+                    store.s.feil = { dep: DEP[m.d], desc: true };
+                    open.keep = 1;
                     location.hash = "feil";
                   },
                 ],

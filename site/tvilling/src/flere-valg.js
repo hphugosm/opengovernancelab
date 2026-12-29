@@ -354,7 +354,7 @@ function drawLab() {
   const on = A.views[S.view][1] === "draft";
   $("lab").hidden = !on;
   if (!on) return;
-  const r = sel && sel.q ? sel : vis.find((x) => x.kind === 0) || vis[0],
+  const r = sel && sel.q ? sel : vis[0], // the one that stands first in the table
     B2 = $("lab");
   if (!r) {
     B2.replaceChildren(el("p", { class: "soft" }, "Ingen regler i utvalget."));
