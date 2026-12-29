@@ -111,24 +111,6 @@ def test_a_draft_is_found_by_the_norwegian_words_and_never_shown_for_other_words
         english.write_laws(put.__setitem__, {}, {}, {**drafts, "review_status": "reviewed"})
 
 
-def test_every_file_of_drafts_says_itself_that_ai_made_it(tmp_path):
-    assert english.read_laws(tmp_path) is None
-    folder = tmp_path / "en" / "law"
-    folder.mkdir(parents=True)
-    marks = {"generated_by": "x", "review_status": "unreviewed"}
-    (folder / "1.json").write_text(json.dumps({**marks, "law": {"a": ["", "One"]}}), "utf-8")
-    (folder / "2.json").write_text(json.dumps({**marks, "law": {"b": ["", "Two"]}, "beside": {"Feil": "Error"}}), "utf-8")
-    held = english.read_laws(tmp_path)
-    assert held and held["law"] == {"a": ["", "One"], "b": ["", "Two"]} and held["beside"] == {"Feil": "Error"} and held["review_status"] == "unreviewed"
-    (folder / "3.json").write_text(json.dumps({"generated_by": "x", "law": {}}), "utf-8")
-    with pytest.raises(ValueError, match="3.json"):
-        english.read_laws(tmp_path)
-
-
-def test_the_drafts_that_are_here_carry_their_marks():
-    english.read_laws(SITE)
-
-
 def test_the_warning_is_in_sight_while_a_law_is_read():
     """An open window covered the line on a phone: it begins under it, and what lies behind is dimmed, but not the line."""
     style, code = (SITE / "src" / "stil-sprak.css").read_text("utf-8"), (SITE / "src" / "sprak.js").read_text("utf-8")

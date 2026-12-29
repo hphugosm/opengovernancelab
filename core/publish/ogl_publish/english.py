@@ -175,25 +175,9 @@ def change(site: Path) -> Callable[[str, str], str]:
     return part
 
 
-DRAFTS = "law"  # site/tvilling/en/law/*.json: the laws in English, and the longer texts beside them
-
-
 def mark_of(title: str | None, text: str | None) -> str:
     """What a translation is kept under: the Norwegian words themselves. When a law changes, its old translation is no longer found."""
     return hashlib.sha256(f"{title or ''}\n{text or ''}".encode()).hexdigest()[:12]
-
-
-def read_laws(site: Path) -> dict[str, Any] | None:
-    """All the files with drafts as one. Each has to say itself that AI made it and that nobody has checked it. None where there is no draft."""
-    every: dict[str, Any] = {"generated_by": "", "review_status": "unreviewed", "law": {}, "beside": {}}
-    for path in sorted((site / "en" / DRAFTS).glob("*.json")):
-        held = json.loads(path.read_text("utf-8"))
-        if held.get("review_status") != "unreviewed" or not held.get("generated_by"):
-            raise ValueError(f"en/{DRAFTS}/{path.name} does not say that AI made it and that nobody has checked it")
-        every["generated_by"] = held["generated_by"]
-        for part in ("law", "beside"):
-            every[part].update(held.get(part) or {})
-    return every if every["generated_by"] else None
 
 
 def write_laws(put: Callable[[str, Any], None], documents: dict[str, dict[str, Any]], shard: dict[str, int], drafts: dict[str, Any] | None) -> tuple[int, int] | None:
@@ -202,7 +186,7 @@ def write_laws(put: Callable[[str, Any], None], documents: dict[str, dict[str, A
     if not drafts:
         return None
     if drafts.get("review_status") != "unreviewed" or not drafts.get("generated_by"):
-        raise ValueError(f"en/{DRAFTS} does not say that AI made it and that nobody has checked it")
+        raise ValueError("the laws in English do not say that AI made it and that nobody has checked it")
     held: list[dict[str, Any]] = [{} for _ in range(max(shard.values(), default=-1) + 1)]
     found = of = 0
     for k, law in documents.items():
