@@ -1167,7 +1167,7 @@ function moreViews() {
   add2("kommune", [], ["weave", "calc", "cross"]);
   add2("simnorge", [], ["weave", "calc", "cross"]);
   // The journey goes on every surface that has rows of the graph. SIM Norge has levers and goals, and no rows to travel between.
-  for (const u of U) if (u.id !== "simnorge") u.views.push(["Reisen", "reise", ""]);
+  for (const u of U) if (u.id !== "simnorge" && u.id !== "borgerreisen") u.views.push(["Reisen", "reise", ""]);
   const sim = surf("simnorge");
   sim.views.splice(1, 0, ["Problemene", "ills", ""]);
   sim.views.push(["Arbeidet", "work", "", "work"]);

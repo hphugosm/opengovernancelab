@@ -154,7 +154,7 @@ function protoDraw() {
           el(
             "div",
             { class: "wide" },
-            el("b", {}, hm(b.forms * formMid()), el("i", {}, " → "), el("em", {}, hm(formMid()))),
+            el("b", {}, hm(b.forms * formMin()), el("i", {}, " → "), el("em", {}, hm(formMin()))),
             el("small", {}, "Tid med skjemaer"),
           ),
         ),

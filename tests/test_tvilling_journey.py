@@ -55,7 +55,7 @@ console.log(JSON.stringify([a.length, [..."lsk"].map((t) => a.some((x) => x[0] =
 
 def test_the_journey_is_a_choice_on_every_surface_with_rows_and_marks_what_ai_tied():
     pictures = (SRC / "flere-bilder.js").read_text("utf-8")
-    assert 'if (u.id !== "simnorge") u.views.push(["Reisen", "reise", ""]);' in pictures
+    assert 'if (u.id !== "simnorge" && u.id !== "borgerreisen") u.views.push(["Reisen", "reise", ""]);' in pictures
     rooms = (SRC / "reise-rom.js").read_text("utf-8")
     assert 'L.push("Stiplet: KI har koblet dem");' in rooms and "x.way ? [2, 7] : x.ki ? [9, 6] : []" in rooms and "hot.ki || hot.way ? [10, 6] : []" in rooms.replace("(hot.ki || hot.way)", "hot.ki || hot.way")
     assert '" KI har koblet dem. Ikke validert."' in rooms
@@ -102,7 +102,7 @@ def test_a_life_is_marked_as_thought_up_and_a_later_year_never_borrows_todays_co
     code = (SRC / "liv.js").read_text("utf-8")
     assert "KI har diktet opp personen." in code and "Et tenkt menneske: " in (SRC / "liv-elv.js").read_text("utf-8")
     assert 'was = y === LIFE.y ? "" : ", i dag"' in code
-    assert "på det meste, for ikke alle møter alle" in code and "Forslag fra KI. Loven må tillate at de deler." in code
+    assert "Fra ett organ til det neste, på det meste." in (SRC / "borger.js").read_text("utf-8") and "Forslag fra KI. Loven må tillate at de deler." in code
 
 
 def test_the_figures_on_the_square_are_the_whole_country():
@@ -136,7 +136,7 @@ def test_every_service_of_a_life_says_what_it_asks_and_every_event_has_a_way_out
 def test_the_burden_counts_what_is_instead_of_each_other_once():
     """Two forms that are instead of each other are one. What is said again and what is checked twice is counted from what the services ask for."""
     program = "const SIX = {skjema: [[0, 0, 0, 0, 10], [0, 0, 0, 0, 30], [0, 0, 0, 0, 20], [0, 0, 0, 0, null]]}, nf = String, KNOWN = {P: 1, I: 1}, ASKS = {a: 's1PI', b: 's1P', c: 'sP', d: 'sPI', e: 't', f: 'k'};\n" + _part(
-        "liv-byrde.js", "const BURD = ", "  hostOf = ").rstrip().rstrip(",") + """;
+        "liv-byrde.js", "const /* The middle time", "  hostOf = ").rstrip().rstrip(",") + """;
 const at = {a: 'Nav', b: 'Nav', c: 'Kommunen', d: 'Nav'};
 console.log(JSON.stringify([formMin(), loadOf(['a', 'b', 'c', 'd', 'e', 'f'], (s) => at[s])]));"""
     middle, load = _run(program)
@@ -162,3 +162,13 @@ console.log(JSON.stringify([at({}), at({other: 15}), at({other: 31}), at({other:
     assert unsent["pleie"][0] == "vurder" and teen["omsorg"][0] == "nei" and alone_wish["koord"][0] == "nei"
     assert plain["hjelp"][0] == "vurder", "what must be judged is never said to be met"
     assert "Barnet er tenkt, og ingenting blir sendt eller lagret." in code and "localStorage" not in code
+
+
+def test_borgerreisen_is_one_table_with_what_two_boards_had():
+    """The owner on 29 December 2026: the two boards are one table, on a surface of its own."""
+    code = (SRC / "borger.js").read_text("utf-8")
+    heads = set(re.findall(r'(?:h: |num\(\s*|many\(\s*)"([^"]+)"', code))
+    assert {"Alder", "I året", "Skjemaer", "Koordineringer", "Oppgis på nytt", "Sjekkes dobbelt", "Byrde for én", "Byrde i året", "Timer i året", "Forslaget", "Prototype",
+            "Takt", "I det nå", "Blir i, år", "Organer", "Overleveringer i året", "Tjenester", "Lover og forskrifter", "Feil funnet av KI", "Om 30 år"} <= heads
+    assert '["Borgerreisen", ["borgerreisen"]],' in (SRC / "pyramide.js").read_text("utf-8")
+    assert "if (LIFE) U.push(lifeSurface());" in (SRC / "om.js").read_text("utf-8"), "without the numbers there is no button that leads nowhere"

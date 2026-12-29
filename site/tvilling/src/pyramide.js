@@ -1152,13 +1152,17 @@ async function route() {
   if (h.startsWith("v-")) {
     try {
       const o = await unpack64(h);
+      if (o.i === "borgerreisen") await lifeReady();
       if (!A) open(o.i);
       putView(o);
     } catch {
       open("tvillingen");
       toast("Lenken til visningen virker ikke. Be om å få den på nytt.");
     }
-  } else open(h);
+  } else {
+    if (h === "borgerreisen") await lifeReady();
+    open(h);
+  }
 }
 /* ---- the menus ---- */
 function viewsMenu() {
@@ -1947,10 +1951,11 @@ const fit = new ResizeObserver(() => {
     if (A) layout(true);
   }
 });
-/* ---- The six surfaces of the prototype: Tvillingen, Lovverk, Tjenester, Departement, Kommune and SIM Norge. A surface may have parts. Every part is a surface to the
+/* ---- The surfaces: Tvillingen, Borgerreisen, Lovverk, Tjenester, Departement, Kommune and SIM Norge. A surface may have parts. Every part is a surface to the
    frame, so each keeps its own choices. ---- */
 const NAV = [
     ["Tvillingen", ["tvillingen"]],
+    ["Borgerreisen", ["borgerreisen"]],
     ["Lovverk", ["lover", "lovendringer", "stortinget", "feil", "lovlab"]],
     ["Tjenester", ["tjenester", "skjemaer", "losninger"]],
     ["Forvaltningen", ["departement"]],

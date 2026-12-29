@@ -478,6 +478,7 @@ function cell(c, r, top) {
   if (c.multi && v === "Vet ikke") return el("td", { class: "none" }, v);
   if (v == null || v === "–" || v === "") return el("td", { class: c.t === "num" || c.t === "day" ? "num none" : "none" }, "–");
   if (u) return el("td", {}, out(u, v));
+  if (c.go) return el("td", {}, el("button", { type: "button", class: "lnk", onclick: () => c.go(r) }, v));
   if (c.t === "day") return el("td", { class: "num" }, DATEW.test(v) ? v.replace(/^(\d+\. \S{3})\S*/, "$1") : v);
   if (c.t === "num") {
     const n = c.v(r);

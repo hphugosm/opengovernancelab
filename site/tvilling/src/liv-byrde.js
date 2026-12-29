@@ -1,8 +1,7 @@
 /* ---- The burden of a life event, and the way out of it: what one must send in, whom one must go between, what one must say again, and how often the bodies check the same.
    From there to a proposal, to the services it takes in, and to a prototype one can try. The counts are made from ASKS and the bodies of the services; the time of a form is
-   the middle one in Oppgaveregisteret, and the reader can move it. ---- */
-const BURD = { min: null, year: 0, by: "sum", up: -1 },
-  /* The middle time of a form in Oppgaveregisteret. It is for businesses, and nobody has measured it for people. */
+   the middle one in Oppgaveregisteret, since nobody has measured it for people. ---- */
+const /* The middle time of a form in Oppgaveregisteret. It is for businesses, and nobody has measured it for people. */
   formMin = () => {
     const L = (SIX?.skjema || [])
       .map((r) => r[4])
@@ -10,7 +9,6 @@ const BURD = { min: null, year: 0, by: "sum", up: -1 },
       .sort((a, b) => a - b);
     return L[L.length >> 1] || 20;
   },
-  formMid = () => (BURD.min ??= formMin()),
   asks = (slug) => {
     const m = /^([satk])(\d?)([A-Z]*)$/.exec(ASKS[slug] || "t");
     return { how: m[1], alt: m[2], know: [...m[3]] };
@@ -112,7 +110,7 @@ const burdenFacts = (i) => {
     ["koordineringer mellom organer", nf(b.co)],
     ["ganger man oppgir det samme på nytt", nf(b.again)],
     ["ganger forvaltningen sjekker det samme", nf(b.twice)],
-    ["med skjemaer", hm(b.forms * formMid())],
+    ["med skjemaer", hm(b.forms * formMin())],
   ]);
 };
 /* The proposal (a) and the prototype (w) as cards in the rooms */
@@ -199,169 +197,4 @@ function fixTies(id, add) {
   }
   if (id[0] === "s") LIV.forEach((q, i) => q.s.includes(DATA.services[n][4]) && add("a" + i, "tar med tjenesten", 500, 1));
   if (id[0] === "e") LIV.forEach((q, i) => evFlow(i).err.includes(n) && add("a" + i, "bygger på regelen", 500, 1));
-}
-/* ---- The board of burden: which event weighs most, for one person or for all in a year, with the way to the proposal and the prototype in each row. ---- */
-function burdenRows() {
-  return LIV.map((e, i) => {
-    const b = burden(i, BURD.year),
-      n = evN(e),
-      k = BURD.year ? n || 0 : 1;
-    return {
-      i,
-      e,
-      n,
-      ...b,
-      forms1: b.forms,
-      F: b.forms * k,
-      C: b.co * k,
-      A: b.again * k,
-      T: b.twice * k,
-      sum1: b.sum,
-      S: b.sum * k,
-      M: b.forms * formMid() * k,
-    };
-  });
-}
-function burdenBoard() {
-  const all = burdenRows(),
-    R2 = BURD.year ? all.filter((r) => r.n) : all,
-    out3 = all.length - R2.length,
-    key = { sum: "S", forms: "F", co: "C", again: "A", twice: "T", min: "M", n: "n" }[BURD.by] || "S",
-    S2 = R2.sort((a, b) => ((a[key] ?? -1) - (b[key] ?? -1)) * BURD.up),
-    mx = Object.fromEntries(["F", "C", "A", "T", "S", "M"].map((k) => [k, Math.max(...R2.map((r) => r[k]), 1)])),
-    num9 = (v) => (BURD.year ? about(v) : nf(v)),
-    tim = (v) => (BURD.year ? about(v / 60) + " t" : hm(v)),
-    C2 = [
-      ["forms", "Skjemaer", "F", num9],
-      ["co", "Koordineringer", "C", num9],
-      ["again", "Oppgis på nytt", "A", num9],
-      ["twice", "Sjekkes dobbelt", "T", num9],
-      ["sum", "Byrde i alt", "S", num9],
-      ["min", "Tid med skjemaer", "M", tim],
-    ],
-    by = (k) => R2.toSorted((a, b) => b[k] - a[k])[0],
-    top = [
-      [
-        BURD.year ? "Tyngst for landet i året" : "Tyngst for den det gjelder",
-        by("S"),
-        (r) => num9(r.S) + " steg i alt, fordelt på " + nf(r.co + 1) + " organer.",
-      ],
-      ["Mest tid med skjemaer", by("M"), (r) => tim(r.M) + ", med " + nf(formMid()) + " minutter per skjema."],
-      ["Mest dobbeltarbeid i forvaltningen", by("T"), (r) => num9(r.T) + " ganger blir det samme sjekket av enda et organ."],
-    ],
-    head = (k, w) =>
-      el(
-        "th",
-        { "aria-sort": BURD.by === k ? (BURD.up > 0 ? "ascending" : "descending") : null },
-        el("button", { type: "button", onclick: () => ((BURD.up = BURD.by === k ? -BURD.up : -1), (BURD.by = k), leanBoard()) }, w),
-      );
-  return [
-    el(
-      "div",
-      { class: "rfi" },
-      top.map(([h, r, t]) =>
-        el(
-          "button",
-          { type: "button", onclick: () => ((RV.lean = 0), leanBoard(), ride("a" + r.i)) },
-          el("small", {}, h),
-          el("p", {}, el("b", {}, r.e.w), ". " + t(r)),
-        ),
-      ),
-    ),
-    el(
-      "div",
-      { class: "rbo" },
-      el(
-        "span",
-        { class: "seg2", role: "group", "aria-label": "Hvem det telles for" },
-        ["For én person", "For alle i året"].map((w, y) =>
-          el("button", { type: "button", "aria-pressed": BURD.year === y, onclick: () => ((BURD.year = y), leanBoard()) }, w),
-        ),
-      ),
-      el(
-        "label",
-        {},
-        "Minutter per skjema ",
-        el("input", {
-          type: "range",
-          min: "5",
-          max: "90",
-          step: "5",
-          value: String(formMid()),
-          oninput: (ev) => ((BURD.min = +ev.target.value), (ev.target.nextSibling.textContent = nf(BURD.min))),
-          onchange: () => leanBoard(),
-        }),
-        el("output", {}, nf(formMid())),
-      ),
-      formMid() === formMin() ? el("small", {}, "Medianen i Oppgaveregisteret") : null,
-    ),
-    el(
-      "div",
-      { class: "rtb brd", tabindex: "0" },
-      el(
-        "table",
-        {},
-        el(
-          "thead",
-          {},
-          el(
-            "tr",
-            {},
-            el("th", {}, "Nr."),
-            el("th", {}, "Det som skjer"),
-            head("n", "I året"),
-            ...C2.map(([k, w]) => head(k, w)),
-            el("th", {}, "Forslaget"),
-            el("th", {}, "Løsningen"),
-          ),
-        ),
-        el(
-          "tbody",
-          {},
-          S2.map((r, j) =>
-            el(
-              "tr",
-              {},
-              el("td", {}, nf(j + 1)),
-              el(
-                "th",
-                { scope: "row" },
-                el("button", { type: "button", onclick: () => ((RV.lean = 0), leanBoard(), ride("h" + r.i)) }, nsign("h" + r.i, 18), r.e.w),
-                r.e.d ? el("small", {}, "Digdir") : null,
-              ),
-              el("td", {}, r.n ? about(r.n) : "–"),
-              ...C2.map(([k, , v, f]) =>
-                el(
-                  "td",
-                  { class: k === "sum" ? "sum" : "" },
-                  el("i", { style: "width:" + (r[v] / mx[v]) * 82 + "%" }),
-                  el("span", {}, f(r[v])),
-                ),
-              ),
-              el(
-                "td",
-                { class: "fx" },
-                el("button", { type: "button", onclick: () => ((RV.lean = 0), leanBoard(), ride("a" + r.i)) }, fixAt(r.i)[0]),
-              ),
-              el("td", { class: "fx" }, el("button", { type: "button", class: "rgo2", onclick: () => protoOpen(r.i) }, "Prøv")),
-            ),
-          ),
-        ),
-      ),
-    ),
-    el(
-      "footer",
-      {},
-      el(
-        "p",
-        {},
-        "Byrde i alt er de fire tallene lagt sammen: skjemaer man sender, koordineringer mellom organer, opplysninger man gir på nytt, og ganger forvaltningen sjekker det samme. ",
-        BURD.year
-          ? "Her er bare det KI mener de fleste må gjøre, ganget med SSBs tall. "
-          : "Alt er på det meste, for ikke alle trenger alt. ",
-        BURD.year && out3 ? times(out3, "hendelse", "hendelser") + " er ikke med, for ingen har talt hvor mange det gjelder." : "",
-      ),
-      kib(HOWB, LDAY),
-    ),
-  ];
 }

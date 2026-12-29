@@ -1166,7 +1166,7 @@ function rsay() {
     L = [];
   const rom2 = RV.style === "rom",
     liv2 = RV.style === "liv";
-  $("rlb").hidden = !liv2 || !!RV.id;
+  $("rlb").hidden = !liv2 || !!RV.id || (A.id === "borgerreisen" && !$("app").matches(".full"));
   R0().dataset.out = RV.id ? "" : "1";
   if (liv2)
     L.push(
@@ -1267,7 +1267,7 @@ async function load(stay) {
   let L;
   if (!RV.id && RV.style === "liv") {
     L = RV.direct = hasLife()
-      ? LORD.map((i) => ({
+      ? LORD.filter((i) => A.id !== "borgerreisen" || vis.some((r) => r.liv === i)).map((i) => ({
           id: "h" + i,
           w: 1,
           why: evSays(LIV[i]),
@@ -1408,6 +1408,15 @@ function pageN(k) {
   RV.hot = 0;
   around();
 }
+function rstyle(k) {
+  RV.style = k;
+  if (k === "liv") roomy();
+  for (const b of $("rst").children) b.setAttribute("aria-pressed", b.textContent === RSTYLE.find((x) => x[0] === k)[1]);
+  RV.grow = calm ? 1 : 0.3;
+  rcardNow();
+  RV.id ? around() : load();
+  rsay();
+}
 function rbuild() {
   const B = R0();
   if (B.firstChild) return;
@@ -1418,19 +1427,13 @@ function rbuild() {
     el("div", { id: "rpp", role: "group", "aria-label": "Menneskene", hidden: true }),
     el("div", { id: "rper", role: "group", "aria-label": "Sju tenkte mennesker", hidden: true }),
     el("section", {
-      id: "rlean",
-      "aria-label": "Livsreisen som flyt",
-      hidden: true,
-      onkeydown: (e) => (e.stopPropagation(), e.key === "Escape" && ((RV.lean = 0), leanBoard(), R0().focus())),
-    }),
-    el("section", {
       id: "rpro",
       "aria-label": "Prototype",
       hidden: true,
       onkeydown: (e) => (e.stopPropagation(), e.key === "Escape" && protoShut()),
     }),
     el("div", { id: "rwk", role: "group", "aria-label": "Følg ett menneske", hidden: true }),
-    el("button", { type: "button", id: "rlb", hidden: true, onclick: () => ((RV.lean = 1), leanBoard()) }, "Livsreisen som flyt"),
+    el("button", { type: "button", id: "rlb", hidden: true, onclick: () => (location.hash = "borgerreisen") }, "Alle hendelser i tabell"),
     el("div", { id: "rnb", role: "group", "aria-label": "Veier videre" }),
     el("article", { id: "rcard", "aria-labelledby": "rh", "aria-live": "polite", hidden: true }),
     el("nav", { id: "rtr", "aria-label": "Veien du har gått" }),
@@ -1446,17 +1449,7 @@ function rbuild() {
             {
               type: "button",
               "aria-pressed": RV.style === k,
-              onclick: (e) => {
-                RV.style = k;
-                if (k === "liv") roomy();
-                for (const b of $("rst").children) b.setAttribute("aria-pressed", b === e.currentTarget);
-                RV.grow = calm ? 1 : 0.3;
-                rcardNow();
-                RV.lean = 0;
-                leanBoard();
-                RV.id ? around() : load();
-                rsay();
-              },
+              onclick: () => rstyle(k),
             },
             w,
           ),
@@ -1491,7 +1484,7 @@ function rbuild() {
   B.addEventListener(
     "wheel",
     (e) => {
-      if (e.target.closest("#rty,#rtr,#rpp,#rlean,#rwk,#rpro")) return;
+      if (e.target.closest("#rty,#rtr,#rpp,#rwk,#rpro")) return;
       const box = e.target.closest(".rbd"),
         d = e.deltaMode ? e.deltaY * 30 : e.deltaY,
         now = performance.now();
@@ -1594,6 +1587,7 @@ function reiseDraw() {
       RV.trail = [];
       RV.on = new Set(RTK);
       RV.yawT ??= 0.5;
+      if (A.id === "borgerreisen" && RV.style !== "liv") rstyle("liv");
     }
     rcardNow();
     if (/^(vb|pic)?$/.test(document.activeElement?.id || "")) setTimeout(() => B.focus({ preventScroll: true }));

@@ -207,6 +207,7 @@ function nodeN(id) {
 /* The row of a surface as a node, and none for a row the graph does not hold */
 function nodeId(r) {
   if (!r) return null;
+  if (r.liv != null) return "h" + r.liv;
   if (r.side && r.a) return "o" + r.id;
   if (r.bill) return "v" + RG.bill0.indexOf(r);
   if (r.level === "k") return r.id;
