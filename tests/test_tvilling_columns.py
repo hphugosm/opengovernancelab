@@ -69,6 +69,7 @@ def test_a_column_copied_to_another_surface_keeps_what_it_says_of_itself():
 
 # Every year that stands in the text of the parts below, and why it may. A year of the state's money is never one of them.
 YEARS = {
+    "nedlasting.js": set(),
     "flater.js": {
         # from when a source tells something
         '" Fram til 2018 er det meste av skatten fra selskaper regnet med hos folk, for budsjettet skiller dem ikke."',
@@ -348,7 +349,7 @@ def test_what_is_copied_out_of_the_table_says_what_ai_and_programs_made():
         pytest.skip("comes with a later part")
     code = _code("pyramide.js")
     assert 'BYAI = " (laget av KI, ikke validert)", headW = (c) => c.h + (c.ki ? BYAI : c.pr ? " (funnet av et program, ikke validert)" : "");' in code
-    text, sheet = code[code.index("function context()"): code.index("const HOMEURL")], code[code.index("function sheet()"): code.index("async function pack()")]
+    text, sheet = code[code.index("function context()"): code.index("const HOMEURL")], code[code.index("function sheet()"): code.index("const PANE = ")]
     for part in (text, sheet):
         assert part.count("V.map(headW)") == 1 and 'r.name + (r.ai && !A.mark ? BYAI : "")' in part and ".map((c) => c.h)" not in part
         assert 'A.mark[1] + " " + kiWords(A.mark[2] || undefined, A.mark[3])' in part, "a surface AI filled whole"
