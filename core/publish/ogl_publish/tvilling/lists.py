@@ -144,7 +144,7 @@ def _service(service: dict[str, Any], source: Source, appeal: dict[str, Any], dr
         "law": [[*_basis(b), b["role"], b.get("fit_note")] for b in service["legal_basis"]],
         "app": [[_answer(r["body"]), _answer(r["deadline"]), _answer(r["send_to"]), r["no_appeal"] and (r["no_appeal"].get("text") if isinstance(r["no_appeal"], dict) else str(r["no_appeal"]))]
                 for r in appeal.get("rules", []) if any((r[k] or {}).get("text") for k in ("body", "deadline", "send_to"))],
-        "pg": [_pick(p, "kommune", "title", "url") for p in pages], "src": [_pick(s, "title", "url") for s in service.get("sources") or [] if s.get("url")], "kom": service["kommuner_with_a_form"],
+        "pg": [_pick(p, "kommune", "title", "url") for p in pages], "src": [_pick(s, "title", "url", "source") for s in service.get("sources") or [] if s.get("url")], "kom": service["kommuner_with_a_form"],
         "reg": [[*_pick(r, "title", "authority_name", "catalogue_page"), drawn_of.get(r["id"])] for r in service["registered_services"] or []],
         "sys": [i for i, s in enumerate(solutions) if service["id"] in s["service_types"]], "ks": [], "demo": demo, "by": service["drafted"], "ro": role}
 

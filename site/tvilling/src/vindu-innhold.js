@@ -1,3 +1,22 @@
+/* Where the main button of a service goes, and what it says (issue #1324). A source is [title, address, kind]. Only a page about this one service
+   is called the service's page. A list of many services, such as Regel-IDE's, is not: then the button opens the service in the portal, and the
+   list stays under "Kommuner og kilder". A kind not named here gets no button of its own. */
+const TJ_GO = {
+    own_page: "Åpne tjenestens side",
+    tilskudd_no: "Åpne tjenestens side",
+    form: "Se skjemaet i Oppgaveregisteret",
+    catalogue_service: "Se den i Felles datakatalog",
+  },
+  tjGo = (t) => {
+    const s = t.src.find((x) => TJ_GO[x[2]] && x[1]);
+    return s
+      ? [s[1], TJ_GO[s[2]]]
+      : t.src.length
+        ? [P + "service-type/" + encodeURIComponent("service_type:" + t.id), "Åpne tjenesten i portalen"]
+        : t.pg[0]
+          ? [t.pg[0][2], "Se den hos " + t.pg[0][0]]
+          : null;
+  };
 /* Each kind gives: the row it belongs to, its surface, the word for its kind, the first link, and its tabs [id, name, count, nodes] */
 const WT2 = {
   async law(x) {
@@ -316,11 +335,7 @@ const WT2 = {
       type: "Tjeneste, " + r.area,
       name: r.name,
       ai: V.mark,
-      src: t.src[0]
-        ? [t.src[0][1], /brreg/.test(t.src[0][1]) ? "Åpne hos Brønnøysund" : "Åpne tjenestens side"]
-        : t.pg[0]
-          ? [t.pg[0][2], "Se den hos " + t.pg[0][0]]
-          : null,
+      src: tjGo(t),
       facts: [
         ["Gis av", t.st ? t.st[0] : V.kinds[r.kind][0]],
         ["Departement", t.st ? t.st[1] : depName(r.dep)],
