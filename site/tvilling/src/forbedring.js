@@ -285,7 +285,7 @@ function impSurface() {
       {
         h: "Vekt",
         n: 1,
-        ki: 1,
+        ki: 2,
         wd: 104,
         v: (r) => r.w,
         f: (r) => nf(r.w),
@@ -307,7 +307,7 @@ function impSurface() {
         h: "Steg i året",
         g: "Tjenester",
         n: 1,
-        ki: 1,
+        ki: 2,
         v: (r) => r.year ?? null,
         f: (r) => (r.year ? about(r.year) : "–"),
         tip: "Skjemaer, koordineringer, det man gir på nytt og det som sjekkes dobbelt, ganget med hvor mange det gjelder. KI har talt.",
@@ -434,7 +434,12 @@ const impCard = (r) =>
       style: "--c:var(--" + IMPT[r.imp][1] + ")",
       onclick: () => caseGo(r),
     },
-    el("small", {}, IMPT[r.imp][0] + (r.sign ? " · Digdir" : ""), el("i", { class: "iw", title: "KIs vekting, av 100" }, nf(r.w))),
+    el(
+      "small",
+      {},
+      IMPT[r.imp][0] + (r.sign ? " · Digdir" : ""),
+      el("i", { class: "iw", title: "KIs vekting, av 100. Ikke validert." }, "KI " + nf(r.w)),
+    ),
     el("b", {}, r.name),
     el(
       "span",

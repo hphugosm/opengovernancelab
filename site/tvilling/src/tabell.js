@@ -733,7 +733,7 @@ function table() {
             "). Ikke validert. ",
         ]
       : []),
-    ...(own.length ? [kim(), " " + own.map((c) => c.h).join(", ") + ": " + kiWords(A.mark[2], A.mark[3]) + ". "] : []),
+    ...(own.length ? [kim(), " " + own.map((c) => asShown(c.h)).join(", ") + ": " + kiWords(A.mark[2], A.mark[3]) + ". "] : []),
     ...kws.flatMap((c) => ["Merket ", kim(), ": " + c.h + ", " + c.kw() + " "]),
     prs.length ? prs.map((c) => c.h).join(", ") + ": funnet av et program. Ikke validert." : "",
   );
