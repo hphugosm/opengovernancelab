@@ -3593,7 +3593,16 @@ def form_repeals(db: sqlite3.Connection) -> dict[str, dict[str, Any]]:
 def with_repeals(db: sqlite3.Connection, rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """Rows of ``FORM_LINK_ROW`` as they are answered: each with what repeals its document, or null."""
     found = form_repeals(db)
-    return [dict(r, repeal=found.get(r["to_document_id"])) for r in rows]
+    return [dict(r, repeal=found.get(r["to_document_id"]), **_title_flag(r)) for r in rows]
+
+
+def _title_flag(row: Mapping[str, Any]) -> dict[str, Any]:
+    """``title_names_another_document`` as true, false or null; SQLite keeps it as 1 or 0. A build made before issue #1013 has no such column."""
+    keys = row.keys() if hasattr(row, "keys") else ()
+    if "title_names_another_document" not in keys:
+        return {}
+    flag = row["title_names_another_document"]
+    return {"title_names_another_document": None if flag is None else bool(flag)}
 
 
 def form_basis_says(db: sqlite3.Connection) -> tuple[tuple[str, ...], tuple[str, ...]]:
