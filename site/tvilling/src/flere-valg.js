@@ -103,7 +103,7 @@ function drawTree() {
       y = toward(k + "y", b.y),
       w = toward(k + "w", b.w),
       h = toward(k + "h", b.h),
-      c = !t ? C[b.o.c] : !t[0] ? C.guide : Math.abs(p) < 2 ? C.mute : p > 0 ? C.accent : C.svc;
+      c = !t ? C[b.o.c] || C.mute : !t[0] ? C.guide : Math.abs(p) < 2 ? C.mute : p > 0 ? C.accent : C.svc;
     g.fillStyle = c;
     g.globalAlpha =
       hot === r || hot?.id === r.id || sel === r
