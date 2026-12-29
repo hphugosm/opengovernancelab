@@ -38,5 +38,11 @@ def test_the_first_column_the_table_is_sorted_by_is_what_the_picture_shows():
     assert "sel && sel.q ? sel : vis[0]," in _file("flere-valg.js"), "Lovlab opens the rule that stands first in the table"
 
 
+def test_the_heading_over_the_people_has_its_width_when_the_page_opens_there():
+    """Services open on "Tusen mennesker", before the picture has a size: a width reckoned from the picture was nought then, and the heading a narrow column."""
+    code = _file("tidslinje.js")
+    assert '"max(160px, 100% - "' in code and "W - $(\"views\")" not in code
+
+
 def test_every_row_in_lovlab_with_what_ai_thinks_says_that_nobody_has_checked_it():
     assert """cut(r.eff, 120) + (/KI mener/.test(r.eff) ? " Ikke validert." : "")""" in _file("strommer.js")
