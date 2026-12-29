@@ -626,7 +626,7 @@ function ezHow() {
         {},
         "Din vekt × hvor ofte tegnet har rett × hvor mye som henger på regelen × varsomhet. Svarene dine endrer hvor sikkert hvert tegn regnes. Mange like funn på samme sted rykker nedover. Alderen på regelen teller ikke.",
       ),
-      el("b", {}, "Trekk ned når regelen"),
+      el("b", {}, "Sett ned regler som gjelder dette"),
       el(
         "div",
         { class: "chips" },

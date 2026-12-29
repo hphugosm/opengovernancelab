@@ -20,6 +20,7 @@ SRC = Path(__file__).resolve().parents[1] / "site" / "portal" / "src"
 NOT_SHOWN = {
     "/v1/documents/{id}/eu-act-mentions": "each single mention, for machines; the document's page shows them per act from /v1/documents/{id}/eu-acts",
     "/v1/lookup": "for machines that have an address or a citation; the page's search answers a reader",
+    "/v1/simplification": "shown on the new surfaces under /tvilling/ (Lovverk, Forenkle), which read tvilling/forenkling.json made from the same rows; this test reads only site/portal",
     "/v1/simulator-map": "waits for the pages of SIM Norge on the map, the last parts of issue #1181",
 }
 
@@ -28,6 +29,9 @@ _ID = "an id or a file name that ties rows together, for machines"
 _VERSION = "which version of this project's reader made the row; the build is stopped when it is not the version that was measured"
 _ANOTHER = "the page shows the same fact from another column or from the answer that joins it"
 NOT_NAMED = {
+    **{(f"simplification_{table}", name): "shown on the new surfaces under /tvilling/ (Lovverk, Forenkle); this test reads only site/portal"
+       for table, name in (("finding", "section_ids"), ("finding", "guards"), ("finding", "lane"), ("sign", "lane"), ("proposal", "lane"))},
+    ("simplification_finding", "method_version"): "which version of the program found it, for machines",
     ("service_cost", "users_that_year"): "the cost for one is the sum divided by these, and the page shows the cost for one with its year",
     **dict.fromkeys((("work_hours", "hours_a_week"), ("work_hours", "million_hours")), "waits for a view of the freed hours in SIM Norge (issue #933)"),
     ("topic_figure", "topic_id"): _ID, ("topic_figure_kommune", "topic_id"): _ID, ("topic_figure_kommune", "figure_id"): _ID, ("topic_figure_size", "figure_id"): _ID,

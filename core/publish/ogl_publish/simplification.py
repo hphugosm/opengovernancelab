@@ -164,6 +164,11 @@ def thousands(n: float) -> str:
     return f"{round(n):,}".replace(",", " ")
 
 
+def _place(section_id: str) -> list[str | int]:
+    """Where a section stands, for sorting: § 2 before § 10. The tables have no fixed order, and a finding must get the same id and the same first section every time."""
+    return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", section_id)]
+
+
 def _groups(pairs: Iterable[tuple[str, str]]) -> list[list[str]]:
     """Everything tied together by the pairs, group by group, in a fixed order."""
     parent: dict[str, str] = {}
@@ -200,7 +205,7 @@ class Corpus:
             rule.spent = not rule.decision and bool(_TEMPORARY.search(title)) and rule.changed <= self.now - 2
             self.rules[d["id"]] = rule
         self.section: dict[str, Mapping[str, Any]] = {}
-        for s in sources.sections:
+        for s in sorted(sources.sections, key=lambda s: _place(s["id"])):
             if s["document_id"] in self.rules:
                 self.section[s["id"]] = s = {**s, "text": s["text"] or "", "title": s["title"] or ""}
                 self.rules[s["document_id"]].sections.append(s)
@@ -412,7 +417,7 @@ def body_renamed(c: Corpus) -> Iterator[dict[str, Any]]:
 def dead_references(c: Corpus) -> Iterator[dict[str, Any]]:
     """Rules with several references to what is repealed or gone. The references themselves stand on the page of possible faults."""
     by = defaultdict(list)
-    for row in c.sources.dead:
+    for row in sorted(c.sources.dead, key=lambda row: (_place(row["section_id"]), row["citation"])):
         if not row["set_aside"] and row["section_id"] in c.section:
             by[row["document_id"]].append(row)
     for document, rows in by.items():

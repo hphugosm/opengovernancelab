@@ -418,9 +418,29 @@
 .ezfb .eznx {
   margin-left: auto;
 }
-@media (max-width: 1250px) {
+@media (max-width: 1250px) and (min-width: 561px) {
   .ezts {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .eztb {
+    padding: 7px 7px 5px;
+  }
+  .eztb b {
+    font-size: 17px;
+  }
+  .eztb span {
+    font-size: 12.5px;
+    hyphens: auto;
+  }
+  .eztw button {
+    width: 26px;
+  }
+  .eztw span {
+    gap: 2px;
+  }
+  .eztw i {
+    width: 6px;
+    height: 6px;
   }
 }
 @media (max-width: 900px) {

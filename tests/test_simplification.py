@@ -109,6 +109,16 @@ def test_nothing_is_called_repealed_only_because_it_is_not_there():
     assert row["lane"] == "settle" and row["quotes"] and simple.faults({**row, "quotes": []}) == ["called repealed without the words"]
 
 
+def test_a_finding_has_the_same_id_whatever_order_the_tables_have():
+    """What a reader has answered is kept in the browser by this id."""
+    key = "forskrift:2010-01-01-1"
+    parts = tuple(section(key, n, "Søknaden sendes i tre eksemplarer.") for n in ("2", "10", "1"))
+    dead = [{"document_id": key, "section_id": p["id"], "citation": f"lov {p['number']}", "set_aside": None} for p in parts]
+    one, other = (found(rule(key, "Forskrift om prøving"), sections=tuple(p), dead=d) for p, d in ((parts, dead), (parts[::-1], dead[::-1])))
+    assert one == other and {r["sign"] for r in one} >= {"asks_for_paper", "dead_references"}
+    assert [i.rsplit("-", 1)[1] for i in one[0]["section_ids"]] == ["1", "2", "10"]
+
+
 def test_the_quick_look_for_a_body_misses_none():
     """A section is read closely only when it has one of the beginnings, so every name has to begin with one."""
     for words, old, _, _ in simple.BODIES:
