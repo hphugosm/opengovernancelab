@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import subprocess
 import threading
 from datetime import date
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -17,8 +16,9 @@ from ogl_publish.build import OPEN_DOCUMENTS, BuildFailed, Input, sha256_of
 from ogl_publish.steps import kommunemeetings as step
 from ogl_publish.store import load, open_readonly
 
+from node_script import run_node
 from test_publish import make_build
-from test_rundskriv_comments_portal import NODE, needs_node
+from test_rundskriv_comments_portal import needs_node
 
 SRC = Path(__file__).resolve().parents[1] / "site" / "portal" / "src"
 PAGE = "https://www.prove.kommune.no/politikk/moter/"
@@ -186,7 +186,7 @@ const el = (tag, attrs, ...children) => ({ attrs, children }), outside = (to, wo
 
 def drawn(meeting_rows, sources, today: str) -> str:
     script = STAND_IN + (SRC / "meetings.js").read_text("utf-8") + f"\nconst made = politicalMeetings('Prøve', {json.dumps(meeting_rows)}, {json.dumps(sources)}, '{today}'); console.log(made ? flat(made) : 'NOTHING');"
-    return subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True).stdout
+    return run_node(script, check=True).stdout
 
 
 @needs_node

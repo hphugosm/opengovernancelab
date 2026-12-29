@@ -229,6 +229,25 @@ def test_the_catch_is_without_seaweed_which_the_source_only_has_from_2011_and_a_
     assert len(catch) == 2 and all({"code": "Fartøynasjon", "selection": {"filter": "item", "values": ["NORGE"]}} in q["query"] and "Redskap" not in [v["code"] for v in q["query"]] for q in catch), "Norwegian vessels, all gear"
 
 
+def test_seaweed_is_out_of_the_value_too_and_one_number_with_two_names_is_added_up():
+    tables = deepcopy(FISH)
+    index = tables["from_2000"]["dimension"]["Art"]["category"]["index"]
+    before = of(fiskeridir.read(Held({**answers(), **fish(tables)})))
+    names = [f"0201001 Torsk, {n}" if name == "0104001 Makrell" else name for n, name in enumerate(sorted(index, key=index.get))]   # mackerel becomes a second name of the number of cod
+    tables["from_2000"]["dimension"]["Art"]["category"]["index"] = {name: n for n, name in enumerate(names)}
+    after = of(fiskeridir.read(Held({**answers(), **fish(tables)})))
+    assert at(after["catch-cod"], 2013)[0] == pytest.approx(at(before["catch-cod"], 2013)[0] + at(before["catch-mackerel"], 2013)[0], abs=.2) and at(after["catch"], 2013) == at(before["catch"], 2013)
+    held, order = FISH["from_2000"], sorted(index, key=index.get)
+    value = lambda n: held["value"][13 * len(order) * 2 + n * 2]   # noqa: E731  2013, kroner
+    assert at(before["catch-value"], 2013)[0] == pytest.approx(sum(value(n) for n, name in enumerate(order) if not name.startswith("09")), abs=.1) and sum(value(n) for n, name in enumerate(order) if name.startswith("09")) > 10_000
+
+
+def test_a_second_table_of_catch_with_no_years_of_its_own_is_not_read():
+    tables = deepcopy(FISH)
+    tables["from_2000"]["dimension"]["Fangstår"]["category"]["index"], tables["from_2000"]["value"] = {}, []
+    with pytest.raises(SourceError, match="no years of its own"):
+        fiskeridir.read(Held({**answers(), **fish(tables)}))
+
 @pytest.mark.parametrize("table, change", [("from_2000", lambda t: t["value"].pop()), ("from_2000", lambda t: t["dimension"]["Fangstår"]["category"].update(index={str(y): n for n, y in enumerate(range(2001, 2015))})),
                                            ("from_2000", lambda t: t["dimension"]["Fangstår"]["category"].update(index={str(y): n for n, y in enumerate(range(1999, 2013))})), ("farmed", lambda t: t["dimension"]["Art"]["category"].update(index={"Hummer": 0, "Krabbe": 1}))])
 def test_tables_of_fish_with_a_gap_an_overlap_or_other_names_are_not_read(table, change):
@@ -252,6 +271,26 @@ def test_a_file_of_minerals_that_says_something_else_is_not_read(name, old, new)
         lines[1] = ";a;b"
     with pytest.raises((SourceError, KeyError)):
         dirmin.read(Held({**answers(), DUG_AT: dug({**DUG, name: lines})}))
+
+
+def test_rock_and_sand_of_different_years_and_a_figure_with_another_heading_are_not_read():
+    name = "Figur 5 - Byggeråstoff"
+    fewer = [line.rsplit(";", 1)[0] + ";" if line.startswith("Solgt sand/grus") else line for line in DUG[name]]
+    for lines, says in ((fewer, "not of the same years"), (["Noe annet", *DUG[name][1:]], "the heading is")):
+        with pytest.raises(SourceError, match=says):
+            dirmin.read(Held({**answers(), DUG_AT: dug({**DUG, name: lines})}))
+
+
+def test_a_link_to_a_third_site_is_never_followed():
+    tree = common.page(b'<html><a href="https://example.org/harde_fakta_2025_figurer.zip">x</a></html>')
+    with pytest.raises(SourceError, match="another site"):
+        common.link_to(tree, dirmin.PAGE, r"/harde_fakta_", dirmin.FILES)
+    assert common.link_to(common.page(b'<html><a href="https://dirmin.no/harde_fakta_2025">x</a></html>'), dirmin.PAGE, r"/harde_fakta_", dirmin.FILES)[0] == "https://dirmin.no/harde_fakta_2025"
+
+
+def test_ssbs_farmed_fish_stands_with_fish_farming_and_its_power_with_electricity():
+    sector = {s["id"]: s["sector"] for s in own.ssb_series([ssb_line("salmon", {"1976": 1431}), ssb_line("trout", {"1976": 1}), ssb_line("wind", {"2025": 1})])}
+    assert sector == {"ssb-salmon": "fish_farming", "ssb-trout": "fish_farming", "ssb-wind": "electricity"}
 
 
 # ---- how a site is asked -------------------------------------------------------------------------------------------------------------------
@@ -357,7 +396,8 @@ def ssb_line(line: str, years: dict[str, float | None]) -> dict:
     return {"type": "reference_line", "line": line, "table": "08307", "unit": "GWh", "years": years, "provenance": {"source_url": "https://data.ssb.no/api/pxwebapi/v2/tables/08307/data", "table_updated": "2026-05-08T06:00:00Z", "retrieved_at": AT}}
 
 
-POWER = [ssb_line("production", {"1950": 16924, "2024": 157136, "2025": 161793}), ssb_line("use", {"1950": 16924, "2024": 138697, "2025": 138993}), ssb_line("wind", {"1950": None, "2025": 13899})]   # SSB's own, table 08307
+FARMED = [{**ssb_line(line, years), "unit": "tonn", "table": "07326"} for line, years in (("salmon", {"1992": 124137, "1993": 155580, "1994": 202460}), ("trout", {"1992": 6582, "1993": 8351, "1994": 14368}))]   # SSB's own, table 07326
+POWER = [*FARMED, ssb_line("production", {"1950": 16924, "2024": 157136, "2025": 161793}), ssb_line("use", {"1950": 16924, "2024": 138697, "2025": 138993}), ssb_line("wind", {"1950": None, "2025": 13899})]   # SSB's own, table 08307
 
 
 def built(folder: Path, power: list[dict] = POWER, held: dict[str, bytes] | None = None):
@@ -450,5 +490,7 @@ def test_the_page_says_what_is_a_forecast_whose_it_is_and_what_is_missing(served
     assert "NaN" not in said and "undefined" not in said and page.count("nr-ahead") > 20 and page.count("<figure") >= 13
     assert "1 754,6 tusen tonn solgt i 2025, mot 204,7 i 1994." in said and "solgt for 13,9 milliarder kroner i 2025." in said
     assert "Fangst fra norske fartøy, uten tang og tare: " in said and said.count("Tang og tare er trukket fra av oss.") == 2, "what we took away is said where the figure stands"
+    assert said.count("Årene før 1994 er fra Statistisk sentralbyrå, og resten fra Fiskeridirektoratet.") == 1 and "Oppdrettslaks, solgt og Regnbueørret fra oppdrett, solgt: SSB sluttet" in said
+    assert said.count("Alle tallene, også flere enn i bildet") == 3, "farmed fish, catch and minerals have no forecast, and none is promised"
     assert all(g["title"] in said for g in own.GAPS) and "lest 28.12.2026" in said
     assert 'data-head="Strøm laget i Norge (NVEs hovedanslag)"' in page, "on a phone each figure says whose it is"

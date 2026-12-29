@@ -48,6 +48,23 @@ class Source:
         self.seen.add(name.rpartition("/")[0] + "/" if "/" in name else name)
         return json.loads((self.data / name).read_text("utf-8"))
 
+    def days_read(self) -> dict[str, str | None]:
+        """The day each input of the build was read. ``build.json`` says much more, in words with marks on them: nothing else of it leaves this function, so it is not in ``seen``."""
+        days: dict[str, str | None] = {}
+
+        def look(value: Any) -> None:
+            if isinstance(value, dict):
+                if isinstance(value.get("input"), str) and "retrieved_at" in value:
+                    days[value["input"]] = value["retrieved_at"] and value["retrieved_at"][:10]
+                for inner in value.values():
+                    look(inner)
+            elif isinstance(value, list):
+                for inner in value:
+                    look(inner)
+
+        look(json.loads((self.data / "build.json").read_text("utf-8")).get("provenance"))
+        return days
+
     def each(self, folder: str) -> Iterator[tuple[str, Any]]:
         """Every file of a folder with its name without ``.json``, in the order of the names."""
         self.seen.add(folder.rstrip("/") + "/")

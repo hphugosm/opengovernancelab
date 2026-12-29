@@ -23,7 +23,7 @@ from test_simulator import DRAFTS, ROOT, built
 CHROME = next(filter(None, map(shutil.which, ("google-chrome", "chromium", "chromium-browser", "chrome"))), None)
 SRC = ROOT / "site" / "portal" / "src"
 VIEW = (SRC / "sim_view.js").read_text("utf-8")
-RUN = """<iframe id="f" style="width:1200px;height:900px;border:0" src="index.html#simnorge"></iframe><pre id="out"></pre><script>
+RUN = """<meta charset="utf-8"><iframe id="f" style="width:1200px;height:900px;border:0" src="index.html#simnorge"></iframe><pre id="out"></pre><script>
 const wait = ms => new Promise(r => setTimeout(r, ms)), f = document.getElementById("f"), d = () => f.contentDocument, words = n => n ? n.textContent.replace(/\\s+/g, " ") : null;
 (async () => {
   const until = async of => { for (let i = 0; i < 200 && !of(); i++) await wait(50); return of(); };
@@ -57,6 +57,36 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), f = document.getElementB
   out.points = [...d().querySelectorAll(".sim > section")].filter(n => /av 100 poeng|Poeng fra 0 til 100/.test(words(n))).map(words);
   out.tables = [...d().querySelectorAll(".sim table")].map(t => [...t.querySelectorAll("thead th")].map(h => h.textContent));
   out.tablet = []; for (const w of [768, 900, 1024]) { f.style.width = w + "px"; await wait(300); out.tablet.push(over()); } f.style.width = "375px"; await wait(400); out.narrow = over();
+  const inView = n => {
+    const b = n.getBoundingClientRect();
+    return b.left >= 0 && b.right <= f.contentWindow.innerWidth && b.top >= 0 && b.bottom <= f.contentWindow.innerHeight &&
+      d().elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === n;
+  };
+  const messages = () => [...sim.querySelectorAll("#sim-spill [role=status]")].filter(n => words(n));
+  const choose = async name => {
+    const button = [...sim.querySelectorAll("button")].find(b => words(b) === name);
+    for (let fold = button.closest("details"); fold; fold = fold.parentElement.closest("details")) fold.open = true;
+    button.scrollIntoView({ block: "center" }); button.focus(); await press(button);
+  };
+  const jump = async (name, running) => {
+    await slide(2026);
+    const play = sim.querySelector(".sim-clock button"), year = sim.querySelector(".sim-year");
+    if (running) play.click();
+    const before = words(play);
+    await choose(name);
+    if (running) await wait(300);   // past the next tick
+    const live = messages();
+    return [live.map(words), live.every(inView), words(year), inView(year), d().getElementById("sim-year").value, before, words(play), d().activeElement.id];
+  };
+  out.plans = {};
+  for (const [width, height, running] of [[390, 664, false], [390, 664, true], [375, 664, true], [1200, 900, true]]) {
+    f.style.width = width + "px"; f.style.height = height + "px";
+    out.plans[running ? width : "390-idle"] = [await jump("Prøv dette: Høyere skatt", running), await jump("Overta denne planen", running)];
+    if (!running) {   // reset after the first takeover, before the other runs add more plans
+      await choose("Start på nytt");
+      out.reset = [messages().map(words), messages().every(inView)];
+    }
+  }
   f.contentWindow.location.hash = "simnorge/n1:tull"; await wait(900); out.bad = words(d().querySelector(".sim .error"));
   document.getElementById("out").textContent = JSON.stringify(out);
 })();
@@ -152,6 +182,20 @@ def test_no_table_has_both_adopted_budgets_and_the_models_results(drawn):
 def test_a_choice_changes_the_path_and_the_address_and_never_leaves_the_rules(drawn):
     assert drawn["at"] == "#simnorge" and drawn["tried"][0].startswith("#simnorge/n1:pension=") and "lagt til" in drawn["tried"][1]
     assert "tax=2," in drawn["taxed"] and drawn["paths"] == 2   # two per cent is the most one term can raise it
+
+
+@pytest.mark.parametrize("case", ["390-idle", "390", "375", "1200"])
+def test_trying_a_choice_or_taking_a_plan_shows_the_message_and_the_last_year(drawn, case):
+    tried, taken = drawn["plans"][case]
+    before = "Spill av årene" if case == "390-idle" else "Stopp"
+    assert len(tried[0]) == 1 and tried[0][0].startswith("«Høyere skatt» er lagt til i «")
+    assert taken[0] == ["Du har overtatt planen og kan endre den."]
+    assert tried[1:] == taken[1:] == [True, "2060", True, "2060", before, "Spill av årene", "sim-spill"]
+
+
+def test_starting_over_replaces_the_plan_message_by_the_controls_on_a_phone(drawn):
+    (message,), visible = drawn["reset"]
+    assert visible and message.endswith("følger dagens kurs igjen.")
 
 
 def test_each_event_shows_sources_guesses_and_judgement_apart_and_what_must_be_decided(drawn):

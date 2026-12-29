@@ -20,6 +20,7 @@ import pytest
 from ogl_publish.export import export
 from ogl_publish.store import load
 
+from node_script import run_node
 from test_portal_kommune import needs_chrome
 from test_portal_layout import CHROME, Quiet
 from test_publish import make_build
@@ -248,11 +249,11 @@ const lines = shortLines().map(l => l.text), kept = lines.filter(t => t.startsWi
 console.log(JSON.stringify([kept, lines.slice(-5)]));"""
     stand_ins = """let BLOCK = "p", HOLDS_BLOCKS = "p", LEFT_OUT = "x", hereIs, plain, headingText, headOf; const notCome = () => [], number = n => String(n), h1 = { contains: () => false, compareDocumentPosition: () => 0 };
 const view = { querySelector: s => s === "h1" ? h1 : null, querySelectorAll: () => [] };\n"""
-    done = subprocess.run(["node", "-e", stand_ins + note.replace("const headOf", "headOf") + script], capture_output=True, text=True, check=True)
+    done = run_node(stand_ins + note.replace("const headOf", "headOf") + script, check=True)
     kept, last = json.loads(done.stdout)
     # A table alone with two lines after it is counted once.
     once = script.replace(".concat([0, 1, 2].map(i => row(nivaa, i)), [", ".concat([{ kind: \"p\", text: \"En.\" }, ").replace("lines.slice(-5)", "lines.filter(t => t.startsWith(\"Og \"))")
-    done = subprocess.run(["node", "-e", stand_ins + note.replace("const headOf", "headOf") + once], capture_output=True, text=True, check=True)
+    done = run_node(stand_ins + note.replace("const headOf", "headOf") + once, check=True)
     assert len(json.loads(done.stdout)[1]) == 1
     assert last == [f"Og {900 - kept} til.", "Tabellen «Nivå» (3 rader) står på siden.", "Grensen.", "Resten står på siden.", "Kilde."]
 

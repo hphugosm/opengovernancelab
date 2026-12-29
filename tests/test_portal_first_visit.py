@@ -23,6 +23,7 @@ from ogl_publish import portal, pyramid
 from ogl_publish.export import export
 from ogl_publish.store import load
 
+from node_script import run_node
 from test_accessibility_check import NODE
 from test_portal_layout import CHROME, Quiet
 from test_publish import make_build
@@ -126,11 +127,11 @@ def test_the_small_pyramids_answer_is_the_same_pyramid():
         return
     # drawn from either answer, each point has the same place, the same ties and the same marks
     code = (SRC / "pyramid_shape.js").read_text("utf-8") + """
-const [whole, small] = JSON.parse(require("fs").readFileSync(0, "utf8")), a = pyramidShape.of(whole.ministries, whole.nodes, whole.links, whole.budget), b = pyramidShape.picture(small);
+const a = pyramidShape.of(whole.ministries, whole.nodes, whole.links, whole.budget), b = pyramidShape.picture(small);
 const seen = p => [p.nodes.map(n => [n.x, n.y, n.z, n.fold, n.layer, n.side, n.m, n.t, !!n.unreviewed, !!n.tied_by_ai, n.read_on || null]), p.up, p.down, p.top];
 console.log(JSON.stringify([seen(a), seen(b)]));"""
     whole = {"ministries": ["A", "B"], "nodes": nodes, "links": links, "budget": {"amounts": [5, None]}}
-    one, other = json.loads(subprocess.run([NODE, "-e", code], input=json.dumps([whole, got]), capture_output=True, text=True, check=True).stdout)
+    one, other = json.loads(run_node(f"const [whole, small] = {json.dumps([whole, got])};\n" + code, check=True).stdout)
     assert one == other and one[3] == 0
 
 

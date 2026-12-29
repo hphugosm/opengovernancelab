@@ -188,7 +188,7 @@ def _eu_acts_in_each(source: Source) -> dict[int, int]:
 
 
 def org(source: Source, documents: Documents, roles: dict[str, dict[str, Any]], groups: dict[str, Any]) -> dict[str, Any]:
-    """``groups`` is the pack's ``kostra_groups``, or empty: ``kg`` and ``kn`` are then empty too, and no kommune is set beside its like by SSB's group."""
+    """``groups`` is the pack's ``kostra_groups``, or empty: ``kg`` and ``kn`` are then empty and ``kv``, which version of the groups it is, is null, and no kommune is set beside its like by SSB's group."""
     bodies, of_document, of_service = _Bodies(), defaultdict(dict), [{} for _ in source.service_types]
     ministries = source.pyramid["ministries"]
     for row in source.read("documents.json"):
@@ -218,4 +218,4 @@ def org(source: Source, documents: Documents, roles: dict[str, dict[str, Any]], 
             "s": [[[a, b] for a, b in where.items()] for where in of_service],
             "al": {name.lower(): bodies.numbers[bodies.name(name)] for name in sorted({n for n in owner.values() if n}) if bodies.name(name) in bodies.numbers},
             "an": [name for name, _ in GROUPS], "a": [[i for i, (_, words) in enumerate(GROUPS) if words.search(service["recipients"] or "")] for service in source.service_types],
-            "eu": _eu_acts_in_each(source), "ef": eu_flow(source), "kg": groups.get("of", {}), "kn": groups.get("names", {}), "wl": _form_links(source, forms), "wo": OWN_PAGES}
+            "eu": _eu_acts_in_each(source), "ef": eu_flow(source), "kg": groups.get("of", {}), "kn": groups.get("names", {}), "kv": groups.get("version"), "wl": _form_links(source, forms), "wo": OWN_PAGES}

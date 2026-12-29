@@ -202,6 +202,9 @@ NOT_THROUGH_THE_GATE: dict[str, str] = {
                        "these rest on reports. steps/simulator.py looks the words from each law up in the build, leaves a law out when they no longer stand there, and holds every row unreviewed with the AI mark.",
     "simulator_floor": "the game in two layers: needs, projects, numbers and proposed wordings. Most of it rests on figures and on judgement and not on law, so the gate cannot read it. steps/simulator.py looks the "
                        "words from each law up in the build, leaves a law out when they no longer stand there, and holds every row unreviewed with the AI mark.",
+    "simulator_map": "the game on the map: the challenges the country cannot get around and what may happen, with a source and its words behind each fact and a guess behind each effect. Most of it rests on reports and "
+                     "figures and not on law, so the gate cannot read it. steps/simulator.py holds every number to a source or to how it was reckoned, looks the words from each law up in the build, leaves a law out when "
+                     "they no longer stand there, and holds every row unreviewed with the AI mark.",
 }
 # Where a table keeps the day of what generated_by names. The tables below have none: the accuracy count says its day in its notes, and Regel-IDE's lists name no model. A test holds that every other table has one.
 DAY_COLUMNS = ("written_on", "drafted", "read_on")
@@ -248,6 +251,7 @@ MARKS_HELD_BY: dict[str, str] = {
     "simulator_assumption": "simulator: every assumption carries generated_by, review_status unreviewed and the AI mark",
     "simulator_plan": "simulator: every plan carries generated_by, review_status unreviewed and the AI mark",
     "simulator_event": "simulator: every event carries generated_by, review_status unreviewed and the AI mark",
+    "simulator_map": "simulator: every part of the map carries generated_by, review_status unreviewed and the AI mark",
     "simulator_floor": "simulator: every part of the floor carries generated_by, review_status unreviewed and the AI mark",
 }
 

@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from ..build import Build
-from ..modeltext import REVIEW_STATUS, marking_faults
+from ..modeltext import REVIEW_STATUS, day_nb, marking_faults
 from ..tables import Column, Table
 from .modeltext import INPUT, drafts_of, sources_of
 from .moreduties import _spaces
@@ -64,7 +64,7 @@ TABLES = (CHOICE, LAW)
 
 
 def mark(line: Mapping[str, Any]) -> str:
-    return f"Lest av KI ({line['generated_by']['model']} {line['generated_by']['version']}, {line['written_on']}). Ikke validert."
+    return f"Lest av KI ({line['generated_by']['model']} {line['generated_by']['version']}, {day_nb(line['written_on'])}). Ikke validert."
 
 
 def made_wrong(line: Mapping[str, Any], known: set[tuple[str, str]]) -> list[str]:

@@ -456,7 +456,7 @@ def test_the_short_note_of_the_hazard_map_says_what_stands_on_the_page(tmp_path:
 
 def test_a_night_without_the_hazard_map_still_publishes(tmp_path: Path):
     script = (ROOT / "scripts/netlify_build.sh").read_text("utf-8")
-    part = script[script.index('step "the hazard map from the weekly job"'):script.index("# Has the new build quietly lost something")]
+    part = script[script.index('step "the hazard map from the weekly job"'):script.index("# What the new surfaces at /tvilling/ show")]
     run = 'set -euo pipefail\nstep() { :; }\n' + part + 'echo "ARGS" ${hazards[@]+"${hazards[@]}"}\n'
     env = {"PATH": os.environ["PATH"], "WORK": str(tmp_path), "PYTHON": "false"}
     without = subprocess.run(["bash", "-c", run], env=env, capture_output=True, text=True, timeout=30)

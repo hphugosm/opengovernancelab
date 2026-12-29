@@ -166,4 +166,7 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
         build.check_none("ministry audits: a sentence from a report names its ministry and the responsibility, with its page and its address at Stortinget",
                          [f"{r['audit']} {r['ministry']}" for r in reports if r["sentence"] and not (r["ministry"] in r["sentence"] and "ansvar" in r["sentence"] and r["page"] and r["url"].startswith(REPORTS_AT))])
         build.check_none("ministry audits: findings only where the text was read, and always with its address", [r["id"] for r in audits if (r["conclusions"] or r["advice"] or r["grades"]) and not (r["read"] and r["recommendation_url"])])
+        # Listed and not a hard check: a report that names its ministry in a way we do not know must not hold back everything else (issue #1020).
+        build.notes["ministry_audit"] = {"findings_and_no_ministry": [r["id"] for r in audits if (r["conclusions"] or r["advice"] or r["grades"]) and not r["ministries"]],
+                                         "read_and_no_conclusions": [r["id"] for r in audits if r["read"] and not r["conclusions"]]}
         build.check_none("ministry audits: every ministry has today's name", [r["id"] for r in audits if set(r["ministries"]) - set(ministry.MINISTRIES)])

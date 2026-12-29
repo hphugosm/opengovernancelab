@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from pathlib import Path
 
 import pytest
+from ogl_publish import api
 from ogl_publish.api import Api
 from ogl_publish.build import Build, Input
 from ogl_publish.export import export
@@ -119,7 +121,7 @@ def test_an_act_that_says_straks_is_quoted_where_no_day_is_known_and_never_becom
     two = FILES[REG].replace('<dd class="lastChangedBy">', '<dd class="lastChangedBy"><a href="forskrift/2026-05-05-900">forskrift/2026-05-05-900</a> fra 2026-06-26, ')
     monkeypatch.setitem(FILES, REG, two)
     words = "Forskriften trer i kraft straks."
-    said = {"type": "announcement", "act": ACT, "announced": "2026-06-23", "at_once": [{"words": words, "law": None, "sections": None}]}
+    said = {"type": "announcement", "act": ACT, "announced": "2026-06-23", "at_once": [{"words": words, "law": None, "sections": None, "names_effect": False}]}
     for name, records, announced, at_once in (("said", [said], "2026-06-23", words), ("silent", [{**said, "at_once": []}], "2026-06-23", None), ("lacking", [], None, None)):
         (tmp_path / name).mkdir()
         build = made(tmp_path / name, records)
@@ -129,7 +131,19 @@ def test_an_act_that_says_straks_is_quoted_where_no_day_is_known_and_never_becom
         assert changedsections.ANNOUNCEMENTS in build.tables["changed_section"].sources and [c["check"] for c in build.checks if not c["passed"]] == []
 
 
-SAYS_STRAKS = {"type": "announcement", "act": ACT, "announced": "2026-06-23", "at_once": [{"words": "Forskriften trer i kraft straks.", "law": None, "sections": None}]}
+@pytest.mark.parametrize(("words", "effect"), [("Forskriften trer i kraft straks med virkning fra og med inntektsåret 2026.", True), ("Vedtaket trer i kraft straks med virkning for inntektsåret 2022.", True), ("Forskriften trer i kraft straks.", False)])
+def test_the_row_and_the_route_say_whether_the_sentence_names_an_effect_too(words, effect, tmp_path, monkeypatch):
+    two = FILES[REG].replace('<dd class="lastChangedBy">', '<dd class="lastChangedBy"><a href="forskrift/2026-05-05-900">forskrift/2026-05-05-900</a> fra 2026-06-26, ')
+    monkeypatch.setitem(FILES, REG, two)
+    build = made(tmp_path, [{**SAYS_STRAKS, "at_once": [{"words": words, "law": None, "sections": None, "names_effect": effect}]}])
+    rows = of(build, REG)
+    assert (rows[R2]["at_once"], rows[R2]["at_once_names_effect"], rows[R1]["at_once_names_effect"]) == (words, effect, None) and [c["check"] for c in build.checks if not c["passed"]] == []
+    db = sqlite3.connect(load(build.write(tmp_path / "builds"), tmp_path / "served"))
+    db.row_factory = sqlite3.Row
+    assert {r["section_id"]: r["at_once_names_effect"] for r in api.changed_sections_of(db) if r["document_id"] == REG} == {R1: None, R2: effect}
+
+
+SAYS_STRAKS = {"type": "announcement", "act": ACT, "announced": "2026-06-23", "at_once": [{"words": "Forskriften trer i kraft straks.", "law": None, "sections": None, "names_effect": False}]}
 
 
 @pytest.mark.parametrize("note", [
@@ -151,7 +165,7 @@ def test_packs_that_were_not_read_whole_and_words_that_do_not_say_straks_stop_th
     failed = lambda b: [c["check"] for c in b.checks if not c["passed"]]
     (tmp_path / "few").mkdir(), (tmp_path / "wrong").mkdir()
     assert failed(made(tmp_path / "few", [SAYS_STRAKS], fewest=2)) == ["changed sections: the packs of Lovtidend were read whole"]
-    (wrong,) = failed(made(tmp_path / "wrong", [{**SAYS_STRAKS, "at_once": [{"words": "Forskriften trer i kraft 1. juli 2026.", "law": None, "sections": None}]}]))
+    (wrong,) = failed(made(tmp_path / "wrong", [{**SAYS_STRAKS, "at_once": [{"words": "Forskriften trer i kraft 1. juli 2026.", "law": None, "sections": None, "names_effect": False}]}]))
     assert wrong.startswith("changed sections: what an act says of")
 
 
@@ -425,6 +439,15 @@ def test_the_list_quotes_straks_with_the_day_it_was_announced_and_leads_to_the_a
                            " Les kunngjøringen i Norsk Lovtidend.")
     assert "https://lovdata.no/dokument/LTI/lov/2026-06-19-35" in json.dumps(shown)
     assert text(render(f"({view})", {**row, "announced": None, "at_once": None})).endswith("Kunngjøringen er ikke i dataene våre, så datoen mangler. ")
+
+
+@needs_node
+@pytest.mark.parametrize("words", ["Forskriften trer i kraft straks med virkning fra og med inntektsåret 2026.", "Vedtaket trer i kraft straks med virkning for inntektsåret 2022."])
+def test_the_note_on_an_effect_stands_after_the_whole_sentence(words):
+    row = {"kind": "forskrift", "act_href": "forskrift/2025-12-22-2862", "applies_from": None, "day_from": None, "other_days": [], "announced": "2025-12-23", "at_once": words, "at_once_names_effect": True}
+    note = "Merk: Den samme setningen sier også hva endringen har virkning for, eller fra når."
+    assert f"«{words}» {note}" in text(render('(r => el("div", {}, dayWords(r)))', row))
+    assert "Merk:" not in text(render('(r => el("div", {}, dayWords(r)))', {**row, "at_once": "Forskriften trer i kraft straks.", "at_once_names_effect": False}))
 
 
 @needs_node

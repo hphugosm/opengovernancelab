@@ -19,13 +19,13 @@ BARNEVERN = ["Loven gjelder fra den tiden Kongen bestemmer. De enkelte bestemmel
 
 
 def test_the_sections_an_act_names_are_read_and_the_sentence_is_kept_word_for_word():
-    assert atonce.said_in(BARNEVERN) == [{"words": BARNEVERN[1], "law": "barnevernsloven", "sections": ["1-2", "5-1", "12-3", "13-4", "14-16", "14-23"]}]
+    assert atonce.said_in(BARNEVERN) == [{"words": BARNEVERN[1], "law": "barnevernsloven", "sections": ["1-2", "5-1", "12-3", "13-4", "14-16", "14-23"], "names_effect": False}]
 
 
 @pytest.mark.parametrize("words", ["Loven trer i kraft straks.", "Forskriften trer i kraft straks", "Endringene trer i kraft straks.", "Denne forskrift trer i kraft straks og gjelder til og med 31. desember 2021.", "Lova tek til å gjelde straks.",
                                    "Endringane blir sette i verk straks.", "Vedtaket trer i kraft straks med virkning for inntektsåret 2022."])
 def test_an_act_that_says_it_of_the_whole_of_itself(words):
-    assert atonce.said_in(["§ 2 skal lyde:", words]) == [{"words": words.rstrip(".") + ".", "law": None, "sections": None}]
+    assert atonce.said_in(["§ 2 skal lyde:", words]) == [{"words": words.rstrip(".") + ".", "law": None, "sections": None, "names_effect": "virkning" in words}]
 
 
 @pytest.mark.parametrize("blocks", [
@@ -179,10 +179,20 @@ def test_the_ways_a_list_of_sections_is_written(listed, numbers):
 def test_a_sentence_is_used_only_for_the_section_and_the_law_it_names():
     said = {"at_once": atonce.said_in(BARNEVERN)}
     name = ("Lov om barnevern (barnevernsloven)", "Barnevernsloven – bvl")
-    assert said_at_once(said, "13-4", name, only_document=False) == said_at_once(said, "§ 5-1", name, False) == BARNEVERN[1]
+    assert said_at_once(said, "13-4", name, only_document=False) == said_at_once(said, "§ 5-1", name, False) == said["at_once"][0]
     assert said_at_once(said, "3-2", name, True) is None and said_at_once(said, "13-4", ("Lov om barn (barnelova)", "Barnelova"), True) is None
     unnamed = {"at_once": atonce.said_in(["Endringen i § 13 trer i kraft straks."])}
     assert said_at_once(unnamed, "13", ("X", None), only_document=True) and said_at_once(unnamed, "13", ("X", None), only_document=False) is None
+
+
+@pytest.mark.parametrize(("words", "effect"), [
+    ("Forskriften trer i kraft straks med virkning fra og med inntektsåret 2026.", True),   # forskrift 22. desember 2025 nr. 2862, the last change of forskrift 1997-12-15-1305 § 5
+    ("Vedtaket trer i kraft straks med virkning for inntektsåret 2022.", True),   # vedtak 8. juni 2022 nr. 2016
+    ("Endringane i § 2-38 og § 6-30 tek til å gjelde straks med verknad frå og med inntektsåret 2010.", True),   # lov 25. juni 2010 nr. 38
+    ("Forskriften trer i kraft straks og gjelder til og med 31. desember 2026.", False), ("Loven trer i kraft straks.", False)])
+def test_a_sentence_that_names_an_effect_too_is_kept_whole_and_marked(words, effect):
+    (said,) = atonce.said_in([words])
+    assert (said["words"], said["names_effect"]) == (words, effect)
 
 
 def _file(legacy: str, announced: str, body: str) -> bytes:

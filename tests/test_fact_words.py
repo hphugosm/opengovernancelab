@@ -12,6 +12,7 @@ import pytest
 from ogl_publish import factwords
 from ogl_publish.build import BuildFailed
 from ogl_publish.factwords import Words, faults, is_place, key, rows_with, sentence_with
+from ogl_publish.issuefacts import Facts
 from ogl_publish.kommunebrief import check, proof_faults
 
 from test_kommune_brief import figures, held, with_briefs  # noqa: F401
@@ -186,6 +187,14 @@ def test_no_fact_about_loans_in_robek_rests_on_the_file_that_is_closed_to_progra
         assert [p.get("section_id") for p in fact["find"]] == [None, "section:2018-06-22-83:kapittel-8-kapittel-2-paragraf-3"]
 
 
+def test_the_nou_read_in_a_copy_names_the_copy_and_its_edition():
+    """AGENTS.md rule 2: regjeringen.no answers a program with a robot check, so NOU 2026: 12 is read in YS's copy. The file says which day it was handed over."""
+    drafts = [json.loads(line) for line in DRAFTS.read_text("utf-8").splitlines()]
+    told = json.loads((ROOT / "scripts" / "kommune_briefs" / "kommuner.json").read_text("utf-8"))
+    named = [s for d in [*drafts, told] if isinstance(d.get("sources"), dict) for s in d["sources"].values() if "NOU-2026-12" in s.get("url", "")]
+    assert len(named) > 7 and {(s["publisher"], s["title"]) for s in named} == {("Helsereformutvalget, i kopi hos YS", "NOU 2026: 12 Én helsetjeneste, avgitt 2. november 2026")}
+
+
 def test_every_fact_a_new_summary_may_name_says_where_its_words_stand():
     """The facts for all kommuner that scripts/kommune_briefs/brief.py puts into a line of the drafts: without a proof the build would stop on the line."""
     sys.path.insert(0, str(ROOT / "scripts" / "kommune_briefs"))
@@ -305,3 +314,81 @@ def test_what_a_ministrys_issues_are_tied_to_is_read_too():
 def test_the_central_banks_file_of_rates_gives_a_line_for_each_day_and_currency():
     page = b'<?xml version="1.0"?><gesmes:Envelope><Cube><Cube time="2026-12-23"><Cube currency="USD" rate="1.0678"/><Cube currency="NOK" rate="10.625"/></Cube>\n<Cube time="2026-12-22"><Cube currency="NOK" rate="10.6"/></Cube></Cube></gesmes:Envelope>'
     assert fact_words.text_of(URL, lambda _: page)[1] == ["2026-12-23 | USD | 1.0678", "2026-12-23 | NOK | 10.625", "2026-12-22 | NOK | 10.6"]
+
+
+# --- each source keeps its own words (issue #1097) ----------------------------------------------------------------------------
+
+NEW_ACT = {**TABLES, "section": [{**TABLES["section"][0], "document_id": "law:2025-06-20-81"}], "document": [{**TABLES["document"][0], "id": "law:2025-06-20-81"}],
+           "ministry_consultation": [{**TABLES["ministry_consultation"][0], "url": URL + "/"}]}
+
+
+def places_of(figures, *find: dict, given=(), **tables) -> dict:  # noqa: F811
+    held_here = {**NEW_ACT, **tables}
+    row, reasons = check(looking(*find), figures, words=Words(given, rows=lambda name: held_here.get(name, [])))
+    assert reasons == []
+    return bygg(row)
+
+
+def test_a_law_and_a_consultation_are_two_proofs_with_two_sources(figures):  # noqa: F811
+    fact = places_of(figures, LAW, {"consultation": "c1"})
+    law, consultation = fact["places"]
+    assert (law["from"], law["title"], law["url"]) == ("law", "Prøveloven, lov 20.6.2025 nr. 81 § 11", "https://lovdata.no/x/§11")
+    assert law["words"] == ["Et organ kan bruke systemer."] and law["in_force"] == {"state": "not_in_force", "next": None, "raw": "Kongen bestemmer", "decree": None}
+    assert consultation["from"] == "consultation" and consultation["words"] == ["Høring om bygg Frist: 2027-03-19"] and consultation["read_on"] == "2026-12-25"
+    assert [consultation[k] for k in ("publisher", "title", "url")] == [fact[k] for k in ("publisher", "title", "url")], "the fact names the same page"
+    assert fact["also"] == [{"title": law["title"], "url": law["url"]}], "never the short name alone: the act in force has the same"
+
+
+def test_a_consultation_the_fact_does_not_name_has_its_own_name_and_address(figures):  # noqa: F811
+    elsewhere = [{**TABLES["ministry_consultation"][0], "url": "https://www.regjeringen.no/no/id1/"}]
+    page, consultation = places_of(figures, PLACE, {"consultation": "c1"}, given=[read([SAID])], ministry_consultation=elsewhere)["places"]
+    assert (page["from"], page["words"], page["url"], page["read_on"]) == ("source", [SAID], URL, "2026-12-27")
+    assert (consultation["publisher"], consultation["title"], consultation["url"]) == ("regjeringen.no", "Høring om bygg", "https://www.regjeringen.no/no/id1/")
+
+
+def test_pages_beside_the_facts_own_page_stay_in_its_line_and_a_fact_without_words_has_no_place(figures):  # noqa: F811
+    other = {"url": "https://example.no/tabell.csv", "title": "Tabellen", "rows": ["Bygg | 12"]}
+    place, = places_of(figures, PLACE, other, given=[read([SAID]), read(["Bygg | 12"], other, day="2026-12-25")])["places"]
+    assert place["words"] == [SAID, "Bygg | 12"] and place["read_on"] == "2026-12-25" and place["also"] == [{"title": "Tabellen", "url": other["url"]}]
+    assert places_of(figures, PLACE)["places"] == []
+
+
+def test_a_row_of_a_ministrys_issues_has_the_fields_of_the_contract_and_no_places():
+    row = {"id": "x", "url": "https://lovdata.no/x/§11", "publisher": "Lovdata", "title": "Prøveloven § 11", "find": [LAW]}
+    seen = Facts([row], Words(rows=lambda name: NEW_ACT.get(name, []))).seen("x")
+    assert seen["passages"][0] == "Et organ kan bruke systemer." and seen["also"] == [] and "places" not in seen
+
+
+def test_the_name_of_an_act_has_its_date_and_number():
+    name = lambda i: factwords.act_name({"id": i, "title": "Lang tittel", "short_title": None})  # noqa: E731
+    assert name("law:1967-02-10-0") == "Lang tittel, lov 10.2.1967" and name("forskrift:2006-12-15-1456") == "Lang tittel, forskrift 15.12.2006 nr. 1456" and name("law:x") == "Lang tittel"
+
+
+def lines(fact: dict) -> list[str]:
+    drawn = render("(f => kiProofs([[f, null]], true))", {"__args": [fact]})
+    return [" ".join(text(li).split()) for li in drawn["children"]]
+
+
+@needs_node
+def test_the_page_draws_the_law_as_the_law_and_the_consultation_on_its_own_line(figures):  # noqa: F811
+    fact = places_of(figures, LAW, {"consultation": "c1"})
+    law, consultation = lines(fact)
+    assert law == "Står i loven: «Et organ kan bruke systemer.» Prøveloven, lov 20.6.2025 nr. 81 § 11, ikke i kraft (Lovdata skriver «I kraft fra: Kongen bestemmer»)."
+    assert consultation == f"Står i kilden: «Høring om bygg Frist: 2027-03-19» {fact['publisher']}, {fact['title']} (lest 25.12.2026)."
+
+
+@needs_node
+def test_the_page_says_nothing_of_a_law_in_force_and_never_that_a_law_a_decree_set_in_force_is_not(figures):  # noqa: F811
+    any_state = {**LAW, "in_force_state": "any"}
+    in_force = [{**NEW_ACT["document"][0], "in_force_state": "in_force", "date_in_force_raw": "2026-01-01"}]
+    assert lines(places_of(figures, any_state, document=in_force)) == ["Står i loven: «Et organ kan bruke systemer.» Prøveloven, lov 20.6.2025 nr. 81 § 11."]
+    decree = [{"document_id": "law:2025-06-20-81", "state": "set", "date": "2026-12-01", "in_part": False, "decrees": []}]
+    said, = lines(places_of(figures, any_state, in_force_decree=decree))
+    assert "§ 11, helt eller delvis satt i kraft ved forskrift fra 1.12.2026" in said and "ikke i kraft" not in said
+
+
+@needs_node
+def test_a_per_cent_sign_set_apart_belongs_to_its_figure():
+    is_table = lambda words: render("(w => el('p', {}, String(fromTable(w))))", {"__args": [words]})["children"] == ["true"]  # noqa: E731
+    assert is_table("3212 Nesodden 3 2,5 % 21,9 % -132,9 %") and is_table("3212 Nesodden 3 2,5\u00a0% 21,9\u00a0% −132,9\u00a0%")
+    assert not is_table("Andelen øker fra 2,5 % i 2025 til 21,9 % i 2040.") and not is_table("Den er 12 %, 14 % og 17 % i de tre kommunene.")

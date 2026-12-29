@@ -727,6 +727,9 @@ async function staticApi(path, params) {
   if (parts[0] === "simulator") {  // what SIM Norge starts from: figures with their sources, and every assumption
     return envelope(await file("simulator.json").catch(missing("Dette bygget har ikke tallene til SIM Norge")), "simulator");
   }
+  if (parts[0] === "simulator-map") {  // the challenges and the happenings in SIM Norge on the map
+    return envelope(await file("simulator_map.json").catch(missing("Dette bygget har ikke SIM Norge på kartet")), "simulator_map");
+  }
   if (parts[0] === "service-types") {  // one draft list of the services of kommuner, each with its legal basis and its sources
     const all = await file("service_types.json");
     if (!parts[1]) return envelope(all, "service_types", { sources: (await file("build.json")).service_sources });

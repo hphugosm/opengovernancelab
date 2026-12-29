@@ -33,12 +33,13 @@ function statedAct(l) {
 }
 // What an act says in its own words of a stated basis it repeals (issue #1014), as one sentence with the address of the words. Null where the
 // build has no such sentence: then nothing is said of a repeal. The day is the act's own, and is told only when the build knows it.
+// Some titles in Norsk Lovtidend end with a full stop, which is left out in the sentence; that of an abbreviation ("mv.") stays.
 function repealSaid(l) {
   const r = l.repeal;
   if (!r) return null;
-  const law = r.act_id.startsWith("law:"), href = r.act_id.replace(/^law:/, "lov/").replace(":", "/"), name = docName(r.act_title, r.act_short_title), act = name + " (" + actWords(href) + ")";
+  const law = r.act_id.startsWith("law:"), href = r.act_id.replace(/^law:/, "lov/").replace(":", "/"), name = docName(r.act_title, r.act_short_title).replace(/(\p{L}{5})\.$/u, "$1"), act = name + " (" + actWords(href) + ")";
   const place = r.section_id ? sectionHead(r.section_number) + " i " + act : act + " i Norsk Lovtidend", on = r.act_in_force_on;
-  return { law, day: r.section_id ? null : "Slik det sto i Norsk Lovtidend. " + (law ? "Loven" : "Forskriften") + " er fra " + day(href.split("/")[1].slice(0, 10)), text: place + " sier: «" + r.words + "»" + (/[.!?]$/.test(r.words) ? " " : ". ") + (on ? (law ? "Loven " : "Forskriften ") + (notBegun(on) ? "trer" : "trådte") + " i kraft " + day(on) + "." : "Vi vet ikke hvilken dag det begynte å gjelde."),
+  return { law, day: r.section_id ? null : "Slik det sto i Norsk Lovtidend. " + (law ? "Loven" : "Forskriften") + " er fra " + day(href.split("/")[1].slice(0, 10)), text: place + " sier: «" + r.words + "»" + (/[.!?]$/.test(r.words) ? " " : ". ") + (on ? (law ? "Loven " : "Forskriften ") + (notBegun(on) ? "trer" : "trådte") + " i kraft " + day(on) + "." : "Vi vet ikke når opphevingen gjelder fra."),
     title: r.section_id ? name + " " + sectionHead(r.section_number) : name + ", Norsk Lovtidend", url: (r.section_id ? r.lovdata_url : announcedAt(href)) || "https://lovdata.no/" + href };
 }
 function basisItem(l) {

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -13,6 +12,7 @@ from ogl_publish import plainpages
 from ogl_publish.export import export
 from ogl_publish.store import load
 
+from node_script import run_node
 from test_publish import REG, make_build, small_graph
 from test_rundskriv_comments_portal import needs_node
 
@@ -61,7 +61,7 @@ def test_the_portal_says_the_same_words_as_the_plain_page():
     held = {"": 1, "SF": 3630, **{k: v for k, v in MORE.items() if k != "SF"}}
     script = ("const number = n => new Intl.NumberFormat('nb-NO').format(n);\n" + code +
               f"console.log(JSON.stringify([documentsByKind(4418, {{law_graph: {{regulations_by_dokid: {json.dumps(held)}}}}}), documentsByKind(5, {{}}), REGULATIONS_HOLD]))")
-    said, unsaid, hold = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+    said, unsaid, hold = json.loads(run_node(script, check=True).stdout)
     laws = 4418 - sum(held.values())
     assert said.replace("\xa0", " ") == f"{laws} lover, " + plainpages.regulation_kinds(held).replace("\xa0", " ")
     assert unsaid is None and hold == plainpages.REGULATIONS_HOLD
@@ -77,6 +77,6 @@ def test_a_ministry_with_no_storting_decision_is_not_said_to_have_one():
     m = {"laws": 1, "regulations": 1, "law_duty_candidates": None, "documents": []}
     script = ("const number = String, el = (tag, attrs, ...kids) => kids.flat(9).join('');\n" + hold + "\n" + code +
               f"console.log(ministryLaws({json.dumps(m)}, 'Kunnskapsdepartementet')[0])")
-    said = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout.strip()
+    said = run_node(script, check=True).stdout.strip()
     assert said == "1 lov og 1 sentral forskrift. " + plainpages.REGULATIONS_HOLD
     assert "telles her som alle dokumenter i Lovdatas fil" in said and "Den fila har også" in said and "teller også" not in said

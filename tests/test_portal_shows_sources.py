@@ -20,6 +20,7 @@ SRC = Path(__file__).resolve().parents[1] / "site" / "portal" / "src"
 NOT_SHOWN = {
     "/v1/documents/{id}/eu-act-mentions": "each single mention, for machines; the document's page shows them per act from /v1/documents/{id}/eu-acts",
     "/v1/lookup": "for machines that have an address or a citation; the page's search answers a reader",
+    "/v1/simulator-map": "waits for the pages of SIM Norge on the map, the last parts of issue #1181",
 }
 
 # Columns of the build that no page names, each with the reason. A new column gets a place on a page, or a line here.

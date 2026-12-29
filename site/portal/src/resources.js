@@ -55,9 +55,9 @@ const naturalResources = (() => {
       const at = p => X(p.year).toFixed(1) + " " + Y(p.v).toFixed(1);
       drawing.replaceChildren(...ticks.flatMap(v => [svg("path", { d: `M${left} ${Y(v)}H${W - right}`, class: "grid" }), svg("text", { x: left - 6, y: Y(v) + 4, "text-anchor": "end" }, nf(v))]),
         ...years.map(y => svg("text", { x: X(y), y: H - 6, "text-anchor": X(y) > W - 22 ? "end" : "middle" }, String(y))), mark,
-        ...lines.flatMap(l => l.points.flatMap((p, i) => { const q = l.points[i - 1], ahead = p.kind === "forecast", alone = !q || p.year - q.year > 1 && !ahead;
+        ...lines.flatMap(l => l.points.flatMap((p, i) => { const q = l.points[i - 1], ahead = p.kind === "forecast", alone = !q || p.from !== q.from || p.year - q.year > 1 && !ahead;
           return [q && !alone ? svg("path", { d: "M" + at(q) + "L" + at(p), class: ahead ? "nr-line nr-ahead" : "nr-line", stroke: l.colour }) : null,
-            alone && (!l.points[i + 1] || l.points[i + 1].year - p.year > 1) || ahead && (i === l.points.length - 1 || q && p.year - q.year > 1 || l.points[i + 1].year - p.year > 1) ? svg("circle", { cx: X(p.year), cy: Y(p.v), r: 4, class: "nr-dot", fill: l.colour }) : null].filter(Boolean); })));
+            alone && (!l.points[i + 1] || l.points[i + 1].from !== p.from || l.points[i + 1].year - p.year > 1) || ahead && (i === l.points.length - 1 || q && p.year - q.year > 1 || l.points[i + 1].year - p.year > 1) ? svg("circle", { cx: X(p.year), cy: Y(p.v), r: 4, class: "nr-dot", fill: l.colour }) : null].filter(Boolean); })));
       mark.setAttribute("d", "");
     }
     const point = e => { if (!X) return; const b = drawing.getBoundingClientRect(), years = [...new Set(all.map(p => p.year))], x = e.clientX - b.left, year = years.reduce((a, y) => Math.abs(X(y) - x) < Math.abs(X(a) - x) ? y : a, years[0]);
@@ -85,14 +85,17 @@ const naturalResources = (() => {
   function drawn(p, held) {
     const lines = p.lines.map(([id, word, before], i) => ({ s: held.get(id) || held.get(before), before: held.get(id) && held.get(before), word, colour: COLOURS[i] })).filter(l => l.s);
     if (!lines.length) return null;
-    for (const l of lines) { const point = s => v => ({ year: v.year, kind: v.kind, v: shownAs(s, v.value) }), first = l.s.values[0].year;
+    for (const l of lines) { const point = s => v => ({ year: v.year, kind: v.kind, v: shownAs(s, v.value), from: s.publisher }), first = l.s.values[0].year;
       l.points = [...(l.before ? l.before.values.filter(v => v.year < first).map(point(l.before)) : []), ...l.s.values.map(point(l.s))]; }
     const shown = lines.map(l => l.s), whole = [...shown, ...lines.map(l => l.before).filter(Boolean), ...(p.also || []).map(id => held.get(id)).filter(Boolean)], unit = unitOf(shown[0]), ahead = lines.some(l => l.points.some(q => q.kind === "forecast")), was = lines.some(l => l.points.some(q => q.kind === "measured"));
     const end = Math.max(...shown.flatMap(s => s.values.map(v => v.year))), title = p.dated ? p.title.replace(/\d{4}$/, end) : p.title, pic = picture(lines, unit);
-    const notes = [...new Map(whole.flatMap(s => [s.note, shown.includes(s) ? null : s.summed].filter(Boolean).map(t => [t, heading(s)])))];
+    const notes = new Map();   // the words of a note -> the series they are about: several can share one
+    for (const s of whole) for (const t of [s.note, shown.includes(s) ? null : s.summed]) if (t) notes.set(t, [...new Set([...(notes.get(t) || []), heading(s)])]);
+    // Where one line is from two publishers it is broken between them, and the year is said.
+    const joined = [...new Set(lines.filter(l => l.before && l.points[0].from !== l.s.publisher).map(l => `Årene før ${l.s.values[0].year} er fra ${l.before.publisher}, og resten fra ${l.s.publisher}. De to kan telle litt ulikt, så linjen er brutt der.`))];
     const node = el("figure", { class: "chart nr-chart" }, el("figcaption", {}, title, el("div", { class: "soft" }, capital(unit))),
       el("ul", { class: "nr-key" }, lines.length > 1 ? lines.map(l => { const k = el("i", { "aria-hidden": "true" }); k.style.background = l.colour; return el("li", {}, k, l.word); }) : null, ahead ? el("li", {}, el("i", { class: "nr-dashes", "aria-hidden": "true" }), lines.some(l => l.s.summed && last(l.s, "forecast")) ? "Stiplet: kildens anslag, lagt sammen av oss" : was ? "Stiplet: anslag fra kilden" : "Anslag fra kilden") : null),
-      pic.nodes, [...new Set(shown.map(s => s.summed).filter(Boolean))].map(t => el("p", { class: "soft" }, t)), from(whole), el("details", {}, el("summary", {}, whole.length > shown.length ? "Alle tallene, med flere anslag og deler" : "Alle tallene"), numbers(whole, title), notes.length ? el("ul", {}, notes.map(([t, h]) => el("li", {}, h + ": " + t))) : null));
+      pic.nodes, [...new Set(shown.map(s => s.summed).filter(Boolean))].concat(joined).map(t => el("p", { class: "soft" }, t)), from(whole), el("details", {}, el("summary", {}, whole.length === shown.length ? "Alle tallene" : whole.some(s => !shown.includes(s) && last(s, "forecast")) ? "Alle tallene, med flere anslag og deler" : "Alle tallene, også flere enn i bildet"), numbers(whole, title), notes.size ? el("ul", {}, [...notes].map(([t, about]) => el("li", {}, about.join(" og ") + ": " + t))) : null));
     return { node, begin: pic.begin };
   }
 
@@ -120,7 +123,7 @@ const naturalResources = (() => {
     const d = body.data, held = new Map(d.series.map(s => [s.id, s])), begin = [];
     const part = sector => { const made = (PICTURES[sector.id] || []).map(p => drawn(p, held)).filter(Boolean); begin.push(...made.map(m => m.begin)); if (!made.length) return null;
       const ahead = held.get("oil-gas-state-income-ahead");
-      return el("section", { class: "group", id: "nr-" + sector.id }, el("h2", { class: "small" }, sector.title), el("div", { class: "charts" }, made.map(m => m.node)),
+      return el("section", { class: "group", id: "nr-" + sector.id }, el("h2", { class: "small" }, sector.title), el("div", { class: "charts nr-charts" }, made.map(m => m.node)),
         sector.id === "oil_gas" && ahead ? el("p", {}, el("strong", {}, "Det staten venter å få inn: "), ahead.values.map(v => nf(v.value) + " milliarder kroner i " + v.year).join(" og ") + ". " + ahead.note + " Kilde: ", outside(ahead.page, ahead.publisher), ", " + ahead.edition + ", lest " + day(ahead.read_on) + ".") : null); };
     const names = Object.fromEntries(d.sectors.map(s => [s.id, s.title]));
     show(trailBar(), el("p", { class: "overline" }, "Tall for hvert år, med kildenes egne anslag"), h1, glance(held),

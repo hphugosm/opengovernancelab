@@ -20,6 +20,7 @@ from ..tables import Column, Table
 from .ministries import BUDGET, SSB
 from .modeltext import INPUT as DRAFTS
 from .modeltext import MARKS_HELD_BY, drafts_of, sources_of
+from .pastyear import CONSTITUTION
 
 INPUT = "simulator_figures"
 FILE = Path(__file__).resolve().parents[2] / "sources" / "simulator_figures.json"
@@ -85,13 +86,26 @@ SIMULATOR_FLOOR = Table(
              Column("values", "json", nullable=False, description="its assumptions, as in simulator_assumption, with unit"), Column("known", "json", nullable=False, description="for a need: what is measured, with its source"),
              Column("laws", "json", nullable=False, description="as in simulator_event. A law whose words no longer stand there is left out and named in the build's notes"), Column("links", "json", nullable=False, description="the background of a project"),
              Column("written_on", nullable=False), Column("generated_by", "json", nullable=False), Column("review_status", nullable=False), Column("mark", nullable=False)))
-TABLES = (SIMULATOR_FIGURE, SIMULATOR_PEOPLE, SIMULATOR_EARLIER, SIMULATOR_FISH, SIMULATOR_ASSUMPTION, SIMULATOR_PLAN, SIMULATOR_EVENT, SIMULATOR_FLOOR)
+SIMULATOR_MAP = Table(
+    name=simulator.MAP, sources=(DRAFTS,),
+    description="SIM Norge on the map: the challenges the country cannot get around, and what may happen on the way. Written by a language model, and no forecast. What is known has a source and its words; every effect is a guess. Not reviewed by anyone.",
+    key=("id",),
+    columns=(Column("id", nullable=False), Column("about", nullable=False, description="challenge or happening"), Column("key", nullable=False, description="its name in the game"), Column("title", nullable=False), Column("text", nullable=False),
+             Column("gains", description="for a happening: who gains"), Column("against", description="for a happening: who loses"),
+             Column("shape", "json", nullable=False, description="how it stands in the game: the contract lists what each kind has. numbers says how each number that has no source came about"),
+             Column("known", "json", nullable=False, description="what is known, each with links and passages, the source's own words"),
+             Column("laws", "json", nullable=False, description="as in simulator_event. A law whose words no longer stand there is left out and named in the build's notes"),
+             Column("written_on", nullable=False), Column("generated_by", "json", nullable=False), Column("review_status", nullable=False), Column("mark", nullable=False)))
+TABLES = (SIMULATOR_FIGURE, SIMULATOR_PEOPLE, SIMULATOR_EARLIER, SIMULATOR_FISH, SIMULATOR_ASSUMPTION, SIMULATOR_PLAN, SIMULATOR_EVENT, SIMULATOR_FLOOR, SIMULATOR_MAP)
 
 
-def _laws(build: Build, events: list[dict[str, Any]]) -> tuple[dict[str, list[dict[str, Any]]], list[str]]:
-    """The laws each event or part of the floor touches, with the section they stand in, and those whose words have changed since it was written."""
+def _laws(build: Build, events: list[dict[str, Any]], every: bool = False) -> tuple[dict[str, list[dict[str, Any]]], list[str]]:
+    """The laws each event, part of the floor or part of the map touches, with the section they stand in, and those whose words have changed since it was written.
+
+    With ``every``, an act that a whole build does not have is left out too: nobody has looked its words up, and the id may be wrong. A build is whole when it has the Constitution."""
     asked = {law["document_id"] for e in events for law in e["laws"]}
     documents = {d["id"] for d in build.rows("document") if d["id"] in asked} if "document" in build.tables else set()
+    whole = every and "document" in build.tables and any(d["id"] == CONSTITUTION for d in build.rows("document"))
     sections: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for s in build.rows("section") if documents else ():
         if s["document_id"] in documents:
@@ -103,25 +117,27 @@ def _laws(build: Build, events: list[dict[str, Any]]) -> tuple[dict[str, list[di
         for law in e["laws"]:
             place = law["place"].removeprefix("§").replace(" ", "")
             found = next((s for s in sections.get((law["document_id"], place_key(law["place"])), []) if stands_in(law["quote"], s["text"])), None)
-            if law["document_id"] in documents and found is None:
+            if found is None and (whole or law["document_id"] in documents):
                 changed.append(law["title"])
             else:      # an act that is not in the build, such as one not yet in force, is named with the address alone
-                kept[e["id"]].append({**law, "section_id": found and found["id"], "url": f"https://lovdata.no/{law['document_id'].replace('law:', 'lov/').replace('forskrift:', 'forskrift/')}/§{place}"})
+                kept[e["id"]].append({**law, "section_id": found and found["id"], "url": f"https://lovdata.no/{law['document_id'].removesuffix('-0').replace('law:', 'lov/').replace('forskrift:', 'forskrift/')}/§{place}"})
     return kept, changed
 
 
 def run(build: Build, options: Mapping[str, Any]) -> None:
-    lines, plans, events, floor = (drafts_of(build, kind) for kind in (simulator.ASSUMPTION, simulator.PLAN, simulator.EVENT, simulator.FLOOR))
+    lines, plans, events, floor, on_map = (drafts_of(build, kind) for kind in (simulator.ASSUMPTION, simulator.PLAN, simulator.EVENT, simulator.FLOOR, simulator.MAP))
     if not lines:
         return
-    build.check_none("simulator: every assumption, plan, event and part of the floor names its model and version, its day and review_status unreviewed", [(a.get("id"), wrong) for a in [*lines, *plans, *events, *floor] if (wrong := marking_faults(a))])
+    build.check_none("simulator: every assumption, plan, event, part of the floor and part of the map names its model and version, its day and review_status unreviewed", [(a.get("id"), wrong) for a in [*lines, *plans, *events, *floor, *on_map] if (wrong := marking_faults(a))])
     held = json.loads(Path(build.input(INPUT).path).read_text("utf-8"))
     keys = [str(v.get("key")) for a in lines for v in a.get("values", [])]
     wrong = [*simulator.faults(held), *simulator.assumption_faults(lines), *simulator.plan_faults(plans, keys), *simulator.event_faults(events, lines, (k.removeprefix("start_") for k in keys if k.startswith("start_")))]
     build.check_none("simulator: every figure read by hand has a source, every assumption a number and a reason, every plan choices the model has, and every event its sources and its laws", wrong)
     not_whole = simulator.floor_faults(floor)
     build.check_none("simulator: every need has its law, every project what speaks against it, every law its proposed words, and nothing on top is said to meet a need", not_whole)
-    if wrong or not_whole or any(marking_faults(a) for a in [*lines, *plans, *events, *floor]):
+    not_traced = simulator.map_faults(on_map)
+    build.check_none("simulator: every challenge and happening on the map says what is known with the source's words, what speaks for and against each way, and where every number comes from", not_traced)
+    if wrong or not_whole or not_traced or any(marking_faults(a) for a in [*lines, *plans, *events, *floor, *on_map]):
         return
     records = [r for line in Path(build.input(SSB).path).read_text("utf-8").splitlines() if '"simulation_' in line for r in (json.loads(line),)]
     try:
@@ -151,9 +167,13 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
     build.add(replace(SIMULATOR_FLOOR, sources=sources_of(build, SIMULATOR_FLOOR, simulator.FLOOR)),
               [{**{k: r[k] for k in ("id", "about", "key", "title", "text", "gains", "against", "proposed", "shape", "values", "known", "links", "written_on", "generated_by", "review_status")},
                 "laws": under[r["id"]], "mark": mark("proposal", r["generated_by"], r["written_on"])} for r in floor if r["about"] != "law" or under[r["id"]]])
-    for table, said in ((simulator.ASSUMPTION, simulator.assumed_by), (simulator.PLAN, lambda *by: mark("proposal", *by)), (simulator.EVENT, lambda *by: mark("proposal", *by)), (simulator.FLOOR, lambda *by: mark("proposal", *by))):
+    touched, gone = _laws(build, on_map, every=True)
+    build.add(replace(SIMULATOR_MAP, sources=sources_of(build, SIMULATOR_MAP, simulator.MAP)),
+              [{**{k: r[k] for k in ("id", "about", "key", "title", "text", "gains", "against", "shape", "known", "written_on", "generated_by", "review_status")},
+                "laws": touched[r["id"]], "mark": mark("proposal", r["generated_by"], r["written_on"])} for r in on_map])
+    for table, said in ((simulator.ASSUMPTION, simulator.assumed_by), (simulator.PLAN, lambda *by: mark("proposal", *by)), (simulator.EVENT, lambda *by: mark("proposal", *by)), (simulator.FLOOR, lambda *by: mark("proposal", *by)), (simulator.MAP, lambda *by: mark("proposal", *by))):
         build.check_none(MARKS_HELD_BY[table], [r["id"] for r in build.rows(table) if not (r["generated_by"].get("model") and r["generated_by"].get("version") and r["review_status"] == REVIEW_STATUS
                                                                                            and r["mark"] == said(r["generated_by"], r["written_on"]))])
     build.check_none("simulator: every figure has a publisher and an address", [f["key"] for f in figures if not (f["publisher"] and f["links"] and all(link["words"] and link["url"] for link in f["links"]))])
     build.check_none("simulator: no figure is both read and assumed", sorted({f["key"] for f in figures} & {v["key"] for a in lines for v in a["values"]}))
-    build.notes["simulator"] = {"made": True, "figures": len(figures), "assumed": sum(len(a["values"]) for a in lines), "fish_error": {r["stock"]: r["error"] for r in fish}, "event_laws_changed": changed, "floor_laws_changed": moved}
+    build.notes["simulator"] = {"made": True, "figures": len(figures), "assumed": sum(len(a["values"]) for a in lines), "fish_error": {r["stock"]: r["error"] for r in fish}, "event_laws_changed": changed, "floor_laws_changed": moved, "map_laws_changed": gone}

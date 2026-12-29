@@ -42,6 +42,7 @@ API answers from is also written as a folder of JSON files, shaped by what the p
     data/reference_series.json  oil and gas, electricity, fish and minerals, year by year, with the publishers' own forecasts; only when the build has them
     data/service_use.json      the users of eleven public services by age, what one costs, and the hours worked since 1970; only when the build has them
     data/simulator.json        what SIM Norge starts from: figures with their sources, and every assumption an AI wrote; only when the build has it
+    data/simulator_map.json    the challenges and the happenings in SIM Norge on the map, an AI model's, with the sources of what is known; only when the build has them
     data/catalogue_services.json  the services registered in Felles datakatalog
     data/kommune_local/<code>.json  one kommune's forms by service, as Regel-IDE found them, its regulations as Norsk Lovtidend announced them, and the pages where a model found a service
     data/service_pages/<slug>.json  the pages on the kommuner's own websites a model found one service on; only for those that have any
@@ -605,6 +606,9 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
     simulated = simulator.of(ministry.rows_of(db), budget)
     if simulated:
         writer.write("data/simulator.json", simulated)
+    on_map = simulator.map_of(ministry.rows_of(db))
+    if on_map:
+        writer.write("data/simulator_map.json", on_map)
     used = serviceuse.of(ministry.rows_of(db))
     if used:
         writer.write("data/service_use.json", used)
@@ -914,6 +918,7 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
         **({"service_use": [api.SERVICE_USE_IS]} if used else {}),
         **({"reference_series": [api.REFERENCE_IS]} if reference else {}),
         **({"simulator": [api.SIMULATOR_IS, api.STATE_BUDGET_IS]} if simulated else {}),
+        **({"simulator_map": [api.SIMULATOR_MAP_IS]} if on_map else {}),
         "pyramid": [api.PYRAMID_IS, *([api.MINISTRY_BUDGET_IS] if "ministry_budget" in pyramid.tables(db) else []), *([api.STATE_BUDGET_IS] if budget else []), *([api.PYRAMID_GROUPS_ARE] if "group_tie" in pyramid.tables(db) else []), *([api.PERSPECTIVES_ARE] if "perspective_figure" in pyramid.tables(db) else []), api.SERVICE_TYPES_ARE, api.CURRENT_LAW_ONLY],
         "section_comments": ([*api.comments_say(db)[1], *comments_not_read] if has_comments else []),
         **({"section_court_decisions": [api.RULINGS_ARE]} if "court_decisions" in legal_sources else {}),
@@ -993,6 +998,7 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
                        **({"service_use": provenance(*api.SERVICE_USE_TABLES)} if used else {}),
                        **({"reference_series": provenance(*api.REFERENCE_TABLES)} if reference else {}),
                        **({"simulator": provenance(*api.SIMULATOR_TABLES)} if simulated else {}),
+                       **({"simulator_map": provenance(simulator.MAP)} if on_map else {}),
                        **({"lab_cases": provenance("lab_case", "lab_case_section", "section", "document")} if api._has_table(db, "lab_case") else {}),
                        **({"scenario_laws": provenance("scenario_choice", "scenario_law", "section", "document")} if api._has_table(db, "scenario_choice") else {}),
                        **({"budget_ties": provenance("budget_tie")} if api._has_table(db, "budget_tie") else {}),
@@ -1147,6 +1153,7 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
             "service_types": api.CURATED_TYPES,
             "service_use": api.SERVICE_USE_STATEMENTS,
             "simulator": api.SIMULATOR_STATEMENTS,
+            "simulator_map": api.SIMULATOR_STATEMENTS,
             "state_budget": api.STATE_BUDGET_STATEMENTS,
             "state_services": api.STATE_MORE_STATEMENTS,
             "supervision_powers": api.SUPERVISION_SUGGESTED,

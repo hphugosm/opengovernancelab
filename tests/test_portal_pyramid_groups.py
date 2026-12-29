@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -14,6 +13,7 @@ from ogl_publish.export import export
 from ogl_publish.ministry import LINES
 from ogl_publish.steps import groups as step
 from ogl_publish.store import load
+from node_script import run_node
 from test_accessibility_check import NODE
 from test_kommune_brief import with_briefs
 from test_portal_reader import run_reader
@@ -103,7 +103,7 @@ def test_a_law_says_whom_it_is_about_in_words_and_with_the_mark():
     code = JS + f"""const el = (tag, more, ...kids) => kids.flat(9).filter(k => k != null).join(""), enc = String, sectionLabel = n => "§ " + n, notReviewed = () => "Ikke validert";
       const nodes = [{{ id: "l", t: "law", i: 0 }}, {{ id: "m", t: "law", i: 1 }}]; pyramidGroups.read({json.dumps(found)}, nodes);
       console.log(JSON.stringify([pyramidGroups.who(nodes[0]), pyramidGroups.who(nodes[1])])); pyramidGroups.read(null, nodes); console.log(JSON.stringify(pyramidGroups.who(nodes[0])));"""
-    said, none = map(json.loads, subprocess.run([NODE, "-e", code], capture_output=True, text=True, check=True).stdout.splitlines())
+    said, none = map(json.loads, run_node(code, check=True).stdout.splitlines())
     assert "Elever: får en rett, en tjeneste eller penger." in said[0] and "Kommuner: får plikter eller grenser." in said[0]
     assert "Lest av KI. Ikke validert." in said[0] and "Listen er ikke komplett." in said[0] and said[1] is None and none is None
 

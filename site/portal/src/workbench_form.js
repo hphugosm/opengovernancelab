@@ -45,7 +45,7 @@ const formMessage = (() => {
     // The matter in one sentence, for the first step; the analysis has each basis for itself.
     const all = missing.length + placed.length, listed = (rows, name) => rows.map(name).join(", ");
     const gone = !outside.length ? "" : (all === 1 ? "Den finnes ikke i dataene: " : number(outside.length) + " av dem finnes ikke i dataene: ") + listed(outside, l => actOf(l) + " (" + titled(l) + ")") + "."
-      + (!told.length ? "" : outside.length === 1 ? " En nyere " + (repealSaid(told[0]).law ? "lov" : "forskrift") + " sier at den oppheves." : " Nyere lover eller forskrifter sier at " + (untold.length ? number(told.length) + " av disse" : "alle disse") + " oppheves.");
+      + (!told.length ? "" : outside.length === 1 ? " En nyere " + (repealSaid(told[0]).law ? "lov" : "forskrift") + " sier at den oppheves (ikke validert)." : " Nyere lover eller forskrifter sier at " + (untold.length ? number(told.length) + " av disse" : "alle disse") + " oppheves (ikke validert).");
     // What a missing basis does not mean. It is said of those no act was found to repeal; for the others, only that the form may still have a basis.
     const means = [!untold.length ? "" : (told.length ? "Vi fant ingen lov eller forskrift som opphever " + listed(untold, actOf) + ". " : "") + NOT_REPEALED, told.length ? STILL_A_BASIS : ""].filter(Boolean).join(" ");
     const loose = !bare.length ? "" : (all === 1 ? "Vi vet ikke om den finnes i dataene, fordi lenken i registeret mangler nummer: " : "Vi vet ikke om " + number(bare.length) + " av dem finnes i dataene, fordi lenken i registeret mangler nummer: ") + listed(bare, titled) + ".";

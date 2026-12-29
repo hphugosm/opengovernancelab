@@ -29,11 +29,11 @@ const proofKind = f => (f.sections || []).some(s => s.quote) ? "law" : f.from ==
 const partValue = p => /\/12367\//.test(p.url) ? kroner(p.value) : /\/12143\//.test(p.url) ? p.value.toLocaleString("nb-NO") + " %" : number(p.value);
 const quoted = words => el("span", { class: "proof-words" }, "«" + words + "»");
 // Words taken from a table are a run of figures with no columns, which nobody can read (issue #727). Then the plain sentence stands first, marked as
-// KI's, and the table's own words are one press away, a line for each piece.
-const FIGURE = /^[-−]?\d[\d.,]*%?$/, fromTable = words => { const parts = words.split(/\s+/); return parts.filter(p => FIGURE.test(p)).length > parts.length * 0.6; };
+// KI's, and the table's own words are one press away, a line for each piece. "2,5 %" is one figure and not a figure and a word (issue #1097).
+const FIGURE = /^[-−]?\d[\d.,]*%?$/, fromTable = words => { const parts = words.replace(/(\d)\s+%/g, "$1%").split(/\s+/); return parts.filter(p => FIGURE.test(p)).length > parts.length * 0.6; };
 const tableWords = f => [f.statement, " ", el("details", { class: "proof-table" }, el("summary", {}, "Se ordene og tallene slik de står i kilden"), f.passages.map(p => el("p", {}, quoted(p))))];
 function kiProof(f, href) {
-  const kind = proofKind(f), table = kind === "source" && f.from !== "build" && (f.passages || []).some(fromTable), named = table ? "told" : f.no_proof ? "none" : kind, mark = el("strong", { class: "proof-mark proof-" + named }, PROOF[named]), parts = f.exact || [], open = href ? el("a", { href }, f.title) : onPortal(f.url) ? link(f.url.slice(1), f.title) : outside(f.url, f.publisher + ", " + f.title);
+  const kind = proofKind(f), table = kind === "source" && f.from !== "build" && (f.passages || []).some(fromTable), named = table ? "told" : f.no_proof ? "none" : kind, mark = el("strong", { class: "proof-mark proof-" + named }, PROOF[named]), parts = f.exact || [], open = href ? el("a", { href }, f.title) : onPortal(f.url) ? link(f.url.slice(1), f.title) : outside(f.url, (f.publisher ? f.publisher + ", " : "") + f.title);
   const lead = /^\p{Lu}/u, whole = q => (lead.test(q) ? "" : "… ") + q + (/[.!?]$/.test(q) ? "" : " …");
   return el("li", {}, mark, ": ",
     kind === "law" ? f.sections.filter(s => s.quote).map((s, i) => [i ? " " : "", quoted(whole(s.quote))])
@@ -41,11 +41,15 @@ function kiProof(f, href) {
     : f.from === "build" ? [f.statement, " ", parts.length ? outside(parts[0].url, "Se tallet hos SSB") : outside(f.url, "Se tabellen hos SSB")]
     : table ? tableWords(f)
     : kind === "source" ? f.passages.map((p, i) => [i ? " " : "", quoted(p)]) : parts.length ? [f.statement, " ", outside(parts[0].url, "Se akkurat disse tallene hos SSB"), " (" + parts[0].label + "). Hele tabellen:"] : [f.statement, " " + (NO_PROOF[f.no_proof] || "Vi mangler avsnittet fra kilden her.") + " Åpne kilden og se selv."],
-    f.from === "build" && kind === "source" ? "." : [" ", open, f.read_on ? " (lest " + day(f.read_on) + ")" : "", (f.also || []).map(a => [". Se også ", outside(a.url, a.title)]), "."]);
+    f.from === "build" && kind === "source" ? "." : [" ", open, f.applies ? ", " + f.applies : "", f.read_on ? " (lest " + day(f.read_on) + ")" : "", (f.also || []).map(a => [". Se også ", outside(a.url, a.title)]), "."]);
 }
+// A fact whose words stand in several sources gives each source a line of its own (ogl_publish.factwords, issue #1097): the text of a law is never drawn as a
+// ministry's words, and a law that does not apply yet says so beside its name, since a new law often has the short name of the one it replaces.
+const inForceBeside = p => { const w = p.in_force && inForceWords(p.in_force.state, p.in_force.next, null, p.in_force.decree); return w ? w[0].toLowerCase() + w.slice(1) + (p.in_force.raw ? " (Lovdata skriver «I kraft fra: " + p.in_force.raw + "»)" : "") : null; };
+const bySource = ([f, href]) => !(f.places || []).length ? [[f, href]] : f.places.map(p => [{ ...f, publisher: p.publisher, title: p.title, url: p.url, read_on: p.read_on, also: p.also, passages: p.words, sections: p.from === "law" ? p.words.map(quote => ({ quote })) : [], applies: inForceBeside(p) }, null]);
 // The grounds under one claim, as [fact, the address here or null]: open, or one press away.
-function kiProofs(rows, open) {
-  const list = el("ul", { class: "proof" }, rows.map(([f, href]) => kiProof(f, href)));
+function kiProofs(facts, open) {
+  const rows = facts.flatMap(bySource), list = el("ul", { class: "proof" }, rows.map(([f, href]) => kiProof(f, href)));
   return !rows.length ? null : open ? list : el("details", { class: "proof-fold not-in-note" }, el("summary", {}, "Se grunnlaget (" + number(rows.length) + ")"), list);
 }
 // A text that leads to nothing it rests on cannot be checked, so it is not drawn (AGENTS.md rule 4, issue #472). What counts is where a link goes:

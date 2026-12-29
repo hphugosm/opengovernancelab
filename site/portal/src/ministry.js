@@ -28,7 +28,8 @@ function glance(name, m) {
 function auditsPart(name, audits) {
   if (!audits) return missing("riksrevisjonen", "Hva Riksrevisjonen mener bør bli bedre", "rapportene fra Riksrevisjonen", AUDITS, "Se rapportene hos Riksrevisjonen");
   const one = a => el("details", {}, el("summary", {}, el("span", {}, el("strong", {}, a.title), el("span", { class: "ki-when" }, auditName(a)), a.conclusions.length ? el("span", { class: "d-first" }, "«" + a.conclusions[0].text + "»") : null)),
-    el("div", { class: "d-in" }, a.overall ? overall(a.overall) : null, a.conclusions.length ? [el("h3", {}, "Dette fant Riksrevisjonen"), el("ul", {}, a.conclusions.map(point))] : null,
+    el("div", { class: "d-in" }, a.overall ? overall(a.overall) : a.overall_withheld ? el("p", {}, WITHHELD + " ", outside(a.document_url, "Les vurderingen i rapporten"), ".") : null,
+      el("h3", {}, "Dette fant Riksrevisjonen"), a.conclusions.length ? el("ul", {}, a.conclusions.map(point)) : el("p", {}, UNREAD + " ", outside(a.document_url, "Les dem i rapporten"), "."),
       a.advice.length ? [el("h3", {}, "Dette anbefaler Riksrevisjonen"), advice(a.advice)] : null,
       a.graded_sentences.length ? [el("h3", {}, "Slik gjengir kontrollkomiteen kritikken"), el("ul", {}, a.graded_sentences.map(quoted))] : null,
       a.other_graded_sentences.length ? [el("h3", {}, "Kritikk i rapporten som ikke navngir dette departementet"), el("ul", {}, a.other_graded_sentences.map(quoted))] : null,
@@ -42,6 +43,8 @@ function auditsPart(name, audits) {
       : el("p", {}, "Vi har ikke funnet noen rapport som retter kritikk eller råd til dette departementet. Vi har sett på rapporter Stortinget har behandlet siden høsten 2023."),
     source("Riksrevisjonen, gjengitt i innstillingene fra Stortingets kontroll- og konstitusjonskomité. Noen setninger om ansvaret er fra rapportene selv."));
 }
+// Said in words, so that a report is never read as one without criticism (issue #1020): a grade we hold back, and conclusions we could not read.
+const WITHHELD = "Rapporten har en samlet vurdering. Vi viser den ikke her, fordi vi ikke har funnet en setning som knytter den til dette departementet.", UNREAD = "Vi klarte ikke å hente konklusjonene. Det betyr ikke at rapporten er uten kritikk.";
 // The grade is the audit's, never the ministry's (issue #709): it stands under this name only, with the sentence that names the ministry responsible.
 const overall = o => [el("h3", {}, "Riksrevisjonens samlede vurdering av undersøkelsen: " + o.grade), o.passages.length ? el("ul", {}, o.passages.map(quoted)) : null,
   o.passages.some(p => p.text.includes(o.responsible)) ? null : el("p", {}, "Om ansvaret står det: «" + o.responsible + "»", o.report ? [" ", outside(o.report.url, "Riksrevisjonens rapport, side " + o.report.page + " i PDF-en")] : null)];
@@ -182,5 +185,5 @@ function waiting(rows) {
   return !rows || !rows.length ? null : el("section", {}, el("h2", {}, "Rapporter Stortinget ikke er ferdig med"), el("p", {}, "Riksrevisjonen har levert disse. Vi viser funnene på siden til departementet når komiteen har behandlet dem."),
     el("ul", {}, rows.map(a => el("li", {}, outside(a.document_url, a.title), " ", el("span", { class: "soft" }, auditName(a) + ". "), outside(a.case_url, "Se saken")))));
 }
-return { open: openMinistry, amountOf, auditName, cards, waiting, glance, auditsPart, hearingsPart, linesPart, budgetPart, staffPart, absent, NOTHING, said };
+return { open: openMinistry, amountOf, auditName, cards, waiting, glance, auditsPart, hearingsPart, linesPart, budgetPart, staffPart, absent, NOTHING, WITHHELD, UNREAD, said };
 })();

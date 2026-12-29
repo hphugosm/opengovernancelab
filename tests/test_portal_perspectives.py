@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -16,6 +15,7 @@ from ogl_publish.export import export
 from ogl_publish.steps import perspectives as step
 from ogl_publish.store import load
 from ssb_pxweb.country_figures import FIGURES as ASKED
+from node_script import run_node
 from test_accessibility_check import NODE
 from test_kommune_brief import DRAFTS, with_briefs
 from test_ministry import SSB_FROM, ages
@@ -140,7 +140,7 @@ const P = pyramidPerspectives; P.read({json.dumps(data)}, [{{ name: "Loven" }}])
 const spots = P.layout({{ W: 1000, small: false, outline: [[[300, 600], [500, 100], [700, 600], [300, 600]]], from: 100, to: 600, view: 0 }});
 console.log(JSON.stringify({{ panel: P.panel(0).map(n => n && n.text).join("\\n"), theme: P.themePanel(1, () => 0, () => "Prøvedepartementet").flat().map(n => n && n.text).join("\\n"),
   sides: spots.map(s => [s.left, s.left ? s.x < 500 : s.x > 500]), nodes: [[...P.nodesOf(0, -1)], [...P.nodesOf(0, 0)]] }}));"""
-    said = json.loads(subprocess.run([NODE, "-e", code], capture_output=True, text=True, check=True).stdout)
+    said = json.loads(run_node(code, check=True).stdout)
     text = said["panel"].replace("\u00a0", " ")
     assert "1 000,0 TWh i 2024, 1 500,5 TWh i 2025, 900,0 TWh i 2040 (framskriving)." in text and "Lagt sammen av oss." in text and "SSB, tabell 1" in text
     assert "KI-analysen vises ikke nå" in text and "ikke ved null" in text

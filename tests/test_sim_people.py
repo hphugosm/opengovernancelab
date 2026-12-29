@@ -4,18 +4,19 @@ from __future__ import annotations
 
 import json
 import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
+
+from node_script import run_node
 
 SRC = Path(__file__).resolve().parents[1] / "site" / "portal" / "src"
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node is needed to run the page's own code")
 
 
 def run(code: str, given: object) -> object:
-    script = (SRC / "sim_people.js").read_text("utf-8") + f"\nconst given = JSON.parse(require('fs').readFileSync(0, 'utf8'));\nconsole.log(JSON.stringify(({code})(given)));"
-    done = subprocess.run(["node", "-e", script], input=json.dumps(given), capture_output=True, text=True, timeout=60)
+    script = (SRC / "sim_people.js").read_text("utf-8") + f"\nconst given = {json.dumps(given)};\nconsole.log(JSON.stringify(({code})(given)));"
+    done = run_node(script, timeout=60)
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)
 

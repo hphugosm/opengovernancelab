@@ -5,7 +5,6 @@ The figures are made up and small, so that every sum can be done in the head.
 
 import json
 import re
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -14,6 +13,7 @@ from ogl_publish import statebudget
 from ogl_publish.api import STATE_BUDGET_STATEMENTS
 from ogl_publish.modeltext import marking_faults
 
+from node_script import run_node
 from test_accessibility_check import NODE
 from test_ministry import built as made, served  # noqa: F401  (a small build with a budget)
 from test_portal_reader import run_reader
@@ -106,7 +106,7 @@ def test_the_route_the_file_and_the_page_have_the_same_figures(served):
 
 def _run(code: str):
     stub = "const kroner = n => n + ' tusen', el = (tag, more, ...inside) => ({ tag, more, inside }), outside = (url, words) => words;"
-    return json.loads(subprocess.run([NODE, "-e", stub + MONEY + RIVER + code], capture_output=True, text=True, check=True).stdout)
+    return json.loads(run_node(stub + MONEY + RIVER + code, check=True).stdout)
 
 
 def _budget() -> dict:

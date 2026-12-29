@@ -134,10 +134,12 @@ const simPage = (() => {
       st.mine.push({ id: "new-" + ++count, name, plan: clone(plan), from }); st.now = st.mine.length - 1;
     }
 
-    const toPlay = words => { const a = link("simnorge", words); a.addEventListener("click", e => { e.preventDefault(); part.play.scrollIntoView(); part.play.focus({ preventScroll: true }); }); return a; };
+    const focusPlay = () => { part.play.scrollIntoView(); part.play.focus({ preventScroll: true }); };
+    const toPlay = words => { const a = link("simnorge", words); a.addEventListener("click", e => { e.preventDefault(); focusPlay(); }); return a; };
 
     // ---- the parts of the page -------------------------------------------------------------------------------------------------------------------
     const part = {}, box = (name, attrs) => part[name] = el("div", attrs || {}), status = el("p", { class: "soft", role: "status" });
+    const planStatus = el("p", { class: "soft", role: "status" });
 
     function summary() {
       const short = course.find((a, i) => i > 1 && a.gap > 0 && course.slice(i).every(b => b.gap > 0)), half = course.find(a => a.oil < now.oil / 2), target = course[2050 - START];
@@ -167,11 +169,13 @@ const simPage = (() => {
     }
     // The same code opens the scenario in Lovlab: which sections an AI model reads the choices as touching. Lovlab says there that nobody has checked it.
     const rules = (plan, words, of) => el("a", { class: "sim-rules", href: "#lab/scenario/" + M.codeOf(plan) }, words, of ? el("span", { class: "o-sr" }, ": " + of) : null);
+    function showPlan(message) {
+      st.year = END; refresh(); status.textContent = ""; planStatus.textContent = message; focusPlay();
+    }
     function tryWay(p) {
       const plan = clone(mine().plan);
       for (const k of simModel.CHOICES) if (p.plan.some((t, i) => t[k] !== BASE.plan[i][k])) plan.forEach((t, i) => { t[k] = p.plan[i][k]; });
-      mine().plan = plan; refresh(); status.textContent = "«" + p.title + "» er lagt til i «" + mine().name + "».";
-      part.play.scrollIntoView(); part.play.focus({ preventScroll: true });
+      mine().plan = plan; showPlan("«" + p.title + "» er lagt til i «" + mine().name + "».");
     }
 
     // ---- what if something large happens: the reader puts it in a year, and sees the same path with it, without it, and with the country made ready for it ----
@@ -226,9 +230,9 @@ const simPage = (() => {
       let timer = 0;
       const stop = () => { clearInterval(timer); timer = 0; go.textContent = "Spill av årene"; };
       go.addEventListener("click", () => { if (timer) { stop(); return; } if (st.year >= END) st.year = START; go.textContent = "Stopp";
-        timer = setInterval(() => { if (!slider.isConnected) { stop(); return; } st.year++; when(); if (st.year >= END) stop(); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 1500 : 500); });
+        timer = setInterval(() => { if (!slider.isConnected) { stop(); return; } st.year++; when(); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 1500 : 500); });
       slider.addEventListener("input", () => { st.year = Number(slider.value); when(); });
-      part.setYear = () => { slider.value = st.year; year.textContent = st.year; };
+      part.setYear = () => { if (timer && st.year >= END) stop(); slider.value = st.year; year.textContent = st.year; };
       return el("div", { class: "sim-clock" }, year, go, el("label", { for: "sim-year", class: "o-sr" }, "År"), slider,
         el("button", { type: "button", onclick: () => { st.seed = 1 + Math.floor(Math.random() * 9999); when(); } }, "Trekk en ny framtid"), el("button", { type: "button", onclick: () => { st.seed = 0; when(); } }, "Uten hell og uhell"));
     }
@@ -253,6 +257,7 @@ const simPage = (() => {
       return out;
     }
     function when() {
+      planStatus.textContent = "";
       const path = shown(), a = path[st.year - START], met = st.seed ? events(path) : [];
       part.setYear(); fill(part.scene, scene(a));
       fill(part.luck, st.seed ? "Framtid nummer " + st.seed + " for «" + mine().name + "». " + (met.length ? "Dette har skjedd: " + met.slice(-3).join(". ") + "." : "Ingen dårlige år så langt.") : "«" + mine().name + "» uten hell og uhell. Trekk en framtid for å se tørre år, dårlige avlinger og fall på børsen.");
@@ -290,7 +295,7 @@ const simPage = (() => {
       fill(part.ways, el("div", { class: "sim-row", role: "group", "aria-label": "Veiene dine" }, st.mine.map((p, i) => el("button", { type: "button", "aria-pressed": String(i === st.now), onclick: () => { st.now = i; refresh(); } }, p.name))),
         el("div", { class: "sim-row" }, el("button", { type: "button", onclick: () => { const from = TERMS[st.term]; add("Vei fra " + from, mine().plan, from); refresh(); status.textContent = "Ny vei. Den er lik den forrige fram til " + from + ", og du kan endre den videre."; } }, "Lag en ny vei herfra"),
           el("button", { type: "button", onclick: () => { mine().plan = M.base(); refresh(); status.textContent = "«" + mine().name + "» følger dagens kurs igjen."; } }, "Start på nytt"),
-          el("button", { type: "button", onclick: () => toClipboard(hereIs()).then(ok => { status.textContent = ok ? "Lenken er kopiert. Den som åpner den, kan spille videre på veien din." : "Kopier adressen øverst i nettleseren. Den har hele veien din."; }) }, "Kopier lenke til veien")),
+          el("button", { type: "button", onclick: e => toClipboard(hereIs()).then(ok => { if (!e.target.isConnected) return; planStatus.textContent = ""; status.textContent = ok ? "Lenken er kopiert. Den som åpner den, kan spille videre på veien din." : "Kopier adressen øverst i nettleseren. Den har hele veien din."; }) }, "Kopier lenke til veien")),
         untouched(mine()) ? null : el("p", {}, rules(mine().plan, "Se hvilke lover og forskrifter veien din berører"), el("span", { class: "soft" }, " i Lovlab, slik KI leser dem. Ikke validert.")));
     }
 
@@ -342,7 +347,7 @@ const simPage = (() => {
       const rows = [{ p: BASE }, ...st.mine.filter(p => !untouched(p)).map(p => ({ p, own: true })), ...players.map(p => ({ p, ai: p.row }))].map(r => { const g = futures(r.p.plan).goals; return { ...r, g, sum: Object.values(g).reduce((x, y) => x + y, 0) / 5 }; }).sort((x, y) => y.sum - x.sum);
       fill(part.board, el("div", { class: "datatable" }, el("table", { class: "rows plain" }, el("caption", {}, "Poeng fra 0 til 100, i snitt over " + FUTURES + " framtider. Hvert mål teller likt her."),
         el("thead", {}, el("tr", {}, ["Vei", "Alle fem", ...Object.values(GOALS)].map((h, i) => el("th", { scope: "col", class: i ? "num" : null }, h)))),
-        el("tbody", {}, rows.map(r => el("tr", {}, el("th", { scope: "row" }, r.p.name, r.ai ? el("div", {}, kind("Forslag fra KI", "draft merke-ki"), notReviewed()) : null, r.ai ? el("details", {}, el("summary", {}, "Hva planen gjør"), el("p", {}, r.ai.text), el("p", { class: "soft" }, "Laget av " + byline(r.ai) + "."), el("button", { type: "button", onclick: () => { add("Etter " + r.p.name, r.p.plan, null); refresh(); status.textContent = "Du har overtatt planen og kan endre den."; part.play.scrollIntoView(); part.play.focus({ preventScroll: true }); } }, "Overta denne planen")) : null),
+        el("tbody", {}, rows.map(r => el("tr", {}, el("th", { scope: "row" }, r.p.name, r.ai ? el("div", {}, kind("Forslag fra KI", "draft merke-ki"), notReviewed()) : null, r.ai ? el("details", {}, el("summary", {}, "Hva planen gjør"), el("p", {}, r.ai.text), el("p", { class: "soft" }, "Laget av " + byline(r.ai) + "."), el("button", { type: "button", onclick: () => { add("Etter " + r.p.name, r.p.plan, null); showPlan("Du har overtatt planen og kan endre den."); } }, "Overta denne planen")) : null),
           el("td", { class: "num", "data-head": "Alle fem" }, el("strong", {}, nf(r.sum))), Object.keys(GOALS).map(k => el("td", { class: "num", "data-head": GOALS[k] }, nf(r.g[k]), bar(r.g[k])))))))));
     }
     function budget() {
@@ -415,11 +420,11 @@ const simPage = (() => {
       const bad = restore(code, more);
       box("scene"); part.scene = el("ul", { class: "sim-scene not-in-note" }); box("luck", { class: "soft", "aria-live": "polite" }); box("controls", { class: "sim-controls not-in-note" }); box("ways", { class: "not-in-note" }); box("values"); box("goals", { class: "sim-views" }); box("board"); box("budget"); box("summary"); box("questions"); box("checks"); box("whatIf"); box("placed", { class: "sim-placed" }); part.count = el("span"); results();
       part.finding = el("h3", { "aria-live": "polite" }); part.unit = el("p", { class: "soft" });
-      part.play = el("section", { id: "sim-spill", tabindex: "-1", "aria-label": "Spillet" }, el("h2", {}, "Styr Norge"), clock(), part.placed, el("p", { class: "sim-scene-from" }, worked(), " Tallene under tegningene er modellens, også for " + START + "."), part.luck, part.scene, status,
+      part.play = el("section", { id: "sim-spill", tabindex: "-1", "aria-label": "Spillet" }, el("h2", {}, "Styr Norge"), planStatus, clock(), part.placed, el("p", { class: "sim-scene-from" }, worked(), " Tallene under tegningene er modellens, også for " + START + "."), part.luck, part.scene, status,
         el("div", { class: "sim-two" }, part.controls, el("div", { class: "sim-see" }, part.ways, el("div", { class: "sim-picks" }, el("label", { for: "sim-metric" }, "Vis"), pick, players.length ? [el("label", { for: "sim-rival" }, "Sammenlign med"), against] : null), part.finding, part.unit, drawing,
           el("p", { class: "soft" }, worked(), " Strekene viser veiene uten hell og uhell. I det skraverte feltet ligger åtte av ti framtider for veien din. Trykk på et år for å gå dit."), el("details", {}, el("summary", {}, "Tallene bak"), part.values))));
       new ResizeObserver(() => { const w = drawing.clientWidth; if (w && w !== width) { width = w; chart(); } }).observe(drawing);
-      const page = el("div", { class: "sim" }, el("div", { class: "sim-hero" }, el("p", { class: "overline" }, "SIM Norge"), el("h1", { class: "small" }, "Styr Norge til 2060"), (data.floor || []).length ? simLayers("landet") : null, el("p", { class: "lead" }, "Du velger, og modellen viser hva som kan følge av valgene. Resultatene bygger på antakelser fra KI som ingen har validert, og er ikke en prognose. ", toPlay("Gå rett til spillet")), bad ? el("p", { class: "error" }, "Lenken inneholdt ikke en vei vi kan lese. Du ser dagens kurs.") : null,
+      const page = el("div", { class: "sim" }, el("div", { class: "sim-hero" }, el("p", { class: "overline" }, "SIM Norge"), el("h1", { class: "small" }, "Styr Norge til 2060"), (data.floor || []).length ? simLayers("landet") : null, simLead("Du velger, og modellen viser hva som kan følge av valgene. Resultatene bygger på antakelser fra KI som ingen har validert, og er ikke en prognose.", " ", toPlay("Gå rett til spillet")), bad ? el("p", { class: "error" }, "Lenken inneholdt ikke en vei vi kan lese. Du ser dagens kurs.") : null,
           simLand.part({ course: () => course, start: START, words: placeWords, toPlay, worked })),
         el("section", {}, assumptions()), el("section", {}, el("h2", {}, "Hva skjer hvis vi fortsetter som i dag?"), part.summary), el("section", {}, part.questions), eventRows.length ? el("section", { id: "sim-hva-om" }, el("h2", {}, "Hva om noe stort skjer?"), el("p", {}, "Velg en hendelse, og bestem når den kommer og hvor stor den blir. Da ser du hva den kan gjøre med landet, og hva vi må bestemme før den kommer."), part.whatIf) : null, part.play,
         part.folk = el("div"),

@@ -102,7 +102,7 @@ def test_a_tie_whose_section_or_words_are_gone_is_left_out_and_the_answers_are_t
     export(served, tmp_path / "dist", ROOT / "site" / "portal")
     assert body["data"] == json.loads((tmp_path / "dist" / "data" / "scenario_laws.json").read_text("utf-8")) and body["caveats_nb"]
     (law,) = body["data"][0]["laws"]
-    assert law["section_id"] == S1 and law["section_number"] and law["mark"] == "Lest av KI (Prøvemodell 1, 2026-12-26). Ikke validert." and law["generated_by"]["model"] == "Prøvemodell"
+    assert law["section_id"] == S1 and law["section_number"] and law["mark"] == "Lest av KI (Prøvemodell 1, 26.12.2026). Ikke validert." and law["generated_by"]["model"] == "Prøvemodell"
 
 
 @pytest.mark.parametrize("tie, choice", [({"review_status": "reviewed"}, {}), ({"generated_by": None}, {}), ({"choice": "y"}, {}), ({"law_group": "z"}, {}), ({}, {"today": 3}), ({}, {"shown": "z"})])

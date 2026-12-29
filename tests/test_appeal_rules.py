@@ -458,3 +458,9 @@ def test_advice_on_the_portal_is_called_ours_and_not_the_laws():
     block = render("appealNode", {**DATA, "rules": [{**RULE, "deadline": {"state": "advice", "text": "Klag innen 10 dager.", "reason": None, "passages": [PLACE]}}]})
     said = text(find(block, "dd")[1])
     assert said == "Vårt råd (KI), ikke lovens ord: Klag innen 10 dager.Rådet bygger på Prøveloven § 3." and "Står i" not in said
+
+
+def test_every_grade_deadline_for_the_kommune_says_when_it_starts_and_that_the_start_is_from_forvaltningsloven():
+    ten = [r["deadline"] for r in committed()["appeal-for-2024-06-03-900"]["rules"] if "kommune" in r["levels"] and "deadline" in r]
+    assert len(ten) == 2 and all(d["answer_nb"].startswith("10 dager fra du fikk beskjed om karakteren.") and "sier ikke selv når fristen begynner" in d["answer_nb"] for d in ten)
+    assert all([(x["document"][:3], x["section"]) for x in d["passages"]] == [("FOR", "10-2"), ("FOR", "10-1"), ("LOV", "29")] for d in ten)

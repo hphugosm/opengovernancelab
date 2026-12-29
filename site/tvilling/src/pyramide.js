@@ -1372,7 +1372,7 @@ function sheet() {
       ...(A.mark
         ? [[A.mark[1] + " " + kiWords(A.mark[2] || undefined, A.mark[3])]]
         : V.some((c) => c.ki) || L.some((r) => r.ai)
-          ? [["Det som er merket KI: " + kiWords("desember 2026", MIXED)]]
+          ? [["Det som er merket KI: " + kiWords(WHEN, MIXED)]]
           : []),
     ]
       .map((l) => l.map(q).join(";"))

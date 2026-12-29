@@ -2,11 +2,11 @@
 
 import json
 import re
-import subprocess
 from pathlib import Path
 
 import pytest
 
+from node_script import run_node
 from test_accessibility_check import NODE
 
 SRC = Path(__file__).resolve().parents[1] / "site" / "portal" / "src"
@@ -45,7 +45,7 @@ def _graph() -> dict:
 
 
 def _run(code: str):
-    return json.loads(subprocess.run([NODE, "-e", JS + code], capture_output=True, text=True, check=True).stdout)
+    return json.loads(run_node(JS + code, check=True).stdout)
 
 
 @needs_node

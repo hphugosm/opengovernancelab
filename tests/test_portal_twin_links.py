@@ -6,11 +6,11 @@ What a choice lights in the money, the pyramid and the table is worked out by tw
 from __future__ import annotations
 
 import json
-import subprocess
 from pathlib import Path
 
 import pytest
 
+from node_script import run_node
 from test_accessibility_check import NODE
 
 SRC = Path(__file__).resolve().parents[1] / "site" / "portal" / "src"
@@ -42,7 +42,7 @@ def _of(what: str, lost: bool = False, ties=TIES):
       twinLinks.read({json.dumps(model)}, {json.dumps(rows)}, {json.dumps(BUDGET)}, {json.dumps(ties)}, {json.dumps(lost)});
       const told = s => {{ const d = twinLinks.of(s); return {{ ...plain(d), said: twinLinks.said(s, d), card: text(twinLinks.card(s, d, {{ kr: n => n + " kr" }})) }}; }};
       console.log(JSON.stringify({what}));"""
-    return json.loads(subprocess.run([NODE, "-e", code], capture_output=True, text=True, check=True).stdout)
+    return json.loads(run_node(code, check=True).stdout)
 
 
 @needs_node

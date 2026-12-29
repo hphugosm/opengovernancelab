@@ -207,9 +207,11 @@ const floorPage = (() => {
       part.top.className = "fl-top"; part.homes.className = "fl-homes"; part.scene.className = "fl-scene";
       const lucky = el("fieldset", {}, el("legend", {}, "Forskning kan slå feil. Hva skal skje i ditt spill?"), [["Forskningen lykkes", true], ["Forskningen gir ingenting", false]].map(([words, yes], i) => { const at = el("input", { type: "radio", name: "fl-luck", id: "fl-luck-" + i }); at.checked = luck === yes; at.addEventListener("change", () => { luck = yes; refresh(); }); return el("label", { for: at.id }, at, " " + words); }));
       const ready = el("div", { class: "sim-row" }, plans.map(r => button("plan-" + r.key, r.title, () => { plan = M.planOf(r.shape.code) || {}; term = TERMS; fill(about, ...ai("", r).childNodes, " " + r.text + " Imot: " + r.against); refresh(); part.sum.scrollIntoView({ block: "center" }); })), button("plan-none", "Start på nytt", () => { plan = {}; term = 0; fill(about); refresh(); })), about = el("p", { role: "status" });
-      const lead = `Du styrer Norge fram til ${YEARS[TERMS]}. Jobben din er å tette hullene i gulvet, slik at ingen mangler det grunnleggende. Økonomien bygges oppå, og teller for seg. Dette er et spill, og ikke en prognose.`;
+      const lead = simLead(`Du styrer Norge fram til ${YEARS[TERMS]}. Jobben din er å tette hullene i gulvet, slik at ingen mangler det grunnleggende. Økonomien bygges oppå, og teller for seg. Dette er et spill, og ikke en prognose.`);
+      lead.setAttribute("data-short", lead.textContent + "\n" + inShort());
+      lead.setAttribute("data-short-end", "Spillet, planen din og antakelsene står på siden.");
       const page = el("div", { class: "sim fl" }, el("p", { class: "overline" }, "SIM Norge"), el("h1", { class: "small" }, "Gulvet først"), simLayers("gulvet"),
-        el("p", { class: "lead", "data-short": lead + "\n" + inShort(), "data-short-end": "Spillet, planen din og antakelsene står på siden." }, lead), bad ? el("p", { class: "error" }, "Lenken inneholdt ikke en plan vi kan lese. Du starter på nytt.") : null,
+        lead, bad ? el("p", { class: "error" }, "Lenken inneholdt ikke en plan vi kan lese. Du starter på nytt.") : null,
         el("section", {}, part.fields), el("section", {}, el("h2", {}, "Hva står på spill?"), summary()), el("section", { id: "fl-spill" }, el("h2", {}, "Spill"), lucky, el("p", {}, "Prøv et eksempel fra KI, eller velg selv lenger ned."), ready, about, part.scene, part.detail, part.sum),
         el("section", {}, part.turn, part.homes, part.floor), part.top, el("div", { class: "fl-next" }, next), el("section", {}, part.course), el("section", {}, facts()), caveats(body));
       return page;
@@ -227,6 +229,9 @@ const floorPage = (() => {
   } };
 })();
 // The two ways into SIM Norge, the floor first.
+function simLead(words, ...more) {
+  return el("p", { class: "lead" }, words, " ", link("om-prosjektet", "Portalen har også en mening"), " om hvordan et demokrati kan ordnes.", ...more);
+}
 function simLayers(here) {
   return el("nav", { class: "fl-ways not-in-note", "aria-label": "Delene av SIM Norge" }, [["gulvet", "simnorge/gulvet", "Gulvet først", "Sikre det alle trenger"], ["landet", "simnorge", "Hele landet", "Budsjett, olje, klima og handel til 2060"]].map(([id, to, title, words]) => { const a = link(to, ""); a.append(el("strong", {}, title), el("span", {}, words)); if (id === here) a.setAttribute("aria-current", "page"); return a; }));
 }

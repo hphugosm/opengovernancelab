@@ -975,6 +975,11 @@ def _advice(rows: list[dict[str, Any]]) -> list[str]:
     return [*out, ul(listed) if listed else ""]
 
 
+# The same words as in ministry.js: a report is never to be read as one without criticism (issue #1020).
+AUDIT_WITHHELD = "Rapporten har en samlet vurdering. Vi viser den ikke her, fordi vi ikke har funnet en setning som knytter den til dette departementet."
+AUDIT_UNREAD = "Vi klarte ikke å hente konklusjonene. Det betyr ikke at rapporten er uten kritikk."
+
+
 def _overall(pages: _Pages, o: dict[str, Any] | None) -> list[str]:
     """The audit's overall grade, as ministry.js says it (issue #709): under its own name, with the sentence that names the ministry responsible."""
     if not o:
@@ -1094,7 +1099,8 @@ def _ministry(pages: _Pages, here: str, name: str, m: dict[str, Any]) -> list[st
             body += [f"<h3>{escape(r['title'])}</h3>",
                      p(f"Dokument 3:{r['number']} ({escape(r['session'])}). ", pages.web(r["recommendation_url"], "Stortingets behandling"), ", ", pages.web(r["document_url"], "hele rapporten"), "."),
                      *_overall(pages, r["overall"]),
-                     (p("Dette fant Riksrevisjonen:") + ul(map(_point, r["conclusions"]))) if r["conclusions"] else "",
+                     p(AUDIT_WITHHELD) if r["overall_withheld"] else "",
+                     p("Dette fant Riksrevisjonen:") + ul(map(_point, r["conclusions"])) if r["conclusions"] else p(AUDIT_UNREAD),
                      (p("Slik gjengir kontrollkomiteen kritikken:") + ul(map(_point, r["graded_sentences"]))) if r["graded_sentences"] else "",
                      (p("Kritikk i rapporten som ikke navngir dette departementet:") + ul(map(_point, r["other_graded_sentences"]))) if r["other_graded_sentences"] else "",
                      "".join([p("Dette anbefaler Riksrevisjonen:"), *_advice(r["advice"])]) if r["advice"] else ""]

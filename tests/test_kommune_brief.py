@@ -92,7 +92,7 @@ def test_the_build_writes_the_figures_and_gives_the_facts_in_the_order_they_are_
     assert exact["pop:80+:2040"] == [("Innbyggere 80 år og eldre, 2040, hovedalternativet", 92)] and exact["bygg"] == exact["valg"] == []
     assert [v for _, v in exact["diff:80+:2026:2040"]] == [90, 92], "a difference of ours names both its parts"
     assert {f["id"]: f["worked_out"] for f in row["facts"]} == {"pop:80+:2040": False, "bygg": False, "pop:80+:2026": False, "key:free_reserve:2025": False, "valg": False, "diff:80+:2026:2040": True}
-    assert {k: v for k, v in row["facts"][0].items() if k not in ("exact", "passages", "worked_out", "no_proof", "also")} == {"id": "pop:80+:2040", "statement": "Innbyggere 80 år og eldre i 2040, etter SSBs framskriving: 92.", "from": "build", "publisher": "SSB",
+    assert {k: v for k, v in row["facts"][0].items() if k not in ("exact", "passages", "worked_out", "no_proof", "also", "places")} == {"id": "pop:80+:2040", "statement": "Innbyggere 80 år og eldre i 2040, etter SSBs framskriving: 92.", "from": "build", "publisher": "SSB",
                                "title": "Tabell 14746: SSBs framskriving, hovedalternativet, og registrerte innbyggere", "url": "https://www.ssb.no/statbank/table/14746", "read_on": None, "proof": "ssb"}
     assert row["changes"][0]["title"] == "Nytt kommunestyre" and row["changes"][0]["fact"]["kind"] == "fakta"
 

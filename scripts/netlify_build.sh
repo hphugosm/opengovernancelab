@@ -769,6 +769,14 @@ HAZARDDIR="${OGL_HAZARD_MAP_DIR:-$WORK/hazard-map}"
 if [ ! -s "$HAZARDDIR/hazard_map.jsonl.gz" ]; then "$PYTHON" -m hazard_map read --out "$HAZARDDIR" || echo "NO HAZARD MAP in this build."; fi
 if [ -s "$HAZARDDIR/hazard_map.jsonl.gz" ]; then hazards=(--hazard-map "$HAZARDDIR/hazard_map.jsonl.gz"); fi
 
+# What the new surfaces at /tvilling/ show from sources outside the build (issue #1153), read once a month by the workflow tvilling-pack. It is no part
+# of the build: when it is not there, is too old or cannot be read, the site is published without it and the page says what is missing.
+step "the pack for /tvilling/ from the monthly job"
+surfaces=()
+TVILLINGDIR="${OGL_TVILLING_PACK_DIR:-$WORK/tvilling-pack}"
+if [ ! -s "$TVILLINGDIR/pack.json" ]; then "$PYTHON" -m tvilling_pack read --out "$TVILLINGDIR" || echo "NO PACK FOR /tvilling/ in this build."; fi
+if [ -s "$TVILLINGDIR/pack.json" ]; then surfaces=(--tvilling-pack "$TVILLINGDIR"); fi
+
 # Has the new build quietly lost something that the live one has? The live site's own files are fetched and compared.
 # OGL_LIVE_URL is the site that is live; on Netlify that is URL. With no address (a build on a desk) there is nothing
 # to compare with and the script goes on. With an address, a build that could not be compared is stopped, unless
@@ -824,7 +832,7 @@ if [ "${OGL_FIRST_BUILD:-}" = "1" ]; then first=(--first); fi
 # The feeds of last changes need the address the folder is served at. On Netlify that is URL, the main site's address;
 # OGL_SITE_URL says it elsewhere. With neither there is no feed, and the page shows no link to one.
 SITE_URL="${OGL_SITE_URL:-${URL:-}}"
-"$PYTHON" -m ogl_publish export "$WORK/served/$build.sqlite" --out dist --site site/portal --section-history "$WORK/section_history.json" ${SITE_URL:+--site-url "$SITE_URL"} ${borders[@]+"${borders[@]}"} ${hazards[@]+"${hazards[@]}"} ${earlier_law[@]+"${earlier_law[@]}"}
+"$PYTHON" -m ogl_publish export "$WORK/served/$build.sqlite" --out dist --site site/portal --section-history "$WORK/section_history.json" ${SITE_URL:+--site-url "$SITE_URL"} ${borders[@]+"${borders[@]}"} ${hazards[@]+"${hazards[@]}"} ${earlier_law[@]+"${earlier_law[@]}"} ${surfaces[@]+"${surfaces[@]}"}
 
 step "the page's own reader, run over the folder, against the database (stops here if they differ)"
 "$PYTHON" scripts/check_export.py "$WORK/served/$build.sqlite" dist

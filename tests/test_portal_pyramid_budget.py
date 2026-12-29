@@ -4,12 +4,12 @@ import json
 import math
 import re
 import sqlite3
-import subprocess
 from pathlib import Path
 
 import pytest
 
 from ogl_publish import ministry, pyramid
+from node_script import run_node
 from test_accessibility_check import NODE
 
 JS = (Path(__file__).resolve().parents[1] / "site" / "portal" / "src" / "pyramid.js").read_text("utf-8")
@@ -27,7 +27,7 @@ def _placed(budget) -> dict:
     inside = JS[:JS.index("  // ---- the picture")] + "return { read, get sides() { return sides; }, get folds() { return folds; }, get nodes() { return nodes; } }; })();"
     code = f"{SHAPE}{GROUPS}{MONEY}{PERSPECTIVES}{inside}\npyramidView.read({json.dumps({'data': {'ministries': WHOLE, 'nodes': nodes, 'links': [], 'budget': budget}})});" \
            "console.log(JSON.stringify({ sides: pyramidView.sides, folds: pyramidView.folds.map(f => ({ from: f.from, to: f.to })), nodes: pyramidView.nodes }));"
-    return json.loads(subprocess.run([NODE, "-e", code], capture_output=True, text=True, check=True).stdout)
+    return json.loads(run_node(code, check=True).stdout)
 
 
 @needs_node

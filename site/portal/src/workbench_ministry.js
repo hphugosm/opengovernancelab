@@ -67,7 +67,7 @@ const ministryTask = (() => {
     head("BAKGRUNN", "saken"); say(m.report, "saken"); for (const g of m.grades) say(g, "saken");
     head("HVA RIKSREVISJONEN FANT", "found");
     for (const x of found) say(x, x.id);
-    if (!m.found.length) p("Innstillingen gjengir ingen konklusjoner vi har kunnet hente. Åpne rapporten.", "found");
+    if (!m.found.length) p(ministry.UNREAD + " Åpne rapporten.", "found");
     if (found.length < m.found.length) p("Dere har tatt ut " + count(m.found.length - found.length, "funn", "funn") + ".", "found");
     if (advice.length) { head("HVA RIKSREVISJONEN ANBEFALER", "advice"); for (const x of advice) say(x, x.id); }
     if (advice.length < m.advice.length) p("Dere har tatt ut " + count(m.advice.length - advice.length, "anbefaling", "anbefalinger") + ".", "advice");
@@ -202,8 +202,8 @@ async function ministryCase(name, key) {
     const held = (list, k, words) => [tick(words, () => ui.s[k].includes(list.id), on => { ui.s[k] = on ? [...ui.s[k], list.id] : ui.s[k].filter(x => x !== list.id); }, (k === "take" ? "f-" : "i-") + list.id, words + ": " + list.title)];
     const idea = i => el("div", {}, ministryKi("proposal", brief, "«" + i.title + "»", el("h4", {}, i.title), i.what ? el("p", {}, i.what) : null, el("p", {}, el("strong", {}, "Dette kan det gi: "), i.gives), el("p", {}, el("strong", {}, "Dette krever det: "), i.needs), kiGrounds(brief, i.facts)), held(i, "ideas", "Ta med ideen"));
     return [
-      [facts([m.report, ...m.grades, m.rule]), m.elsewhere ? el("p", { class: "soft" }, "Rapporten har også kritikk som ikke navngir dette departementet. Den er ikke med her.") : null, el("p", { class: "note" }, "Vi vet ikke hva departementet eller etaten har gjort etter rapporten. Kontroller det først."), asked.what],
-      [el("h3", {}, "Dette fant Riksrevisjonen"), el("p", { class: "soft" }, "Sitatene er hentet fra innstillingen, der komiteen på Stortinget gjengir rapporten."), m.found.length ? el("ul", { class: "wb-facts" }, m.found.map((x, i) => keepIt(x, i, "funn"))) : el("p", {}, "Innstillingen gjengir ingen konklusjoner vi har kunnet hente. Åpne rapporten."),
+      [facts([m.report, ...m.grades, m.rule]), m.audit.overall_withheld ? el("p", { class: "soft" }, ministry.WITHHELD) : null, m.elsewhere ? el("p", { class: "soft" }, "Rapporten har også kritikk som ikke navngir dette departementet. Den er ikke med her.") : null, el("p", { class: "note" }, "Vi vet ikke hva departementet eller etaten har gjort etter rapporten. Kontroller det først."), asked.what],
+      [el("h3", {}, "Dette fant Riksrevisjonen"), el("p", { class: "soft" }, "Sitatene er hentet fra innstillingen, der komiteen på Stortinget gjengir rapporten."), m.found.length ? el("ul", { class: "wb-facts" }, m.found.map((x, i) => keepIt(x, i, "funn"))) : el("p", {}, ministry.UNREAD + " Åpne rapporten."),
         m.advice.length ? el("details", {}, el("summary", {}, "Dette anbefaler Riksrevisjonen (" + number(m.advice.length) + ")"), el("ul", { class: "wb-facts" }, m.advice.map((x, i) => keepIt(x, i, "anbefaling")))) : null,
         m.patterns.length ? [el("h3", {}, "Hva KI ser på tvers av kildene"), m.patterns.map(x => ministryKi("analysis", brief, "til et mønster", el("h4", {}, x.title), el("p", {}, x.text), kiGrounds(brief, x.facts)))] : null,
         m.numbers.length ? el("details", {}, el("summary", {}, "Tall om hvem departementets tjenester er for (" + number(m.numbers.length) + ")"), el("p", { class: "soft" }, "Vi har valgt tallene for departementet, ikke for denne rapporten. Ta bare med dem som passer."), m.numbers.map(f => el("div", { class: "wb-layer" }, facts(f.facts), held(f, "take", "Ta med tallet")))) : null],

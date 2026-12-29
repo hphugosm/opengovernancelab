@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -16,6 +15,7 @@ from ogl_publish.steps import servicecosts, serviceproduction
 from ogl_publish.store import load
 from ssb_pxweb import production, users
 
+from node_script import run_node
 from test_portal_reader import run_reader
 from test_publish import KOMMUNE_COSTS, get, make_build
 from test_rundskriv_comments_portal import needs_node, render, text
@@ -217,7 +217,7 @@ def test_the_page_points_an_assistant_to_the_plain_page_with_the_same_figures(bu
     script = """const document = { getElementById: () => ({}) }, location = { origin: "", pathname: "/" }, view = { querySelector: () => null };\n""" + share[
         share.index("const PLAIN_LISTS"):share.index("// The document a section's page")] + """
 console.log(JSON.stringify(["#produksjon/alle", "#produksjon/1820"].map(h => plainAddress(h, null))));"""
-    country, kommune = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+    country, kommune = json.loads(run_node(script, check=True).stdout)
     assert (country, kommune) == ("/les/drift.html", "/les/kommune/1820.html") and all((folder / a.lstrip("/")).is_file() for a in (country, kommune))
 
 

@@ -232,7 +232,7 @@ function sixSurfaces() {
     mark: [
       "KI har funnet feilene",
       "KI har lest lovene, sammenlignet dem og skrevet forslagene. Ordene fra loven er hentet fra kilden.",
-      "25. til 27. desember 2026",
+      ...madeBy("six.json feil", "27. desember 2026"),
     ],
     actions: [
       {
@@ -345,7 +345,11 @@ function sixSurfaces() {
       ...(r.b ? [["Forslag", el("q", {}, r.b)]] : [["Hva den verner", r.prot]]),
     ],
     lists: (r) => (r.doc ? [["Regelen", [r.doc]]] : []),
-    mark: ["KI har skrevet forslagene", "KI har skrevet utkastene og for og mot. Ordene i dag er lovens egne.", "27. desember 2026"],
+    mark: [
+      "KI har skrevet forslagene",
+      "KI har skrevet utkastene og for og mot. Ordene i dag er lovens egne.",
+      ...madeBy("six.json lab.laws", "27. desember 2026"),
+    ],
     actions: [
       {
         id: "bolig",
@@ -954,7 +958,7 @@ function simSurface() {
       "Tallene fra i dag er kildenes. Hvordan det går videre, regnes ut av modellen, og " +
         nf(SIX.sim.assumptions.length) +
         " av antakelsene i den er laget av KI.",
-      "27. desember 2026",
+      ...madeBy("six.json sim.assumptions", "27. desember 2026"),
     ],
     actions: [
       ...["energy", "robots", "office"]

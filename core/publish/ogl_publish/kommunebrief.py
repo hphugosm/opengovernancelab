@@ -347,7 +347,7 @@ def _check(brief: Mapping[str, Any], figures: Any, key: str, more: tuple[str, ..
             comes_from[name] = document_of(source["url"])
             if "find" in fact and (factwords.faults(fact) or words.moved_law(fact)):
                 reasons.append(f"{'place_not_read' if factwords.faults(fact) else 'law_in_another_state'}: {name}")
-            seen = words.of(fact, str(fact.get("url", source["url"])), code) if factwords.faults(fact) == [] and "find" in fact else {"passages": list(fact.get("passages", [])), "no_proof": fact.get("no_proof"), "also": []}
+            seen = words.of(fact, str(fact.get("url", source["url"])), code, source) if factwords.faults(fact) == [] and "find" in fact else {"passages": list(fact.get("passages", [])), "no_proof": fact.get("no_proof"), "also": [], "places": []}
             proof = "words" if seen["passages"] else "ssb" if "ssb" in fact else None
             facts.append({"id": name, "statement": fact["statement"], "from": "source", **{k: source[k] for k in ("publisher", "title", "url", "read_on")}, **{k: fact[k] for k in ("url", "read_on") if k in fact}, "exact": [ssbexact.looked_at(fact["ssb"], str(fact.get("url", source["url"])))] if "ssb" in fact else [], "worked_out": False, "proof": proof, **seen})
             continue
@@ -358,7 +358,7 @@ def _check(brief: Mapping[str, Any], figures: Any, key: str, more: tuple[str, ..
         read[name], comes_from[name] = figure, figure.origin or (figure.source["url"] if not figure.url else f"{figure.publisher}-{figure.table}".lower())
         ours = not figure.given if figure.given is not None else name.split(":")[0] not in GIVEN_BY_SSB or any(p["rows"] > 1 for p in figure.exact)
         facts.append({"id": name, "statement": figure.statement, "from": "build", **figure.source, "read_on": None, "exact": list(figure.exact), "passages": [], "worked_out": ours,
-                      "proof": "worked_out" if ours else "ssb" if figure.exact else None, "no_proof": None, "also": [],
+                      "proof": "worked_out" if ours else "ssb" if figure.exact else None, "no_proof": None, "also": [], "places": [],
                       **({"calculated": True} if figure.calculated else {})})
     reasons += getattr(figures, "faults", lambda _: [])(brief)   # what one kind of brief may not say (ogl_publish.ministrybrief)
     for where, kind, names, text in statements:

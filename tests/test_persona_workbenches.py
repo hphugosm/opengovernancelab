@@ -25,6 +25,7 @@ from ogl_publish import api, factwords
 from ogl_publish.build import Build, Input, sha256_of
 from ogl_publish.decisionsheet import sections_fingerprint
 from ogl_publish.export import export
+from ogl_publish.plainpages import AUDIT_UNREAD
 from ogl_publish.portal import page as portal_page
 from ogl_publish.portal import served as portal_files
 from ogl_publish.steps import decisionsheet, ministries, ministrybrief, ministryissue
@@ -179,6 +180,7 @@ FAULTS = {
     "the reader's reasons sent to the agency": ('    if (!keep) { head("RAPPORTERING", "report");', '    mine("", s.why, "why"); if (!keep) { head("RAPPORTERING", "report");', "WB-D1", "W-08 what the reader wrote"),
     "an issue's sources told as proof that a way works": ('p(NOT_DONE); p(NOT_PROOF);', 'p(NOT_DONE);', "WB-D3", "the page and both texts say"),
     "every way in the note though the reader took none": ('.filter(a => a.on && (!a.way || s.take.includes(a.id) || s.choice === a.id))', '.filter(a => a.on)', "WB-D3", "W-04 no way is chosen"),
+    "every point behind an issue's choice in the text at first": ('skip: m.facts.filter(f => f.topic).map(f => f.id)', 'skip: []', "WB-D3", "the points behind the choice start outside the text"),
     "an issue's title told as the ministry's own": ('s.title.trim() || m.title + AI', 's.title.trim() || m.title', "WB-D3", "what AI wrote stands in AI's frame"),
     "possible demands told as demands": ('p("Tallene er mulige krav, ikke validert. " + NOT_ALL, "lover");', 'p("Tallene er kravene. " + NOT_ALL, "lover");', "WB-D2", "W-02 possible demands"),
     "a list of demands called complete": ('const NOT_ALL = "Listen er ikke komplett.', 'const NOT_ALL = "Listen er komplett.', "WB-D2", "W-09 the page and the text say that the list"),
@@ -186,6 +188,7 @@ FAULTS = {
     "a lost list told as no demands": ('everyRow("/reporting-duties").catch(notThere), everyRow("/supervision-powers").catch(notThere), everyRow("/more-duties", { kind: "law" })', 'everyRow("/reporting-duties").catch(() => null), everyRow("/supervision-powers").catch(notThere), everyRow("/more-duties", { kind: "law" })', "WB-D2", "a list that did not get through"),
     "a form for another industry told as one of theirs": ('if (f.industries.length && !own.length) return null;', '', "WB-B1", "the forms that name this kind of business"),
     "a form where the register does not say, told as a hit": ('f.organisation_forms.length || f.industries.length ? "named" : "unsaid"', '"named"', "WB-B1", "the forms that name this kind of business"),
+    "a search that is silent on a form that is not shown": ('words.trim() ? all.others.filter(r => meets(r, words)) : []', '[]', "WB-B1", "a search that meets a form that is not shown"),
     "a plan that says it is a duty": ('p("Tillatelser, kommunens krav og plikter uten skjema er ikke med.', 'p("Dere må sende inn skjemaene."); p("Tillatelser, kommunens krav og plikter uten skjema er ikke med.', "WB-B2", "the plan never says"),
     "a form without anyone to do it, told as done": ('(who.get(f.id) || "").trim() || "ikke fylt ut"', '(who.get(f.id) || "").trim() || "Daglig leder"', "WB-B2", "a form nobody has taken on"),
     "a last day that is a week off": ('onDay(s.got, l.weeks * 7)', 'onDay(s.got, l.weeks * 7 + 7)', "WB-I1", "the last day is worked out"),
@@ -216,7 +219,7 @@ def with_a_ministry(folder: Path, *drafts: dict) -> Build:
     of, report = built(folder / "figures"), {**audit(7, HOD), "id": "storting:audit:dok3-2025-2026-7"}   # the first only for the figures the summary is sealed with
     summary = brief(figures_of(of))
     summary["sources"]["rr"]["url"] = report["document_url"]
-    issues = issue_draft(issue("koe", topics=TOPICS, requests=[REQUESTS[0]["id"]], priority=f"{HOD}:koe", chapters=["0710"], laws=["law:2001-01-01-1"]), issue("rapport", audits=[report["id"]], priority=f"{HOD}:koe"))
+    issues = issue_draft(issue("koe", topics=TOPICS, requests=[REQUESTS[0]["id"]], priority=f"{HOD}:koe", chapters=["0710"]), issue("rapport", audits=[report["id"]], priority=f"{HOD}:koe"))
     build = with_briefs(folder, *drafts, summary, issues, graph=json.loads(json.dumps(with_forvaltningsloven(small_graph())).replace('"Kunnskapsdepartementet"', f'"{HOD}"')))
     for name in (ministries.BUDGET, ministries.DECISIONS, ministries.SSB, ministries.AUDITS):
         path = folder / "figures" / f"{name}.jsonl"
@@ -232,6 +235,7 @@ def with_a_ministry(folder: Path, *drafts: dict) -> Build:
         build.inputs.append(Input(name=name, path=str(path), source="prøve", licence="NLOD", licence_verified=False, attribution="Prøve"))
         build.input_sha256[name] = sha256_of(path)
     ministryissue.run(build, {})
+    assert not build.notes[ministryissue.TABLE]["refused"]   # an issue that is refused is not on the page, and the case that walks it takes another one in silence
     return build
 
 
@@ -252,6 +256,54 @@ def with_forvaltningsloven(graph: dict) -> dict:
         nodes += [{"id": section, "type": "section", "law_id": FVL, "chapter_id": "chapter:1967-02-10-0:0", "number": number, "title": "Prøve", "status": "in_force"},
                   {"id": f"paragraph:{section}:1", "type": "paragraph", "section_id": section, "ordinal": 1, "text": said}]
     return {**graph, "nodes": [*graph["nodes"], *nodes]}
+
+
+def bench_duties(levels: list[str], code: str, then: str) -> object:
+    """What the shared part of the workbenches makes of a law's rows, with the page's own functions (issue #1023)."""
+    source = PAGE[PAGE.index("  const OSLO = "):PAGE.index("  // A text is a list of blocks")] + PAGE[PAGE.index("  function writer(m) {"):PAGE.index("  // The matter's title:")]
+    rows = [{"section_id": f"section:x:{i}", "document_id": "law:x", "document_title": "Prøveloven", "levels": level} for i, level in enumerate(levels, 1)]
+    program = f"""const number = String, docName = t => t, andList = l => l.join(" og "), lines = t => [], LABEL = {{}}, LOST = "", dutyOf = d => ({{ label: "Mulig plikt", text: d.section_id, refs: [] }});
+      {source}
+      const m = {{ lawSource: {{}}, ...split({json.dumps(rows)}, {json.dumps(code)}) }};
+      const textWith = ids => {{ const w = writer(m); w.duties({{ duties: ids }}, lawNames(m), ""); return w.blocks.map(b => b.text); }};
+      process.stdout.write(JSON.stringify({then}));"""
+    return json.loads(run_node(program, check=True).stdout)
+
+
+MIXED = ["kommune", "fylkeskommune", "kommune", "fylkeskommune+kommune"]
+
+
+@needs_node
+def test_a_section_for_the_fylkeskommune_alone_is_not_counted_listed_or_copied_as_the_kommunes():
+    listed, lead, text_ = bench_duties(MIXED, "5037", '[m.duties.map(d => d.section_id), foundWords(m, lawNames(m)), textWith(["section:x:1", "section:x:2"])]')
+    assert listed == ["section:x:1", "section:x:3", "section:x:4"]
+    assert lead == "Et program har funnet 3 paragrafer i Prøveloven som kan legge en plikt på kommunen. 1 til ser ut til å gjelde bare fylkeskommunen, og er ikke med her."
+    assert text_[0] == "section:x:1" and "section:x:2" not in text_   # a draft from before can still hold the one that is left out
+    assert text_[1] == "Valgt er 1 av 3 paragrafer et program har funnet i Prøveloven. 1 til ser ut til å gjelde bare fylkeskommunen, og er ikke med her."
+    # The list, its count and the lead are all drawn from what `split` gives.
+    assert "split(found, m.code)" in PAGE and "total = m.duties.length" in PAGE and "foundWords(m, laws) +" in PAGE
+
+
+@needs_node
+def test_a_law_with_only_the_fylkeskommunes_sections_and_one_without_them_say_so():
+    assert bench_duties(["fylkeskommune"] * 2, "5037", '[foundWords(m, lawNames(m)), textWith([])[0]]') == [
+        "Et program har ikke funnet noen paragraf i Prøveloven som kan legge en plikt på kommunen. 2 paragrafer ser ut til å gjelde bare fylkeskommunen, og er ikke med her.",
+        "Et program har ikke funnet mulige plikter for kommunen i Prøveloven. Det betyr ikke at det ikke finnes noen. 2 paragrafer ser ut til å gjelde bare fylkeskommunen, og er ikke med her."]
+    assert bench_duties(["kommune"], "5037", "foundWords(m, lawNames(m))") == "Et program har funnet 1 paragraf i Prøveloven som kan legge en plikt på kommunen."
+
+
+@needs_node
+def test_oslo_is_a_fylkeskommune_too_so_every_section_stays_there():
+    why = "ser ut til å gjelde bare fylkeskommunen, og er med her fordi Oslo er det eneste fylket som ikke er en fylkeskommune, etter kommuneloven § 3-1."
+    found = "Et program har funnet 4 paragrafer i Prøveloven som kan legge en plikt på kommunen."
+    assert bench_duties(MIXED, "0301", "[m.duties.length, m.county.length, foundWords(m, lawNames(m)), textWith([])[0]]") == [4, 0, f"{found} 1 av de 4 {why}",
+        f"Ingen av de 4 mulige pliktene et program har funnet i Prøveloven, er valgt. Det betyr ikke at ingen av dem gjelder. 1 av de 4 {why}"]
+    assert bench_duties(["kommune"] * 4, "0301", "foundWords(m, lawNames(m))") == found   # nothing to explain
+    assert [bench_duties(["fylkeskommune"] * n, "0301", "countyWords(m)") for n in (1, 2)] == [f" Den {why}", f" Alle {why}"]
+    # On the page the name of the section is the link to it, and a text without it is left as it is.
+    linked = bench_duties(MIXED, "0301", "(() => { globalThis.link = (to, words) => ({ to, words }); globalThis.enc = String; return [ruleLinked(foundWords(m, lawNames(m))), ruleLinked('Uten.')]; })()")
+    assert linked[0][1] == {"to": "section/section:2018-06-22-83:kapittel-1-kapittel-3-paragraf-1", "words": "kommuneloven § 3-1"} and linked[0][2] == "." and linked[1] == "Uten."
+    assert "ruleLinked(foundWords(m, laws))" in PAGE
 
 
 def firm_form(n: int, title: str, **content) -> dict:
@@ -542,9 +594,9 @@ ALL_TEXT = "formMessage.textOf(m, formMessage.empty(), '2026-12-23')"
 def test_a_basis_an_act_repeals_is_shown_with_the_acts_acts_own_words():
     """Statistikkloven § 22 repeals the act of 1989 that form NG states (issue #1014)."""
     m = form_matter([STATISTICS])
-    assert m["short"]["text"] == "Skjemaet oppgir 1 hjemmel. Den finnes ikke i dataene: lov 16.6.1989 nr. 54 («Statistikkloven»). En nyere lov sier at den oppheves."
+    assert m["short"]["text"] == "Skjemaet oppgir 1 hjemmel. Den finnes ikke i dataene: lov 16.6.1989 nr. 54 («Statistikkloven»). En nyere lov sier at den oppheves (ikke validert)."
     said = m["found"][1]
-    assert said["label"] == "Funnet av et program" and said["text"] == "Om lov 16.6.1989 nr. 54: § 22 i Statistikkloven (lov 21.6.2019 nr. 32) sier: «" + SECTION_22["words"] + "» Vi vet ikke hvilken dag det begynte å gjelde. Ikke validert."
+    assert said["label"] == "Funnet av et program" and said["text"] == "Om lov 16.6.1989 nr. 54: § 22 i Statistikkloven (lov 21.6.2019 nr. 32) sier: «" + SECTION_22["words"] + "» Vi vet ikke når opphevingen gjelder fra. Ikke validert."
     assert said["refs"] == [{"publisher": "Lovdata", "title": "Statistikkloven § 22", "url": SECTION_22["lovdata_url"], "date": "Vi vet ikke hvilken dag filene ble hentet"}]
     text = " ".join(b["text"] for b in form_matter([STATISTICS], then=ALL_TEXT))
     assert SECTION_22["words"] in text and "betyr ikke at den er opphevet" not in text and "At en hjemmel oppheves, betyr ikke at skjemaet er uten hjemmel." in text
@@ -561,7 +613,7 @@ def test_a_local_regulation_keeps_the_caution_and_no_word_of_repeal_is_added():
 @needs_node
 def test_a_form_with_both_says_which_basis_nothing_was_found_to_repeal():
     m = form_matter([STATISTICS, LOCAL])
-    assert m["short"]["text"].endswith("Nyere lover eller forskrifter sier at 1 av disse oppheves.")
+    assert m["short"]["text"].endswith("Nyere lover eller forskrifter sier at 1 av disse oppheves (ikke validert).")
     assert m["means"].startswith("Vi fant ingen lov eller forskrift som opphever forskrift 2.4.1993 nr. 268. At en hjemmel ikke finnes i dataene, betyr ikke") and "At en hjemmel oppheves, betyr ikke" in m["means"]
 
 
@@ -572,6 +624,13 @@ def test_words_from_lovtidend_lead_to_the_announcement_and_the_acts_own_day_is_t
     said = form_matter([customs])["found"][1]
     assert said["text"].endswith("Forskrift om oppheving (forskrift 13.12.2022 nr. 2162) i Norsk Lovtidend sier: «Forskrift 17. desember 2008 nr. 1502 oppheves». Forskriften trådte i kraft 1.1.2023. Ikke validert.")
     assert said["refs"][0]["url"] == "https://lovdata.no/dokument/LTI/forskrift/2022-12-13-2162" and said["refs"][0]["date"] == "Slik det sto i Norsk Lovtidend. Forskriften er fra 13.12.2022"
+
+
+@needs_node
+@pytest.mark.parametrize(("title", "shown"), [("Forskrift om levering av ligningsoppgaver til ligningsmyndighetene.", "Forskrift om levering av ligningsoppgaver til ligningsmyndighetene ("), ("Forskrift om eksport av luftfartøy mv.", "Forskrift om eksport av luftfartøy mv. (")])
+def test_a_full_stop_after_a_title_is_left_out_but_not_that_of_an_abbreviation(title: str, shown: str):
+    repeal = {**SECTION_22, "act_id": "forskrift:2003-12-22-1779", "act_title": title, "act_short_title": None, "section_id": None}
+    assert shown in form_matter([{**STATISTICS, "repeal": repeal}])["found"][1]["text"]
 
 
 @needs_node
@@ -605,7 +664,7 @@ def test_the_short_of_it_is_right_for_one_basis_and_for_several(links: list[dict
 
 @needs_node
 @pytest.mark.parametrize(("picked", "found", "says"), [
-    (0, 0, "Et program har ikke funnet mulige plikter i Prøveloven. Det betyr ikke at det ikke finnes noen."),
+    (0, 0, "Et program har ikke funnet mulige plikter for kommunen i Prøveloven. Det betyr ikke at det ikke finnes noen."),
     (0, 1, "Den ene mulige plikten et program har funnet i Prøveloven, er ikke valgt. Det betyr ikke at den ikke gjelder."),
     (1, 1, "Den ene paragrafen et program har funnet i Prøveloven, er valgt."),
     (0, 3, "Ingen av de 3 mulige pliktene et program har funnet i Prøveloven, er valgt. Det betyr ikke at ingen av dem gjelder."),
@@ -675,6 +734,17 @@ def test_a_section_with_no_eu_act_says_what_its_whole_document_says_of_itself():
     own = [{"act": "32008r1331", "mentions": 1, "carries_out": 1, "names": 0}]
     assert says not in section_report("said().join(' ')", section=regulation, acts=own, documentCarriesOut=28)
     assert section_report("documentCarriesOut({ kind: 'law' }, 1)") == "Loven sier selv at den gjennomfører 1 EU-rettsakt. Vi vet ikke om den har noe med paragrafen å gjøre."
+
+
+@needs_node
+@pytest.mark.parametrize(("levels", "title", "one", "words"), [
+    (["fylkeskommune"], "mulige plikter for fylkeskommunen i paragrafen", "mulig plikt for fylkeskommunen i paragrafen", "«fylkeskommunen skal»"),
+    (["kommune"], "mulige plikter for kommunen i paragrafen", "mulig plikt for kommunen i paragrafen", "«kommunen skal»"),
+    (["fylkeskommune+kommune"], "mulige plikter for kommunen i paragrafen", "mulig plikt for kommunen i paragrafen", "«kommunen skal»")])
+def test_a_duty_of_the_fylkeskommune_alone_is_not_called_the_kommunes(levels: list[str], title: str, one: str, words: str):
+    """What QA and the builder left from PR #1178 (issue #1023)."""
+    rows = [{"levels": level, "statements": [{"sentence": "Fylkeskommunen skal prøve."}]} for level in levels]
+    assert section_report("(l => [l.title, l.one, l.short[0].text])(layer('plikter'))", duties=rows) == [title, one, f"1 setning i paragrafen har ord som {words}."]
 
 
 @needs_node
@@ -1092,6 +1162,21 @@ def test_a_section_that_never_names_the_kommune_says_so_in_the_text():
 
 
 @needs_node
+def test_the_jurists_list_marks_and_counts_apart_what_is_the_fylkeskommunes_alone():
+    rows = [{**possible(n, "Ordene."), "levels": level} for n, level in enumerate(MIXED, 1)]
+    found = [{**other(5, "Ordene.", "model"), "levels": "fylkeskommune"}]
+    assert duties("D.foundWords(d.rows.program)", rows) == "Et program har funnet 3 paragrafer som kan legge en plikt på kommunen. 1 til ser ut til å gjelde bare fylkeskommunen."
+    assert duties("D.foundWords(d.rows.program)", rows[1:2]) == "Et program har ikke funnet noen paragraf som kan legge en plikt på kommunen. 1 paragraf ser ut til å gjelde bare fylkeskommunen."
+    assert duties("D.foundWords(d.rows.program, d.rows.ai)", rows[:1], found) == "Et program har funnet 1 paragraf som kan legge en plikt på kommunen. KI har funnet 1 til, og 1 av dem ser ut til å gjelde bare fylkeskommunen."
+    marked = [r[0] for r in duties('table("IKKE VURDERT")', rows, found) if "bare fylkeskommunen" in r[1]]
+    assert len(marked) == 2 and "2" in marked[0] and "5" in marked[1]
+    told = 'D.textOf(d, s, "2026-12-24").map(b => b.text).join(" ")'
+    assert "av 4 paragrafer som kan legge en plikt på kommunen eller fylkeskommunen." in duties(told, rows) and "kommunen eller fylkeskommunen" not in duties(told, rows[:1])
+    assert duties("[[69, 48], [3, 3], [2, 0]].map(([candidates, naming_a_kommune]) => D.candidateWords({ candidates, naming_a_kommune }))") == [
+        "48 mulige plikter, og 21 bare for fylkeskommunen", "3 mulige plikter", "2 mulige plikter bare for fylkeskommunen"]
+
+
+@needs_node
 def test_what_the_reader_writes_cannot_break_a_row_of_the_table():
     rows = duties('(mark("section:x:1", "duty", ["Kommunen skal prøve."]), s.follow = D.put(s.follow, "section:x:1", "role", "Leder\\tA\\nB"), table("PLIKTER VI HAR BEKREFTET"))', [possible(1, "Kommunen skal prøve.")])
     assert len(rows) == 1 and rows[0][3] == "En rolle som har ansvar: Leder A B"
@@ -1104,13 +1189,20 @@ FINDING = {"id": "storting:audit:dok3-2025-2026-7", "number": 7, "session": "202
            "document_url": "https://www.stortinget.no/d", "case_url": "https://www.stortinget.no/s", "recommendation_url": "https://data.stortinget.no/i"}
 
 
-def assignment(then: str, **more):
+def assignment(then: str, finding: dict = FINDING, **more):
     """What the ministry's workbench makes of one report. ``word(...)`` is the text for the choices ``s``."""
     task = re.search(r"const ministryTask = .+?\n}\)\(\);\n", (ROOT / "site/portal/src/workbench_ministry.js").read_text("utf-8"), re.S).group(0)
     d = {"lines": [], "brief": None, "texts": [], "rule": None, **more}
-    return section_report(f"""(() => {{ const ministry = {{ auditName: a => "Dokument 3:" + a.number, amountOf: (l, n) => String(n) }}; {task}
-      const f = {{ ...ministryTask.findingOf({json.dumps(HOD)}, {json.dumps(FINDING)}, {json.dumps(d)}), code: "", areas: [], lawSource: {{}} }}, a = ministryTask.empty();
+    return section_report(f"""(() => {{ const ministry = {{ auditName: a => "Dokument 3:" + a.number, amountOf: (l, n) => String(n), UNREAD: {json.dumps(AUDIT_UNREAD)} }}; {task}
+      const f = {{ ...ministryTask.findingOf({json.dumps(HOD)}, {json.dumps(finding)}, {json.dumps(d)}), code: "", areas: [], lawSource: {{}} }}, a = ministryTask.empty();
       const words = () => ministryTask.textOf(f, a, "2026-12-25").map(b => (b.label ? b.label + ": " : "") + b.text); return {then}; }})()""")
+
+
+@needs_node
+def test_the_draft_says_that_conclusions_could_not_be_read_and_not_that_there_are_none():   # issue #1020
+    said = assignment("words()", finding={**FINDING, "conclusions": []})
+    assert said[said.index("HVA RIKSREVISJONEN FANT") + 1] == AUDIT_UNREAD + " Åpne rapporten."
+    assert not any(AUDIT_UNREAD in x for x in assignment("words()"))
 
 
 @needs_node
@@ -1163,6 +1255,28 @@ def test_a_point_on_the_bench_is_ais_and_its_figures_are_the_sources_or_our_sum(
                             ["Regnestykke fra Forvaltningstvilling Norge", "Hver: 449,1 millioner kroner. Det er 24,3 milliarder kroner delt på 54.", "Rapport, side 3 i PDF-en"]]
     assert said["proposed"] == "Forslag fra KI"
     assert said["refs"] == 2   # the request and the closed source; a point has its own sources; they do not stand under every way
+
+
+@needs_node
+def test_the_points_behind_a_choice_start_outside_the_text_and_the_text_says_how_many():
+    """Issue #1095: a case with nine topics started at 3,710 words. A draft holds what is left out, so one saved with nothing left out keeps every point."""
+    bench = re.search(r"const issueTask = .+?\n}\)\(\);\n", (ROOT / "site/portal/src/workbench_issue.js").read_text("utf-8"), re.S).group(0)
+    source = {"figure": None, "how": None, "no_proof": None, "retold": None, "note": None, "publisher": "Etaten", "title": "Rapport", "url": "https://example.org/r.pdf", "page": 3}
+    fact = lambda id_: {**source, "id": id_, "what": f"Kilde {id_}", "passages": [f"Sitat {id_}"]}
+    point = lambda text_, id_: {"text": text_, "kind": "analyse", "facts": [fact(id_)]}
+    row = {**issue("koe"), "issue": "koe", "signs": [], "findings": {}, "requests": [], "audits": [], "priority": None, "laws": [], "sources": [fact("egen")],
+           "topics": [{"title": "Kostnad", "points": [point("Vognene er bestilt.", "a"), point("Skipene er dyre.", "b")], "lacks": "Vi fant ingen pris."}, {"title": "Nytte", "points": [point("De kan lete.", "c")], "lacks": None}]}
+    said = assignment(f"""(() => {{ const kiMade = () => "KI", ministryIssues = {{ matterOf: r => "sak-" + r.issue, paid: () => ({{ counted: [], others: [], whole: 0 }}), lacksOf: () => [], wordsOf: s => s.passages.map(q => "«" + q + "»").join(" ") }}; {bench}
+      const i = {{ ...issueTask.issueOf({json.dumps(HOD)}, {json.dumps(row)}, {{ audits: [], lines: [], budget: null, dated: () => "I dag" }}), code: "", areas: [], lawSource: {{}} }}, start = issueTask.empty(i);
+      const text = skip => issueTask.textOf(i, {{ ...start, skip }}, "2026-12-28").map(b => b.text); return {{ skip: start.skip, first: text(start.skip), one: text(["t-c"]), own: text(["s-egen"]), saved: text([]) }}; }})()""")
+    points, left = ["Vognene er bestilt.", "Skipene er dyre.", "De kan lete."], "fra KI om grunnlaget for valget er ikke med i teksten."
+    held = lambda text_: [x for x in points if x in text_]
+    assert said["skip"] == ["t-a", "t-b", "t-c"]
+    assert held(said["first"]) == [] and any("Sitat egen" in x for x in said["first"]) and f"3 punkter {left} Temaer: «Kostnad» og «Nytte»." in said["first"]
+    assert any("Vi fant ingen pris." in x for x in said["first"])   # what was not found is still said
+    assert held(said["one"]) == points[:2] and f"1 punkt {left} Temaer: «Nytte»." in said["one"]
+    assert held(said["saved"]) == held(said["own"]) == points and not any(left in x for x in said["saved"] + said["own"])
+    assert "Dere har tatt ut 1 opplysning." in said["own"] and not any("Dere har tatt ut" in x for x in said["first"])
 
 
 @needs_node

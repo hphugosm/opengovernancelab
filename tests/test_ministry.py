@@ -411,6 +411,38 @@ def test_a_grade_belongs_to_the_audit_and_never_to_a_ministry():
     assert not {"own_grades", "grades", "grades_of"} & set(fin[0])
 
 
+# Dokument 3:11 (2025–2026): the heading gives an overall grade, and no sentence names Utenriksdepartementet responsible.
+UD = "Utenriksdepartementet"
+NANSEN = {**audit(11, UD, grades=("ikke tilfredsstillende",), overall={"grade": "ikke tilfredsstillende", "sentences": [0], "responsible": []}),
+          "graded_sentences": [{"text": "Overordnet vurdering for denne undersøkelsen: Ikke tilfredsstillende", "items": []}],
+          "conclusions": [{"text": "Norads oppfølging og kontroll av tilskudd i Nansen-programmet er i flere tilfeller mangelfull", "items": []}]}
+
+
+@needs_node
+def test_a_page_says_that_a_grade_is_held_back_and_that_conclusions_could_not_be_read():   # issue #1020
+    def page(row: dict, name: str) -> str:
+        return text(render("ministry.auditsPart", {"__args": [name, landing_of({"ministry_audit": [row]}.get, name)["audits"]]}))
+    held, shown = page(NANSEN, UD), page(OF_BOTH, FIN)
+    assert plainpages.AUDIT_WITHHELD in held and "tilfredsstillende" not in held and "er i flere tilfeller mangelfull" in held and plainpages.AUDIT_UNREAD not in held
+    assert plainpages.AUDIT_WITHHELD not in shown and plainpages.AUDIT_WITHHELD not in page(audit(7, HOD), HOD), "shown, and never given"
+    unread = page({**audit(7, HOD), "conclusions": []}, HOD)
+    assert "Dette fant Riksrevisjonen" in unread and plainpages.AUDIT_UNREAD in unread and "Les dem i rapporten" in unread
+
+
+def test_the_answer_says_whether_a_grade_was_held_back_or_never_given():
+    withheld = {name: landing_of({"ministry_audit": [row]}.get, name)["audits"][0]["overall_withheld"] for name, row in ((UD, NANSEN), (FIN, OF_BOTH), (HOD, audit(7, HOD)))}
+    assert withheld == {UD: True, FIN: False, HOD: False}
+
+
+def test_the_plain_page_says_the_same_and_the_build_lists_what_has_no_ministry(tmp_path: Path):
+    build = built(tmp_path, audits=[NANSEN, {**audit(7, HOD), "conclusions": []}, audit(13), audit(9, read=False)])
+    assert build.notes["ministry_audit"] == {"findings_and_no_ministry": ["storting:audit:13"], "read_and_no_conclusions": ["storting:audit:7"]}
+    export(load(build.write(tmp_path / "builds"), tmp_path / "served"), tmp_path / "dist", ROOT / "site" / "portal")
+    ud, hod = ((tmp_path / "dist" / "les" / plainpages.ministry_file(m)).read_text("utf-8") for m in (UD, HOD))
+    assert plainpages.AUDIT_WITHHELD in ud and "tilfredsstillende" not in ud and plainpages.AUDIT_UNREAD not in ud
+    assert plainpages.AUDIT_UNREAD in hod and plainpages.AUDIT_WITHHELD not in hod
+
+
 def test_the_plain_page_and_the_list_say_it_the_same_way(tmp_path: Path):
     build = built(tmp_path, audits=[OF_BOTH, audit(7, HOD)])
     database = load(build.write(tmp_path / "builds"), tmp_path / "served")

@@ -24,6 +24,7 @@ from ogl_publish.steps import linkstatus
 from ogl_publish.store import load
 from ogl_publish.portal import page as portal_page
 
+from node_script import run_node
 import test_publish
 from test_publish import FORM, FORM2, LAW, R1, REG, S1, S2, make_build, small_graph
 
@@ -283,7 +284,7 @@ def test_the_passage_shown_is_the_one_with_the_word_itself_and_not_one_that_only
     code = (ROOT / "site" / "portal" / "reader.js").read_text("utf-8")
     show = code[code.index("const plainWords ="):code.index("// Those with the words in the title first")] + code[code.index("function snippetOf("):code.index("const signNote =")]
     said = "Barnehagen har vedtekter. " + "Mye annet står her. " * 12 + "Barn i barnehage får plass."
-    done = subprocess.run([NODE, "-e", show + f"console.log(snippetOf({json.dumps(said)}, ['barnehage'])); console.log(snippetOf({json.dumps(said)}, ['barneha*']));"], capture_output=True, text=True, check=True)
+    done = run_node(show + f"console.log(snippetOf({json.dumps(said)}, ['barnehage'])); console.log(snippetOf({json.dumps(said)}, ['barneha*']));", check=True)
     exact, beginning = done.stdout.splitlines()
     assert "Barn i [barnehage] får plass." in exact and beginning.startswith("[Barnehagen] har vedtekter.")
 
@@ -692,7 +693,7 @@ def test_the_kommune_page_counts_only_changes_inside_the_window_and_dates_each_o
 const rows = {json.dumps(rows)}, now = new Date(2026, 11, 21), ids = from => changedFrom(rows, from).map(r => r.id);
 process.stdout.write(JSON.stringify({{ starts: WINDOWS.map(w => windowStart(w[0], now)), first: WINDOWS[0][0],
   last_year: ids(windowStart("1", now)), ten: ids(windowStart("10", now)), every: ids(windowStart("alle", now)) }}));"""
-    done = subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True)
+    done = run_node(script, check=True)
     out = json.loads(done.stdout)
     assert out["first"] == "1" and out["starts"] == ["2025-01-01", "2023-01-01", "2016-01-01", None]
     assert out["last_year"] == ["krisesenter", "nyttaar"]                                      # the 2014 changes and the row with no day are out

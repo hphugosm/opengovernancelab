@@ -27,6 +27,7 @@ BASE, LAST = 2026, 2060                          # 1 January of each
 FIGURE, PEOPLE, EARLIER_PEOPLE, FISH, ASSUMPTION, PLAN = "simulator_figure", "simulator_people", "simulator_earlier", "simulator_fish", "simulator_assumption", "simulator_plan"
 READ, RECKONED, KNOWN = "read", "reckoned", "known"
 EVENT = "simulator_event"                        # something large that may happen, which the reader puts in a year
+MAP = "simulator_map"                            # the game on the map: the challenges nobody gets around, and what may happen on the way
 FLOOR = "simulator_floor"                        # the game in two layers: what nobody should lack, and the economy on top
 FISH_AGES = 13
 MOST_AGE = 105
@@ -402,6 +403,98 @@ def floor_faults(lines: Iterable[Mapping[str, Any]]) -> list[str]:
         found += [f"{name}: something is said to be known without a source" for k in line.get("known", []) if not (k.get("text") and k.get("links") and all(x.get("words") and str(x.get("url")).startswith("https://") for x in k["links"]))]
         found += [f"{name}: a law without its place, its words or why it matters" for law in line.get("laws", []) if not (all(law.get(k) for k in ("place", "quote", "title", "why")) and str(law.get("document_id")).startswith(("law:", "forskrift:")))]
     return found
+
+
+MAP_ABOUT = ("challenge", "happening")
+MAP_SORTS = {"challenge": ("fixed", "adopted", "trend"), "happening": ("opening", "crisis")}
+MAP_GOALS = ("needs", "resources", "environment", "trade", "value")      # the owner's five goals, as in scenario_choice
+# What a happening or an answer to it does to the country, a year at a time from the year it comes. Every number is the language model's judgement. The last one stays for an answer, and for a happening that says so.
+MAP_EFFECTS = {
+    "cost": "mrd. kroner mer staten bruker i året", "work_years": "tusen flere årsverk som trengs", "power": "TWh mindre strøm til overs", "add": "mrd. kroner mer verdiskaping i året",
+    "grown": "prosentpoeng mer av maten som er norsk", "buy": "mrd. kroner mindre kjøpt fra andre land", "sell": "mrd. kroner mer solgt til andre land",
+}
+# An answer may also say how much of the happening still hits (scale), what it puts into large and small watches of the sea or the air (few and many, billions a year) and the share of tries it stops (arms), and that a medicine is open to all.
+MAP_ANSWERS = {*MAP_EFFECTS, "scale", "few", "many", "arms", "open"}
+_NUMBER = re.compile(r"\d+(?:[ \u00a0]\d{3})*(?:,\d+)?")
+
+
+def numbers_in(*texts: Any) -> set[str]:
+    return {n.replace("\u00a0", " ") for text in texts for n in _NUMBER.findall(str(text or ""))}
+
+
+def _figures_not_said(text: Any, passages: list[str]) -> set[str]:
+    """The figures in a text, years left out, that none of the passages has. Norwegian and English writing are one: 300 000 and 300,000, 239,2 and 239.2."""
+    plain = re.sub(r"(?<=\d)[ \u00a0](?=\d{3}(?!\d))", "", str(text or ""))
+    figures = {n for n in re.findall(r"\d+(?:,\d+)?", plain) if not re.fullmatch(r"(?:19|20)\d\d|2100", n)}
+    said = " | ".join(str(p) for p in passages)
+
+    def written(figure: str) -> str:
+        whole, _, part = figure.partition(",")
+        groups = [whole[: len(whole) % 3 or 3], *re.findall(r"\d{3}", whole[len(whole) % 3 or 3:])]
+        return r"(?<![\d.,])" + r"[ \u00a0,.]?".join(groups) + (rf"[.,]{part}" if part else "") + r"(?![.,]?\d)"
+
+    return {n for n in figures if not re.search(written(n), said)}
+
+
+def _map_words(line: Mapping[str, Any]) -> list[Any]:
+    """Every sentence of a row that is the model's own: what it says must rest on what is known, or say how it came to it."""
+    shape = line["shape"]
+    ways = [way.get(k) for way in shape.get("ways", []) for k in ("title", "gains", "against", "after")]
+    rule, watch = shape.get("rule") or {}, shape.get("watch") or {}
+    return [line.get("title"), line.get("text"), line.get("gains"), line.get("against"), *(shape.get(k) for k in ("principle", "why", "sure", "unsure", "ai", "note")), *shape.get("steps", []), *ways, rule.get("title"), rule.get("text"),
+            watch.get("averted"), *(law.get("why") for law in line.get("laws", []))]
+
+
+def map_faults(lines: Iterable[Mapping[str, Any]]) -> list[str]:
+    """What is wrong with the game on the map, in words: a challenge or a happening that lacks what the page must say beside it, or a number nobody can trace."""
+    lines = list(lines)
+    found = [f"{key} is there twice" for key, n in Counter((line.get("about"), line.get("key")) for line in lines).items() if n > 1]
+    challenges = {line.get("key") for line in lines if line.get("about") == "challenge"}
+    linked = lambda k: bool(k.get("text") and k.get("links") and all(x.get("words") and str(x.get("url")).startswith("https://") and urlsplit(x["url"]).path.strip("/") for x in k["links"]))  # noqa: E731
+    for line in lines:
+        name, about, shape = str(line.get("id")), line.get("about"), line.get("shape") or {}
+        if about not in MAP_ABOUT or shape.get("sort") not in MAP_SORTS[about] or not isinstance(shape.get("order"), int):
+            found.append(f"{name}: about nothing the game has, or in no order")
+            continue
+        if not (line.get("title") and line.get("text")) or len(shape.get("ways") or []) < 2 or not all(w.get("title") and w.get("gains") and w.get("against") for w in shape["ways"]):
+            found.append(f"{name}: no title or text, or fewer than two ways to answer it with what speaks for and against each")
+        found += [f"{name}: something is said to be known without a source or its words" for k in line.get("known", []) if not (linked(k) and k.get("passages") and all(k["passages"]))]
+        found += [f"{name}: a year without a source" for d in shape.get("dates", []) if not (isinstance(d.get("year"), int) and linked(d))]
+        if about == "challenge":
+            if not all(shape.get(k) for k in ("principle", "steps", "why", "sure", "unsure", "ai")) or shape.get("goal") not in MAP_GOALS or not line.get("known"):
+                found.append(f"{name}: does not say what is known, how it follows, what is sure and what is not")
+            if not all(len(span := shape.get(k) or []) == 2 and BASE <= span[0] < span[1] <= LAST for k in ("decide", "bite")):
+                found.append(f"{name}: does not say when to decide or when it bites")
+        else:
+            if not (line.get("gains") and line.get("against") and (shape.get("rule") or {}).get("text") and line.get("laws")):
+                found.append(f"{name}: does not say who gains and loses, which law it touches or a new way to steer")
+            if not (len(span := shape.get("span") or []) == 2 and BASE < span[0] <= span[1] < LAST):
+                found.append(f"{name}: a year the model cannot use")
+            found += [f"{name}: {key} is no challenge in the game" for key in shape.get("touches") or [None] if key not in challenges]
+            if sum(k in shape for k in ("event", "effects", "watch")) != 1 or shape.get("event", EVENTS[0]) not in EVENTS:
+                found.append(f"{name}: does nothing the model can reckon with, or two things at once")
+            found += [f"{name}: {key} is no effect" for key in (shape.get("effects") or {}) if key not in MAP_EFFECTS]
+            for way in shape.get("ways") or []:
+                found += [f"{name}: {key} is no effect of an answer" for key in way.get("effects") or {"none": 0} if key not in MAP_ANSWERS]
+                if not way.get("after"):
+                    found.append(f"{name}: {way.get('title')} does not say what follows")
+        found += [f"{name}: a law without its place, its words or why it matters" for law in line.get("laws", []) if not (all(law.get(k) for k in ("place", "quote", "title", "why")) and str(law.get("document_id")).startswith(("law:", "forskrift:")))]
+        said = shape.get("numbers") or []
+        found += [f"{name}: {n.get('number')} does not say what it rests on" for n in said if n.get("rests_on") not in RESTS_ON or not n.get("how")]
+        named = [str(n.get("number")) for n in said]
+        found += [f"{name}: {n} is said to be known, but the source's words do not have it" for k in line.get("known", []) for n in sorted(_figures_not_said(k.get("text"), [*k.get("passages", []), *named]))]
+        traced = numbers_in(*(k.get("text") for k in line.get("known", [])), *(d.get("text") for d in shape.get("dates", [])), *(d.get("year") for d in shape.get("dates", []))) | {n.get("number") for n in said}
+        found += [f"{name}: {n} has neither a source nor a way it was reckoned" for n in sorted(numbers_in(*_map_words(line)) - traced)]
+    return found
+
+
+def map_of(rows_of: Callable[[str], list[dict[str, Any]] | None]) -> dict[str, Any] | None:
+    """The challenges and what may happen, for the game on the map, or None when the build has none. Apart from ``of``: no page but the game's own needs them."""
+    rows = [{k: json.loads(v) if k in _JSON and isinstance(v, str) else v for k, v in row.items()} for row in rows_of(MAP) or []]
+    if not rows:
+        return None
+    of_kind = lambda about: sorted((r for r in rows if r["about"] == about), key=lambda r: r["shape"]["order"])  # noqa: E731
+    return {"base_year": BASE, "last_year": LAST, "effects": MAP_EFFECTS, "rests_on": RESTS_ON, "challenges": of_kind("challenge"), "happenings": of_kind("happening")}
 
 
 def of(rows_of: Callable[[str], list[dict[str, Any]] | None], budget: Mapping[str, Any] | None) -> dict[str, Any] | None:

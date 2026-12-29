@@ -24,6 +24,8 @@ from ogl_publish.citedin import Linker  # noqa: E402
 from ogl_publish.quoting import quotable  # noqa: E402
 from ogl_publish.steps import rundskrivcomments  # noqa: E402
 
+from node_script import run_node  # noqa: E402
+
 P17 = "/_/attachment/inline/cb7cf144-4462-4df6-82cb-2fbff6919597:9ae20cf3725f9bf44c57ef48cbe428682f9bae02/veileder-sosialtjenesteloven-17-om-opplysning-rad-og-veiledning-oppdatert%20november%202026.pdf"
 EOS = "/_/attachment/inline/80563c44-286a-42e1-8ec9-91db6d550fd5:dc395905a17d7b2151de9d960756d8e24f5d6d91/veileder-navkontoret-lovlig-opphold-eos.pdf"
 OKON = "/_/attachment/inline/27abf543-9f27-4701-b4e2-03f0f92e681c:c1af9ee41f8007e955d49fd914bf55128860c38d/Veileder%20%C3%B8konomisk%20st%C3%B8nad%202022%20-%20oppdatert%20januar%202026.pdf"
@@ -366,7 +368,7 @@ def test_a_written_citation_that_names_its_law_ties_the_section_and_is_unreviewe
 def test_the_page_shows_a_month_as_a_month_and_makes_up_no_day():
     source = (ROOT / "site/portal/src/front.js").read_text("utf-8")
     code = source[source.index("const MONTH_NAMES"):source.index("const REPO")] + 'console.log(["2026-11", "2026-01-05", "2026-11-3", null].map(day).join("|"))'
-    assert subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout.strip() == "november 2026|5.1.2026|ukjent dato|ukjent dato"
+    assert run_node(code, check=True).stdout.strip() == "november 2026|5.1.2026|ukjent dato|ukjent dato"
 
 
 def _site(third: bytes) -> dict[str, tuple[int, bytes]]:

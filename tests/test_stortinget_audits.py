@@ -383,3 +383,89 @@ def test_a_sentence_nobody_has_read_is_left_out_and_said(monkeypatch, capsys):
     monkeypatch.setitem(script.TIED, (audit["id"], HOD), 7)
     assert script.rows_of(audit, b"", "https://www.stortinget.no/globalassets/pdf/x.pdf", "2026-12-26")[0] | {"sha256": ""} == {
         "audit": audit["id"], "ministry": HOD, "sentence": sentence, "page": 7, "url": "https://www.stortinget.no/globalassets/pdf/x.pdf", "sha256": "", "read_on": "2026-12-26"}
+
+
+# --- a ministry's nynorsk name, and findings that stand only as the committee's quotes (issue #1020). The words are the recommendations' own. ---
+
+UD = "Utenriksdepartementet"
+SYRIA = """<Innstilling><Kapittel><Tittel>Sammendrag</Tittel>
+  <Seksjon><Tittel>Konklusjonar</Tittel><Liste><Pkt><A>Det er for lite sporbarheit i forvaltninga av bistanden til Syria-krisa.</A></Pkt></Liste></Seksjon>
+  <Seksjon><Tittel>Overordna vurdering</Tittel><Seksjon><Tittel>Ikkje tilfredsstillande</Tittel><A>Det er ikkje tilfredsstillande at</A><Liste>
+    <Pkt><A>dokumentasjonen og arkiveringa til Utanriksdepartementet er mangelfull og lite oversiktleg</A></Pkt></Liste></Seksjon></Seksjon>
+  <Seksjon><Tittel>Utdjuping av konklusjonar</Tittel><A>Utanriksdepartementet har eit ansvar for å følgje opp tilskotsmidlane dei forvaltar, på ein forsvarleg måte.</A></Seksjon>
+  <Seksjon><Tittel>Tilrådingar</Tittel><A>Riksrevisjonen tilrår at Utanriksdepartementet</A><Liste><Pkt><A>gjer saksbehandlinga meir sporbar</A></Pkt></Liste></Seksjon>
+  </Kapittel></Innstilling>"""   # Innst. 92 S (2023–2024)
+
+
+def test_the_nynorsk_name_of_the_foreign_ministry_is_the_ministry():
+    found = audits.read(SYRIA.encode(), 13, "2022-2023")
+    assert (found["ministries"], found["grades"]) == ([UD], ["ikke tilfredsstillende"]) and found["grades_of"][0]["ministry"] == UD
+    assert found["overall"]["grade"] == "ikke tilfredsstillende"
+    assert found["overall"]["responsible"] == [{"ministry": UD, "sentence": "Utanriksdepartementet har eit ansvar for å følgje opp tilskotsmidlane dei forvaltar, på ein forsvarleg måte."}]
+
+
+def remarks(inner: str, own: str = "") -> dict:
+    """A recommendation with advice of Riksrevisjonen's own, and what ``inner`` holds under the committee's remarks."""
+    return audits.read(f"""<Innstilling><Kapittel><Tittel>Sammendrag</Tittel>{own}<Seksjon><Tittel>Anbefalinger</Tittel><A>Riksrevisjonen anbefaler at {HOD} følger opp.</A></Seksjon></Kapittel>
+      <Kapittel><Tittel>Komiteens merknader</Tittel>{inner}</Kapittel></Innstilling>""".encode(), 13, "2023-2024")
+
+
+def test_findings_that_stand_only_in_the_committees_quotes_are_read():
+    found = remarks("""<A>Komiteen viser til Riksrevisjonens konklusjoner:</A>
+      <Sitat><A>«De regionale helseforetakene og helseforetakene har kjente utfordringer som i varierende grad gjenspeiles i risikostyringen.</A>
+        <Liste><Pkt><A>De fleste fødeavdelingene i helseforetakene gjennomfører få risikovurderinger.</A></Pkt><Pkt><A>Det er manglende systematikk i måten risikostyringen gjennomføres på.</A></Pkt></Liste>
+        <A>Mange av retningslinjene for risikostyring er ikke i tråd med god praksis.»</A></Sitat>
+      <A>Komiteen slutter seg til Riksrevisjonens konklusjoner.</A>
+      <A>Komiteen viser til Riksrevisjonens overordnede vurdering:</A>
+      <Sitat><A>«Det er kritikkverdig at mange av foretakene ikke arbeider systematisk med risikostyring. Noen foretak har god praksis i deler av risikostyringen.</A>
+        <A>De regionale helseforetakene har ikke i tilstrekkelig grad fulgt opp om helseforetakene har fungerende risikostyringssystemer. Dette er ikke tilfredsstillende.»</A></Sitat>
+      <A>Komiteen mener dette er sterkt kritikkverdig.</A>""")   # Innst. 324 S (2023–2024), and one last sentence that is made up
+    assert found["conclusions"] == [said("De regionale helseforetakene og helseforetakene har kjente utfordringer som i varierende grad gjenspeiles i risikostyringen.",
+                                         "De fleste fødeavdelingene i helseforetakene gjennomfører få risikovurderinger.", "Det er manglende systematikk i måten risikostyringen gjennomføres på."),
+                                    said("Mange av retningslinjene for risikostyring er ikke i tråd med god praksis.")]
+    assert found["graded_sentences"] == [said("Det er kritikkverdig at mange av foretakene ikke arbeider systematisk med risikostyring."),
+                                         said("De regionale helseforetakene har ikke i tilstrekkelig grad fulgt opp om helseforetakene har fungerende risikostyringssystemer. Dette er ikke tilfredsstillende.")]
+    assert found["grades"] == ["kritikkverdig", "ikke tilfredsstillende"] and found["overall"] is None and found["ministries"] == [HOD]
+
+
+def test_a_quote_that_is_a_list_gives_each_point_and_not_the_words_before_it():
+    found = remarks("""<Seksjon><Tittel>Om Riksrevisjonens konklusjoner</Tittel><A>Komiteen viser til Riksrevisjonens konklusjoner om at:</A>
+        <Liste><Pkt><A>«Andelen studentar som fullfører på normert tid har auka, men det er framleis mange som bruker lang tid på studia.</A></Pkt>
+          <Pkt><A>Dei nasjonale kvalitetsprogramma gir merksemd til utdanningskvaliteten.»</A></Pkt></Liste><A>Komiteen slutter seg til Riksrevisjonens konklusjoner.</A></Seksjon>
+      <Seksjon><Tittel>Om Riksrevisjonens kritikk</Tittel><A>Komiteen viser til Riksrevisjonens kritikk om at følgende forhold er ikke tilfredsstillende:</A>
+        <Liste><Pkt><A>«Det er ikkje lagt godt nok til rette for at undervisarane skal kunne arbeide med kvalitetsutvikling i studieprogramma.</A></Pkt>
+          <Pkt><A>Det er ikkje tilfredsstillande at ein stor andel studentar fortsatt ikkje gjennomfører studia på normert tid»</A></Pkt></Liste></Seksjon>""")   # Innst. 97 S (2023–2024)
+    assert found["conclusions"] == [said("Andelen studentar som fullfører på normert tid har auka, men det er framleis mange som bruker lang tid på studia."),
+                                    said("Dei nasjonale kvalitetsprogramma gir merksemd til utdanningskvaliteten.")]
+    assert found["graded_sentences"] == [said("Det er ikkje tilfredsstillande at ein stor andel studentar fortsatt ikkje gjennomfører studia på normert tid")]
+
+
+@pytest.mark.parametrize("inner", [
+    "<A>«Køen er lang.</A><A>Komiteen er enig.</A>",                                      # never closes
+    "<A>«Køen er lang» er komiteen enig i.</A>",                                          # the committee goes on after the mark
+    "<A>«Køen er lang» og «ingen har oversikt»</A>",                                      # two quotes with the committee's words between them
+    "<A>Køen er lang.</A><A>«Ingen har oversikt.»</A>",                                   # does not open at once
+    "<Seksjon><Tittel>Komiteens syn</Tittel><A>«Køen er lang.»</A></Seksjon>",            # another heading
+])
+def test_a_quote_whose_end_is_not_known_is_left_out_whole(inner: str):
+    assert remarks(f"<A>Komiteen viser til Riksrevisjonens konklusjoner:</A>{inner}")["conclusions"] == []
+
+
+def test_a_quote_inside_the_quote_stays_and_a_minoritys_quote_is_not_read():
+    assert remarks("<A>Komiteen viser til Riksrevisjonens konklusjoner:</A><A>«Tida blir «eten opp».</A><A>Ingen har oversikt.»</A>")["conclusions"] == [said("Tida blir «eten opp»."), said("Ingen har oversikt.")]
+    assert remarks("<A>Komiteens medlemmer fra Prøvepartiet viser til Riksrevisjonens konklusjoner:</A><A>«Køen er lang.»</A>")["conclusions"] == []
+
+
+def test_the_quotes_are_not_read_when_riksrevisjonens_own_part_has_the_conclusions():
+    own = "<Seksjon><Tittel>Konklusjoner</Tittel><A>Prøvene tar for lang tid.</A></Seksjon>"
+    found = remarks("<A>Komiteen viser til Riksrevisjonens konklusjoner:</A><A>«Køen er lang.»</A><A>Komiteen viser til Riksrevisjonens kritikk:</A><A>«Det er kritikkverdig at køen er lang.»</A>", own)
+    assert found["conclusions"] == [said("Prøvene tar for lang tid.")] and found["graded_sentences"] == []
+
+
+def test_an_audit_on_no_ministrys_page_is_said_in_the_log(tmp_path: Path, monkeypatch, capsys):
+    from stortinget import __main__ as cli
+    manifest = {"ok": True, "read_without_a_ministry": ["storting:audit:dok3-2022-2023-13"], "read_without_conclusions": []}
+    monkeypatch.setattr(cli, "run_audits", lambda *args, **more: manifest)
+    assert cli.main(["audits", "--out", str(tmp_path)]) == 0
+    said_there = capsys.readouterr().err
+    assert said_there.startswith("[ministries] ") and "storting:audit:dok3-2022-2023-13" in said_there and "no conclusions" not in said_there

@@ -18,6 +18,8 @@ A fact with neither has an address of exactly its figures at SSB (``ssb``), or s
 
 A fragment is a key to search with and is never shown. It must fit one place in the source and no more. When a source does not answer,
 or no longer has the words, the fact is shown without proof and the page says so in words (``REASONS``).
+
+Each source keeps its own words (``places``, issue #1097): the text of a law never stands as the words of a ministry, nor a consultation as the law's.
 """
 
 from __future__ import annotations
@@ -33,6 +35,8 @@ ATTRIBUTION = "Sitatene er hentet fra kildene som er nevnt ved hver opplysning."
 REFUSED, NOT_READ, NOT_FOUND = "refused", "not_read", "not_found"
 REASONS = (REFUSED, NOT_READ, NOT_FOUND)
 PROOFS = ("words", "ssb", "worked_out")
+FROM_SOURCE, FROM_LAW, FROM_CONSULTATION = "source", "law", "consultation"   # whose words a place of ``places`` holds
+_ACT_ID = re.compile(r"(law|forskrift):(\d{4})-(\d\d)-(\d\d)-(\d+)$")
 SHORTEST_KEY, LONGEST_WORDS, ANY_STATE, MOST_LINES = 2, 700, "any", 5
 _NOTE = re.compile(r"((?:[a-zæøå)]|\d{4})\.)\d{1,3}(?=\s+[A-ZÆØÅ]|$)")   # the number of a footnote, set after the full stop
 # A sentence ends where the next begins, also at the number of the next paragraph of a section ("(2)"), and at the mark of a point in a list ("•", and "o" for a point under it): a file's text has the whole list in one run.
@@ -159,9 +163,6 @@ class Words:
         sections = self.rows("section")
         section = next((s for s in sections if s["id"] == place["section_id"]), None)
         words = words_at(place, [section["text"]]) if section else None
-        if words and place["in_force_state"] == "not_in_force":
-            law = next(d for d in self.rows("document") if d["id"] == section["document_id"])
-            words.append(f"I kraft fra: {law['date_in_force_raw']}")
         return (words, None, None) if words else (None, None, NOT_FOUND if sections else NOT_READ)
 
     def moved_law(self, fact: Mapping[str, Any]) -> bool:
@@ -172,17 +173,58 @@ class Words:
                 return True
         return False
 
-    def of(self, fact: Mapping[str, Any], url: str, code: str) -> dict[str, Any]:
-        """``passages``, ``no_proof``, ``also`` (the other places the words stand) and, when it is known, ``read_on`` for a fact with ``find``. All its places, or no proof."""
+    def of(self, fact: Mapping[str, Any], url: str, code: str, source: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        """``passages``, ``no_proof``, ``also`` (the other places the words stand), ``places`` (the same words, each source's by itself) and, when it is
+        known, ``read_on`` for a fact with ``find``. All its places, or no proof. ``source`` is the publisher and the title the fact itself names."""
         found = [self._one(place, url, code) for place in fact["find"]]
         why = next((w for _, _, w in found if w), None)
         if why:
-            return {"passages": [], "no_proof": why, "also": []}
+            return {"passages": [], "no_proof": why, "also": [], "places": []}
+        named = {"publisher": (source or {}).get("publisher"), "title": (source or {}).get("title"), "url": url}
+        said_read = fact.get("read_on", (source or {}).get("read_on"))   # the day the draft gives, for a place that has none of its own
+        passages, also, places, own = [], [], [], None
+        for place, (words, day, _) in zip(fact["find"], found, strict=True):
+            passages += words
+            if "section_id" in place:
+                law = self._law(place)
+                also.append({k: law[k] for k in ("title", "url")})
+                places.append({"from": FROM_LAW, "publisher": None, **law, "read_on": None, "words": words, "also": []})
+                if place["in_force_state"] == "not_in_force":
+                    passages.append(f"I kraft fra: {law['in_force']['raw']}")
+            elif "consultation" in place:
+                places.append({"from": FROM_CONSULTATION, **self._consultation(place, named), "read_on": day or said_read, "words": words, "also": [], "in_force": None})
+            else:   # the pages, files and answers the fact's own source and the places beside it give
+                if own is None:
+                    places.append(own := {"from": FROM_SOURCE, **named, "read_on": day, "words": [], "also": [], "in_force": None})
+                own["words"] += words
+                own["read_on"] = min((d for d in (own["read_on"], day) if d), default=None)
+                if "url" in place:
+                    also.append(other := {"title": place["title"], "url": place["url"]})
+                    own["also"].append(other)
+        if own:
+            own["read_on"] = own["read_on"] or said_read
         days = [d for _, d, _ in found if d]
-        also = [{"title": p["title"], "url": p["url"]} for p in fact["find"] if "url" in p] + [self._law(p) for p in fact["find"] if "section_id" in p]
-        return {"passages": [w for words, _, _ in found for w in words], "no_proof": None, "also": also, **({"read_on": min(days)} if days else {})}
+        return {"passages": passages, "no_proof": None, "also": also, "places": places, **({"read_on": min(days)} if days else {})}
+
+    def _consultation(self, place: Mapping[str, Any], named: Mapping[str, Any]) -> dict[str, Any]:
+        """The name and address of a consultation: the fact's own where the fact names the same page, else as the ministries' list has them."""
+        row = next(r for r in self.rows("ministry_consultation") if r["id"] == place["consultation"])
+        same = not row.get("url") or row["url"].rstrip("/") == str(named["url"]).rstrip("/")
+        return dict(named) if same else {"publisher": "regjeringen.no", "title": one_line(row["title"]), "url": row["url"]}
 
     def _law(self, place: Mapping[str, Any]) -> dict[str, Any]:
+        """A section by the law's name, date and number, since a new law often has the short name of the one it replaces, and what is known of when it applies."""
         section = next(s for s in self.rows("section") if s["id"] == place["section_id"])
         law = next(d for d in self.rows("document") if d["id"] == section["document_id"])
-        return {"title": f"{law.get('short_title') or law['title']} § {section['number']}", "url": section.get("lovdata_url") or law["eli"]}
+        decree = next((d for d in self.rows("in_force_decree") if d["document_id"] == law["id"]), None)
+        return {"title": f"{act_name(law)} § {section['number']}", "url": section.get("lovdata_url") or law["eli"],
+                "in_force": {"state": law.get("in_force_state"), "next": law.get("in_force_next"), "raw": law.get("date_in_force_raw"), "decree": decree and {k: decree[k] for k in ("state", "date", "in_part")}}}
+
+
+def act_name(law: Mapping[str, Any]) -> str:
+    """«Forvaltningsloven, lov 20.6.2025 nr. 81»: the short name with the date and number in the id, or the name alone when the id has none."""
+    name, dated = law.get("short_title") or law["title"], _ACT_ID.match(law["id"])
+    if not dated:
+        return str(name)
+    kind, year, month, day, number = dated.groups()
+    return f"{name}, {'lov' if kind == 'law' else 'forskrift'} {int(day)}.{int(month)}.{year}" + (f" nr. {int(number)}" if int(number) else "")

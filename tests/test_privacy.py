@@ -295,6 +295,7 @@ def test_every_exception_is_used_by_a_table_or_a_file(database: Path, tmp_path: 
         place, text = privacy.place_of(f"demo/{path.parent.name}/tests.json"), path.read_text("utf-8")
         there |= {(place, field) for (where, field) in privacy.NAMED if where == place and f'"{field}":' in text}
     # A small build has no /tvilling/ (issue #1153): its fields are looked for in the program that writes them.
-    written = "".join(p.read_text("utf-8") for p in (Path(__file__).resolve().parents[1] / "core/publish/ogl_publish/tvilling").glob("*.py"))
+    root = Path(__file__).resolve().parents[1]
+    written = "".join(p.read_text("utf-8") for folder in ("core/publish/ogl_publish/tvilling", "core/connectors/tvilling_pack/tvilling_pack") for p in (root / folder).glob("*.py"))
     there |= {(where, field) for (where, field) in privacy.NAMED if where.startswith("tvilling/") and f'"{field}":' in written}
     assert set(privacy.NAMED) <= there

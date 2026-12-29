@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -148,6 +149,26 @@ def test_every_kostra_function_has_one_group():
     assert len(functions) == len(set(functions)) and kommuner.ADMINISTRATION not in functions
 
 
+@pytest.mark.parametrize(("own", "said"), [({"robek": {"listed": True}}, True), ({"robek": {"listed": False}}, False), ({"robek": None}, None), ({}, None)])
+def test_a_register_nobody_read_does_not_say_a_kommune_is_not_on_it(own: dict[str, Any], said: bool | None):
+    assert kommuner.on_robek(own) is said
+
+
+def test_the_robek_list_has_its_day_and_the_name_of_the_copy():
+    register = {"as_of": "2026-10-09", "read_from": "A copy", "read_from_url": "https://copy.example", "register_url": "https://register.example", "listed": False}
+    assert kommuner.robek_of({"robek": register}) == {"robek_on": "2026-10-09", "robek_from": ["A copy", "https://copy.example", "https://register.example"]}
+    assert kommuner.robek_of({"robek": None}) == {"robek_on": None, "robek_from": None}
+
+
+# --- the day a source was read
+
+def test_a_publisher_has_a_day_only_when_every_input_has_one(tmp_path: Path):
+    row = lambda name, day: {"input": name, "retrieved_at": day, "as_of": "2026-01-01"}  # noqa: E731
+    put(tmp_path / "data", "build.json", {"provenance": {"a": [row("state_budget", "2026-12-28T10:00:00Z"), row("storting_law_cases", "2026-12-28"), row("storting_audits", "2026-12-26")],
+                                                         "b": [row("storting_budget", "2026-12-27"), row("forms", None), row("form_links", "2026-12-28"), row("ssb_state_services", "2026-12-28")]}})
+    assert tvilling.read_on(Source(tmp_path)) == {"dfo": "2026-12-28", "stortinget": "2026-12-26"}
+
+
 # --- the pack
 
 def test_without_a_pack_everything_it_brings_is_named_as_missing():
@@ -160,7 +181,7 @@ def test_a_pack_is_copied_and_only_what_it_lacks_is_missing(tmp_path: Path):
     put(tmp_path / "pack", "pack.json", {"read_on": "2026-12-28", "sources": [{"id": "x"}], "parts": {"administration": {"0301": {"2020": 1}}}})
     put(tmp_path / "pack", "krets-03.json", {"0301": []})
     pack, files = Pack(tmp_path / "pack"), Files(tmp_path / "t")
-    pack.copy(files)
+    pack.copy(files, Source(tmp_path))
     assert list(files.written) == ["krets-03.json"] and "krets-*.json" not in {row["file"] for row in pack.missing()} and len(pack.missing()) == len(FILES) + len(PARTS) - 2
 
 
@@ -176,7 +197,7 @@ def test_a_file_cut_short_stops_the_export(tmp_path: Path):
     put(tmp_path / "pack", "pack.json", {})
     (tmp_path / "pack" / "oil.json").write_text('{"f": [', "utf-8")
     with pytest.raises(ValueError):
-        Pack(tmp_path / "pack").copy(Files(tmp_path / "t"))
+        Pack(tmp_path / "pack").copy(Files(tmp_path / "t"), Source(tmp_path))
 
 
 def test_a_small_build_gets_no_page_and_the_report_says_why(tmp_path: Path):
@@ -279,9 +300,41 @@ def test_marks_in_a_file_nobody_thought_of_are_found_once_it_is_read(tmp_path: P
     assert name.split("/")[0] in found and "/rows[] is marked" in found
 
 
+def test_the_names_of_the_marks_the_page_looks_up_stand():
+    """The page finds the model and the day of a mark in ``om.json`` by these names."""
+    assert {"data.json services", "six.json feil", "six.json lab.laws", "six.json sim.assumptions", "six.json sol", "win.json tj.app"} <= {part for parts in marks.PLACES.values() for part in parts}
+
+
 def test_a_note_by_the_ai_that_checked_a_row_is_named(tmp_path: Path):
     put(tmp_path / "data", "service_types.json", [{"legal_basis": [{"fit_note": "x", "checked_by": {"model": "B", "version": "2"}}]}])
     assert [r["generated_by"] for r in marks.of(Source(tmp_path)) if (r["file"], r["part"]) == ("win.json", "tj.law")] == [[{"model": "B", "version": "2"}]]
+
+
+def test_the_builds_own_account_of_its_tables_gives_days_and_no_words(tmp_path: Path):
+    put(tmp_path / "data", "build.json", {"statements": {"accuracy": MARK}, "provenance": {"a": [{"input": "state_budget", "retrieved_at": "2026-12-28", "note": "words"}]}})
+    source = Source(tmp_path)
+    assert tvilling.read_on(source) == {"dfo": "2026-12-28"} and source.seen == set()
+    assert marks.faults(tmp_path / "data", {"ai": marks.of(source), "read": sorted(source.seen)}) == []
+
+
+def test_an_om_json_that_does_not_say_what_was_read_is_a_fault(tmp_path: Path):
+    (found,) = marks.faults(tmp_path / "data", {"ai": marks.of(Source(tmp_path))})
+    assert "which files of data/ were read" in found
+
+
+# Where a file may be opened without ``Source.read``, how many times, and what is read there. One more is a line to look at, and to add here when it reads no words of ``data/``.
+OPENED = {"common.py": 3,  # ``read``, ``each``, and ``days_read``, which lets only days out
+          "marks.py": 2,  # looks for the marks
+          "check.py": 3,  # what is written, and how many laws there are
+          "pack.py": 2,  # the pack, whose marks are in pack.json
+          "texts.py": 2}  # the pages of the demos
+
+
+def test_nothing_reads_data_past_the_note_of_what_was_read():
+    """QA's third mutant: a file read without ``Source`` is not in ``read``, and no mark in it would be seen."""
+    opens = re.compile(r"\bread_text\(|\bread_bytes\(|\bopen\(|\bjson\.load\(")
+    found = {path.name: len(opens.findall(path.read_text("utf-8"))) for path in Path(marks.__file__).parent.glob("*.py")}
+    assert {name: count for name, count in found.items() if count} == OPENED
 
 
 # --- nobody named, and no wider door than needed (rule 3)

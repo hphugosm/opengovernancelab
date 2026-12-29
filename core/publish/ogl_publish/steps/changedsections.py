@@ -87,6 +87,7 @@ CHANGED_SECTION = Table(
         Column("effect_words", "json", nullable=False, description="Lovdata's words in the act's bracket when they say of effect something that is not a day it is from"),
         Column("announced", description="only for a row without applies_from: the day the act was announced in Norsk Lovtidend (its header's Kunngjort). It is not the day the change applies from. Null when the packs do not have the act"),
         Column("at_once", description="only for a row without applies_from: the act's own sentence that this takes effect at once (\"trer i kraft straks\"), word for word; null when none was read"),
+        Column("at_once_names_effect", "boolean", description="whether the sentence in at_once also says what the change has effect for, or from when (\"med virkning fra og med inntektsåret 2026\"); null without at_once"),
         Column("roles", "json", nullable=False, description="what the note reader takes the act to be in the section's note: amending_act, commencement or another"),
         Column("forms", "integer", description="reporting forms that state the section as legal basis; empty when the build has no forms"),
         Column("service_types", "integer", description="the project's unreviewed service types read from the section; empty when the build has none"),
@@ -146,16 +147,16 @@ def _number(number: str | None) -> str:
     return re.sub(r"[§\s.]", "", number or "").lower()
 
 
-def said_at_once(announcement: Mapping[str, Any], number: str, names: Iterable[str | None], only_document: bool) -> str | None:
+def said_at_once(announcement: Mapping[str, Any], number: str, names: Iterable[str | None], only_document: bool) -> Mapping[str, Any] | None:
     """The act's sentence on what takes effect "straks", when it is about the section with this number in the document with these names.
 
     A sentence that does not name the law is used only when the act changes no other document of the build."""
     for said in announcement["at_once"]:
         if said["sections"] is None:
-            return said["words"]
+            return said
         named = any((name or "").lower().startswith(said["law"]) or f"({said['law']}" in (name or "").lower() for name in names) if said["law"] else only_document
         if named and _number(number) in said["sections"]:
-            return said["words"]
+            return said
     return None
 
 
@@ -221,7 +222,8 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
                 d = documents[document]
                 at_once = said_at_once(announcement, numbers[section], (d["title"], d["short_title"]), len(changed_by[act]) == 1)
         return {"applies_from": own, "day_from": read_from, "other_days": others, "effect_from": effect_from, "effect_words": effect_words,
-                "announced": announcement["announced"] if announcement else None, "at_once": at_once}
+                "announced": announcement["announced"] if announcement else None, "at_once": at_once["words"] if at_once else None,
+                "at_once_names_effect": at_once["names_effect"] if at_once else None}
 
     rows = [{"document_id": document, "kind": documents[document]["kind"], "act_id": act, "section_id": section, "in_force": last[(document, act)]["in_force"],
              **day(document, act, section), "roles": sorted(found),
@@ -244,6 +246,8 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
                      [f"{r['document_id']} {r['section_id']}" for r in rows if (r["applies_from"] is None) != (r["day_from"] is None) or r["day_from"] not in (None, *DAY_FROM)])
     build.check_none("changed sections: what an act says of \"straks\" stands only where no day is known, in the act's own words and with the day it was announced",
                      [f"{r['document_id']} {r['section_id']}" for r in rows if (r["at_once"] and not ("straks" in r["at_once"] and r["announced"])) or (r["applies_from"] and (r["at_once"] or r["announced"]))])
+    build.check_none("changed sections: a sentence on \"straks\" says whether it names an effect too, and no other row does",
+                     [f"{r['document_id']} {r['section_id']}" for r in rows if r["at_once_names_effect"] != (("virkning" in r["at_once"].lower() or "verknad" in r["at_once"].lower()) if r["at_once"] else None)])
     build.check("changed sections: the laws are not without a changed section", any(r["kind"] == "law" for r in rows), f"{len(rows)} rows")
 
     def counted(kind: str) -> dict[str, Any]:
@@ -254,6 +258,7 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
                 "of_them_named_in_a_note_elsewhere_in_the_document": len((with_a_change - listed) & elsewhere),
                 "day_from": {where: sum(r["day_from"] == where for r in own) for where in DAY_FROM}, "without_a_day": sum(r["day_from"] is None for r in own),
                 "without_a_day_and_the_act_says_at_once": sum(bool(r["at_once"]) for r in own) if with_announcements else None,
+                "without_a_day_and_the_sentence_names_an_effect": sum(bool(r["at_once_names_effect"]) for r in own) if with_announcements else None,
                 "without_a_day_and_the_act_not_in_lovtidend": sum(r["day_from"] is None and not r["announced"] for r in own) if with_announcements else None,
                 "sections_with_a_form": len({r["section_id"] for r in own if r["forms"]}) if with_forms else None,
                 "forms_on_a_changed_section": len(set().union(*(forms[r["section_id"]] for r in own))) if with_forms else None,

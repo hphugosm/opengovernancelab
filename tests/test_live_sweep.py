@@ -6,8 +6,9 @@ import json
 import re
 from pathlib import Path
 
+import pytest
 from ogl_publish import plainpages
-from ogl_publish.steps import labcases
+from ogl_publish.steps import budgetties, labcases, scenariolaws
 from ogl_publish.steps.forms import plain_address
 from test_rundskriv_comments_portal import needs_node, render, text
 
@@ -50,3 +51,9 @@ def test_a_chip_in_lovlab_is_named_by_the_words_on_it():
 def test_a_lab_cases_ai_mark_writes_the_day_as_the_portal_does():
     said = labcases.mark({"generated_by": {"model": "testmodell", "version": "1"}, "written_on": "2026-12-07"})
     assert said == "Skrevet av KI (testmodell 1, 7.12.2026). Ikke validert."   # issue #1081
+
+
+@pytest.mark.parametrize("step, words", [(budgetties, "Koblet av KI"), (scenariolaws, "Lest av KI")])
+def test_the_ai_marks_of_budget_ties_and_scenario_laws_write_the_day_as_the_portal_does(step, words):
+    said = step.mark({"generated_by": {"model": "testmodell", "version": "1"}, "written_on": "2026-12-07"})
+    assert said == f"{words} (testmodell 1, 7.12.2026). Ikke validert."

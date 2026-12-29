@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import re
 import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
+
+from node_script import run_node
 
 SRC = Path(__file__).resolve().parents[1] / "site" / "tvilling" / "src"
 SMALL = [1, 40, 499, 3e4, 4.9e4, 1e5, 4e5, 9.99e5, 1e6, 4.9e7, 4e8, 1e9, 3e10]
@@ -25,9 +26,9 @@ def _code(name: str) -> str:
 
 
 def _run(program: str) -> object:
-    if not (node := shutil.which("node")):
+    if not shutil.which("node"):
         pytest.skip("no node")
-    done = subprocess.run([node, "-e", program], capture_output=True, text=True, timeout=30)
+    done = run_node(program, timeout=30)
     assert done.returncode == 0, done.stderr[-800:]
     return json.loads(done.stdout)
 

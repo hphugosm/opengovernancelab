@@ -16,6 +16,8 @@ from urllib.parse import quote
 
 import pytest
 
+from node_script import run_node
+
 from ogl_ontology.groups.production import lines as production_lines
 from ogl_ontology.services.build_basis import basis_lines, solution_lines
 from ogl_publish.__main__ import DRAFTS_LICENCE
@@ -838,6 +840,7 @@ NO_SUCH_TABLE = (
     "/v1/service-types/{id}/kommune-pages",
     "/v1/service-use",
     "/v1/simulator",
+    "/v1/simulator-map",
     "/v1/state-budget",
     "/v1/state-services",
 )
@@ -2207,7 +2210,7 @@ def test_the_footer_says_of_each_source_what_is_the_case_for_its_licence():
 def test_a_source_line_gives_the_ground_for_reuse_and_no_warning_where_no_licence_is_stated(source: dict, licence: str, ground: str):
     core = (Path(__file__).resolve().parents[1] / "site/portal/src/core.js").read_text("utf-8")
     code = core[core.index("const LICENCE_NOTES"):core.index("// Where a reader can open each source")] + core[core.index("const OUR_READING"):core.index("function foot(")]
-    said = subprocess.run(["node", "-e", code + f"process.stdout.write(termsOf({json.dumps(source)}))"], capture_output=True, text=True, check=True).stdout
+    said = run_node(code + f"process.stdout.write(termsOf({json.dumps(source)}))", check=True).stdout
     assert said.startswith(licence) and (ground in said.removeprefix(licence) and "Vi kan bruke innholdet fordi" in said and said.endswith("ikke en juridisk vurdering.") if ground else said == licence)
     assert licence or "isens" not in said
 
@@ -2270,7 +2273,7 @@ def test_the_changed_sections_are_counted_the_way_the_changes_step_counted_them(
     rows = build.rows("changed_section")
     assert sum(r["sections_naming_the_act"] for r in build.rows("document_change")) == len(rows) == 1
     assert build.notes["changed_sections"]["law"]["documents_whose_last_change_names_no_section"] == 0
-    assert all(c["passed"] for c in build.checks if c["check"].startswith("changed sections:")) and sum(1 for c in build.checks if c["check"].startswith("changed sections:")) == 6
+    assert all(c["passed"] for c in build.checks if c["check"].startswith("changed sections:")) and sum(1 for c in build.checks if c["check"].startswith("changed sections:")) == 7
     assert {"forms", "form_links", "service_types", "kommune_duties"} <= set(build.tables["changed_section"].sources)
 
 

@@ -22,27 +22,34 @@ const firmPlan = (() => {
     return { state: f.organisation_forms.length || f.industries.length ? "named" : "unsaid", parts: own.some(i => i.code === s.industry) ? [] : own.map(i => i.title || i.code) };
   }
   const most = (a, b) => (b.submissions_per_year || 0) - (a.submissions_per_year || 0) || a.title.localeCompare(b.title, "nb");
-  function fits(m, s) {
-    const out = { named: [], unsaid: [], others: 0 }; if (!known(s)) return out;
-    for (const f of m.forms) { const fit = fitOf(f, s); if (fit) out[fit.state].push({ f, parts: fit.parts }); else out.others += 1; }
-    for (const key of ["named", "unsaid"]) out[key].sort((a, b) => most(a.f, b.f));
+  function fits(m, s) {   // `others` is the forms that are not shown, kept so that a search can say that one of them matched (issue #1018)
+    const out = { named: [], unsaid: [], others: [] }; if (!known(s)) return out;
+    for (const f of m.forms) { const fit = fitOf(f, s); if (fit) out[fit.state].push({ f, parts: fit.parts }); else out.others.push({ f, parts: [] }); }
+    for (const key of ["named", "unsaid", "others"]) out[key].sort((a, b) => most(a.f, b.f));
     return out;
   }
+  const meets = (r, words) => { const q = words.trim().toLowerCase(); return !q || (r.f.title + " " + r.f.owner_name).toLowerCase().includes(q); };
+  const hiddenHits = (all, words) => words.trim() ? all.others.filter(r => meets(r, words)) : [];
+  // Why the others are not shown. A form for those with staff leaves nobody out when the reader has said that they have some.
+  const othersWords = s => "bare andre foretaksformer eller næringer" + (s.staff === "no" ? ", eller bare dem som har ansatte" : "") + ".";
+  const noteOf = f => f.occasions.map(o => (o.note || "").replace(/\s+/g, " ").trim()).filter(Boolean).join(" ");   // what the register writes in words of when a form is sent
   const pageOf = (m, f) => ({ publisher: m.register.publisher, title: "Oppgaveregisteret: " + f.title + (f.number ? " (" + f.number + ")" : ""), url: f.register_page || m.register.url, date: m.register.date });
   // What the register says of one form, each as a fact with the form's own page as its source.
   function factsOf(m, f, parts) {
-    const facts = clientNotice.formOf(f, m.register), of = [pageOf(m, f)], says = f.occasions.map(o => (o.note || "").replace(/\s+/g, " ").trim()).filter(Boolean), laws = m.links.filter(l => l.form_id === f.id && l.to_id);
+    const facts = clientNotice.formOf(f, m.register), of = [pageOf(m, f)], says = noteOf(f), laws = m.links.filter(l => l.form_id === f.id && l.to_id);
     const named = [...new Set(laws.map(l => (l.to_kind === "section" && l.section_number ? sectionHead(l.section_number) + " i " : "") + docName(l.to_document_title, l.to_document_short_title)))];
     return { comes: facts.comes, who: facts.who, often: facts.often, time: facts.time,
       part: parts && parts.length ? { label: LABEL.fact, text: "Registeret nevner bare en del av næringen: " + joined(parts.length > FEW ? [...parts.slice(0, FEW), number(parts.length - FEW) + " til"] : parts) + ".", refs: of } : null,
-      note: says.length && says.join(" ").length <= LONG ? { label: LABEL.fact, text: "Registeret skriver om innsendingen: «" + says.join(" ") + "»", refs: of } : says.length ? { label: LABEL.fact, text: "Registeret har en lengre beskrivelse av når skjemaet skal sendes inn. Den står i kilden.", refs: of } : null,
+      note: says && says.length <= LONG ? { label: LABEL.fact, text: "Registeret skriver om innsendingen: «" + says + "»", refs: of } : says ? { label: LABEL.fact, text: "Registeret har en lengre beskrivelse av når skjemaet skal sendes inn. Den står i kilden.", refs: of } : null,
       law: named.length ? { label: LABEL.fact, text: "Hjemmel registeret oppgir: " + joined(named.length > FEW ? [...named.slice(0, FEW), number(named.length - FEW) + " til"] : named) + ".", refs: of } : null };
   }
-  // The year in short, for the table and the list: what the register gives, and never a guess where it gives nothing.
+  // The year in short, for the table and the list: what the register gives, and never a guess where it gives nothing. Where it gives no day but writes
+  // something of when, the reader is sent to those words, which stand under the form. No day is read out of them.
   function whenOf(f) {
-    const o = f.occasions.find(x => x.times_per_year), days = o ? o.deadlines : [];
-    if (!o) return f.occasions.length ? "Når noe skjer, eller når dere søker" : "Registeret sier ikke når";
-    return timesWords(o.times_per_year) + (days.length === 1 ? ", frist " + dayMonth(days[0]) : days.length > 1 && new Set(days.map(d => d.slice(3))).size === 1 && days.length === 12 ? ", frist den " + Number(days[0].slice(3)) + ". hver måned" : days.length > FEW ? ", " + number(days.length) + " frister, den første " + dayMonth(days[0]) : days.length ? ", frist " + joined(days.map(dayMonth)) : "");
+    const o = f.occasions.find(x => x.times_per_year), days = o ? o.deadlines : [...new Set(f.occasions.flatMap(x => x.deadlines))], note = noteOf(f);
+    return (o ? timesWords(o.times_per_year) : f.occasions.length ? "Når noe skjer, eller når dere søker" : "Registeret sier ikke når")
+      + (days.length === 1 ? ", frist " + dayMonth(days[0]) : days.length > 1 && new Set(days.map(d => d.slice(3))).size === 1 && days.length === 12 ? ", frist den " + Number(days[0].slice(3)) + ". hver måned" : days.length > FEW ? ", " + number(days.length) + " frister, den første " + dayMonth(days[0]) : days.length ? ", frist " + joined(days.map(dayMonth))
+        : !note ? "" : note.length <= LONG ? " (se det registeret skriver om innsendingen, under)" : " (se registerets beskrivelse i kilden, under)");
   }
   const pairs = rows => new Map(rows.map(r => r.split("\t")).filter(p => p.length === 2));   // "id, tab, words", since a draft holds only strings
   const chosenOf = (m, s) => s.forms.map(id => m.forms.find(f => f.id === id)).filter(Boolean).sort(most);
@@ -51,6 +58,11 @@ const firmPlan = (() => {
     const rows = chosenOf(m, s), can = rows.filter(f => (f.minutes_electronic || f.minutes_paper) && f.occasions.filter(o => o.times_per_year).length === 1), minutes = can.reduce((n, f) => n + (f.minutes_electronic || f.minutes_paper) * f.occasions.find(o => o.times_per_year).times_per_year, 0);
     return can.length ? { label: LABEL.sum, text: "Etatenes anslag for " + (can.length === rows.length ? (rows.length === 1 ? "skjemaet dere har valgt" : "de " + number(rows.length) + " skjemaene dere har valgt") : number(can.length) + " av de " + number(rows.length) + " skjemaene dere har valgt") + ", blir til sammen om lag " + minutesWords(Math.round(minutes)) + " i året." + (can.length < rows.length ? " For resten oppgir ikke registeret både tid og antall ganger." : "") + " Det er ikke målt hos dere.", refs: can.map(f => pageOf(m, f)) } : null;
   }
+  // Forms that look like two ways to send one report. A reading of the register's words for whom each is for («via portal», «via systemløsninger»), made
+  // for this one pair: the register does not tie them together. So its words stand as the fact, the page asks, and both stay in the sum.
+  const TWO_WAYS = [{ ids: ["service:brreg:XZ", "service:brreg:Y1"], text: "Dette ser ut til å være to måter å levere a-meldingen på. Velg den dere bruker." }];
+  const twoWaysOf = (m, s) => TWO_WAYS.map(w => ({ text: w.text, rows: chosenOf(m, s).filter(f => w.ids.includes(f.id)), n: w.ids.length })).filter(w => w.rows.length === w.n).map(({ text, rows }) => { const told = rows.filter(f => f.audience_note);
+    return { text: joined(rows.map(f => "«" + f.title + "»")) + ": " + text, says: told.length ? { label: LABEL.fact, text: "Registeret skriver hvem skjemaene gjelder. " + told.map(f => f.title + ": «" + f.audience_note.replace(/\s+/g, " ").trim() + "»").join(". ") + ".", refs: told.map(f => pageOf(m, f)) } : null }; });
   // The kinds of information that several chosen forms from more than one agency ask for, by the register's own headings.
   function sameOf(m, s) {
     const rows = chosenOf(m, s), kinds = [...new Set(rows.flatMap(f => f.asks_for))].filter(k => k !== "Andre opplysninger");
@@ -62,7 +74,7 @@ const firmPlan = (() => {
   function missingOf(m, s) {
     const rows = chosenOf(m, s), who = pairs(s.who), none = rows.filter(f => !filled(who.get(f.id) || ""));
     return [known(s) ? null : "Dere har ikke fylt ut hva slags bedrift det er.", rows.length ? null : "Dere har ikke valgt noen skjemaer.", s.choice ? null : "Dere har ikke valgt hvordan dere vil følge opp.",
-      s.choice === "ask" ? filled(s.asks) ? null : "Må fylles ut av dere: hva dere vil spørre om." : none.length ? (none.length === 1 ? "Ett skjema" : number(none.length) + " skjemaer") + " mangler en som har ansvaret." : null].filter(Boolean);
+      s.choice === "ask" ? filled(s.asks) ? null : "Må fylles ut av dere: hva dere vil spørre om." : none.length ? (none.length === 1 ? "Ett skjema" : number(none.length) + " skjemaer") + " mangler en som har ansvaret." : null, ...twoWaysOf(m, s).map(w => w.text)].filter(Boolean);
   }
   const kindWords = (m, s) => known(s) ? s.kind + (s.staff === "yes" ? " med ansatte" : " uten ansatte") + ", næringen «" + ((m.industries.find(i => i.code === s.industry) || {}).title || s.industry) + "»." : "ikke fylt ut.";
   function textOf(m, s, today) {
@@ -94,7 +106,7 @@ const firmPlan = (() => {
     p("Tillatelser, kommunens krav og plikter uten skjema er ikke med. Opplysninger kan mangle eller være endret. Åpne kildene for å kontrollere dem.");
     return list();
   }
-  return { WAYS, SAME_FOR_ALL, ASKED, PLAN, GROUPS, groupOf, known, fitOf, fits, factsOf, whenOf, chosenOf, timeOf, sameOf, pairs, empty, alternativesOf, missingOf, textOf };
+  return { WAYS, SAME_FOR_ALL, ASKED, PLAN, GROUPS, groupOf, known, fitOf, fits, meets, hiddenHits, othersWords, twoWaysOf, factsOf, whenOf, chosenOf, timeOf, sameOf, pairs, empty, alternativesOf, missingOf, textOf };
 })();
 
 const FIRM_RULE = ["section:1997-06-06-35:paragraf-5", "Offentlige organer plikter der det er praktisk mulig å samordne oppgaveplikter når oppgavepliktene egner seg for samordning.", "Lov om Oppgaveregisteret § 5 sier: "];
@@ -111,27 +123,31 @@ async function firmBench() {
   const showFor = ui => { ask.hidden = ui.s.choice !== "ask"; plan.hidden = ui.s.choice === "ask"; };
   const put = (rows, id, value) => [...rows.filter(r => !r.startsWith(id + "\t")), ...(value ? [id + "\t" + value.replace(/\t/g, " ")] : [])];
   function drawChosen(ui) {   // who does what, one row for each form in the text
-    const rows = P.chosenOf(m, ui.s), same = P.sameOf(m, ui.s), time = P.timeOf(m, ui.s);
+    const rows = P.chosenOf(m, ui.s), same = P.sameOf(m, ui.s), time = P.timeOf(m, ui.s), two = P.twoWaysOf(m, ui.s);
     const line = f => { const cell = (label, key, hint) => { const id = "wb-" + key + "-" + workbench.slug(f.id), node = el("input", { type: "text", id, class: "wb-field", autocomplete: "off", placeholder: hint || null }); node.value = P.pairs(ui.s[key]).get(f.id) || "";
         node.addEventListener("input", () => { ui.s[key] = put(ui.s[key], f.id, node.value); ui.changed("f-" + f.id); }); return el("p", { class: "wb-p" }, el("label", { for: id }, label), node); };
-      return el("div", { class: "wb-duty" }, el("h4", {}, f.title), el("div", {}, el("p", { class: "soft" }, P.whenOf(f) + "."), cell("Hvem har ansvaret?", "who"), cell("Når gjør dere det?", "when"))); };
+      const note = P.factsOf(m, f).note; return el("div", { class: "wb-duty" }, el("h4", {}, f.title), el("div", {}, el("p", { class: "soft" }, P.whenOf(f) + "."), note ? el("ul", { class: "wb-facts" }, ui.statement(note)) : null, cell("Hvem har ansvaret?", "who"), cell("Når gjør dere det?", "when"))); };
     whoBox.replaceChildren(...(rows.length ? [ui.ownPart("ansvar og tid", rows.map(line)), el("p", { class: "soft" }, "Skriv en rolle, for eksempel «daglig leder», og ikke et navn. Lar dere tiden stå tom, bruker teksten det registeret oppgir.")] : [el("p", {}, "Velg skjemaer under «Analysen» først.")]));
-    sameBox.replaceChildren(...[time ? el("ul", { class: "wb-facts" }, ui.statement(time)) : null, same.length ? el("ul", { class: "wb-facts" }, same.map(x => ui.statement(x))) : el("p", {}, rows.length > 1 ? "Vi fant ingen type opplysninger som går igjen i skjemaer fra flere etater." : "Velg flere skjemaer for å se hva som går igjen.")].filter(Boolean));
+    sameBox.replaceChildren(...[time ? el("ul", { class: "wb-facts" }, ui.statement(time)) : null, ...two.flatMap(x => [el("p", {}, el("strong", {}, x.text)), x.says ? el("ul", { class: "wb-facts" }, ui.statement(x.says)) : null]), same.length ? el("ul", { class: "wb-facts" }, same.map(x => ui.statement(x))) : el("p", {}, rows.length > 1 ? "Vi fant ingen type opplysninger som går igjen i skjemaer fra flere etater." : "Velg flere skjemaer for å se hva som går igjen.")].filter(Boolean));
   }
   const SHOWN = 8;
   function drawFound(ui) {
     if (!P.known(ui.s)) { foundBox.replaceChildren(el("p", {}, "Fyll ut de tre feltene under «Saken» først.")); return; }
-    const all = P.fits(m, ui.s), meets = r => { const q = words.trim().toLowerCase(); return !q || (r.f.title + " " + r.f.owner_name).toLowerCase().includes(q); };
+    const all = P.fits(m, ui.s), hidden = P.hiddenHits(all, words);
+    const says = (f, x) => el("details", {}, el("summary", {}, "Se hva registeret sier"), el("ul", { class: "wb-facts" }, [x.who, x.often, x.note, x.time, x.law].filter(Boolean).map(s => ui.statement(s))), formPage(f));
     const row = ({ f, parts }) => { const node = el("input", { type: "checkbox" }), x = P.factsOf(m, f, parts); node.checked = ui.s.forms.includes(f.id);
       node.addEventListener("change", () => { ui.s.forms = node.checked ? [...ui.s.forms, f.id] : ui.s.forms.filter(i => i !== f.id); drawChosen(ui); ui.changed("f-" + f.id); });
       return el("div", { class: "wb-duty" }, el("label", { class: "wb-tick" }, node, el("span", {}, f.title)), el("div", { class: "soft" }, f.owner_name + " · " + lowerFirst(P.whenOf(f)) + (f.submissions_per_year ? " · " + sectionReport.count(f.submissions_per_year, "innsending", "innsendinger") + " i året" : "")),
-        parts.length ? el("div", { class: "soft" }, x.part.text) : null, el("details", {}, el("summary", {}, "Se hva registeret sier"), el("ul", { class: "wb-facts" }, [x.who, x.often, x.note, x.time, x.law].filter(Boolean).map(s => ui.statement(s))), formPage(f))); };
-    const part = (title, lead, rows, none) => { const met = rows.filter(meets), rest = met.slice(SHOWN); return el("section", {}, el("h3", {}, title + " (" + number(rows.length) + ")"), el("p", { class: "soft" }, lead), met.length ? met.slice(0, SHOWN).map(row) : el("p", {}, rows.length ? "Ingen treff i denne listen." : none),
+        parts.length ? el("div", { class: "soft" }, x.part.text) : null, says(f, x)); };
+    const other = ({ f }) => el("div", { class: "wb-duty" }, el("p", {}, link("form/" + enc(f.id), f.title)), el("div", { class: "soft" }, f.owner_name), says(f, P.factsOf(m, f)));
+    const part = (title, lead, rows, none) => { const met = rows.filter(r => P.meets(r, words)), rest = met.slice(SHOWN); return el("section", {}, el("h3", {}, title + " (" + number(rows.length) + ")"), el("p", { class: "soft" }, lead), met.length ? met.slice(0, SHOWN).map(row) : el("p", {}, rows.length ? "Ingen treff i denne listen." : none),
       rest.length ? el("details", { class: "more" }, el("summary", {}, "Vis " + number(rest.length) + " til"), rest.map(row)) : null); };
     const input = foundBox.querySelector("#wb-skjemasok") || el("input", { type: "search", id: "wb-skjemasok", class: "wb-field", autocomplete: "off" }), typing = document.activeElement === input, lists = el("div", {},
       part("Nevner bedrifter som deres", "Registeret nevner foretaksformen eller næringen deres. De det sendes inn flest av, står øverst.", all.named, "Ingen skjemaer nevner denne typen bedrift."),
       part("Registeret sier ikke hvem de gjelder", "Her står også skjemaer mange bedrifter bruker, som meldingen om lønn og ansatte. Les hva registeret sier om hvert av dem.", all.unsaid, "Ingen."),
-      el("p", { class: "soft" }, sectionReport.count(all.others, "skjema nevner", "skjemaer nevner") + " bare andre foretaksformer eller næringer, eller bare dem som har ansatte. ", link("forms", "Se alle skjemaene")));
+      hidden.length ? el("div", { id: "wb-skjulte" }, el("h3", {}, number(hidden.length) + " av skjemaene som ikke vises, passer med søket"), el("p", { class: "soft" }, "Registeret nevner " + P.othersWords(ui.s) + " Registeret kan ha utelatt en næring. Les hva det sier, og se om skjemaet likevel gjelder dere."), hidden.slice(0, SHOWN).map(other),
+        hidden.length > SHOWN ? el("details", { class: "more" }, el("summary", {}, "Vis " + number(hidden.length - SHOWN) + " til"), hidden.slice(SHOWN).map(other)) : null) : null,
+      el("p", { class: "soft" }, sectionReport.count(all.others.length, "skjema nevner ", "skjemaer nevner ") + P.othersWords(ui.s) + " ", link("forms", "Se alle skjemaene")));
     input.oninput = () => { words = input.value; drawFound(ui); };
     foundBox.replaceChildren(el("p", { class: "wb-p" }, el("label", { for: "wb-skjemasok" }, "Søk i skjemaene"), input), lists); if (typing) input.focus();
   }

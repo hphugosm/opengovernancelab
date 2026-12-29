@@ -5,7 +5,6 @@ from __future__ import annotations
 import html
 import json
 import re
-import subprocess
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urldefrag
 
@@ -18,6 +17,7 @@ from ogl_publish.modeltext import day_nb
 from ogl_publish.portal import page
 from ogl_publish.store import load
 
+from node_script import run_node
 from test_kommune_brief import held, with_briefs
 from test_publish import R1, S1, make_build, small_graph
 from test_rundskriv_comments_portal import needs_node
@@ -276,7 +276,7 @@ def test_the_portals_own_address_for_a_document_is_a_page_that_is_there(folder):
     script = """const document = { getElementById: () => ({}) }, location = { origin: "", pathname: "/" };
 const view = { querySelector: s => s.includes("2001-01-01-1") ? {} : null };\n""" + share[share.index("const PLAIN_LISTS"):share.index("// The document a section's page")] + """
 console.log(JSON.stringify(["#document/law%3A2001-01-01-1", "#document/forskrift%3A2003-03-03-3", "#screening-doc/law%3A2001-01-01-1/regulations_under"].map(h => plainAddress(h, null))));"""
-    whole, bare, counted = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+    whole, bare, counted = json.loads(run_node(script, check=True).stdout)
     assert (folder / whole.lstrip("/")).is_file()
     assert counted == whole   # what is counted stands after the document in the address and is no part of the page's name
     file, anchor = bare.lstrip("/").split("#")
@@ -297,7 +297,7 @@ def test_an_address_copied_from_the_portal_opens_the_view_in_a_browser(folder):
     hashes = ["", "#document/law%3A2001-01-01-1", "#lover", *(f"#{i}" for i in sorted(anchors)[:20])]
     run = """const at = []; for (const hash of %s) { let to = null; const location = { hash, replace: x => { to = x; } }, document = { currentScript: { src: "https://x.no/les/portal.js" } };
 new Function("location", "document", %s)(location, document); at.push(to); } console.log(JSON.stringify(at));""" % (json.dumps(hashes), json.dumps((folder / "les" / "portal.js").read_text("utf-8")))
-    sent = json.loads(subprocess.run(["node", "-e", run], capture_output=True, text=True, check=True).stdout)
+    sent = json.loads(run_node(run, check=True).stdout)
     assert sent[:3] == [None, "https://x.no/#document/law%3A2001-01-01-1", "https://x.no/#lover"] and set(sent[3:]) == {None}
 
 

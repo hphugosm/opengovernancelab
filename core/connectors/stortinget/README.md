@@ -105,10 +105,11 @@ It lists every audit Riksrevisjonen has sent Stortinget as `Dokument 3:N` since 
 
 - **Kept, word for word:** the conclusions, the sentences of the assessment where Riksrevisjonen gives one of its grades, and the advice. The committee's remarks, the minister's answer, one board member's own remark, the background and the earlier audit that a follow-up retells are left out. A sentence where the ministry or the committee speaks gives no grade, and one that points back ("Dette er kritikkverdig.") is kept with what it points to.
 - **A point with a list of its own keeps it:** `text` is what leads the list and `items` the points under it, in `conclusions`, `advice` and `graded_sentences` (issue #707).
-- **Ministries** are the ones the assessment or the advice names, else the conclusions, else the ones the audit says it is of; `ministries_from` says which. Two that have changed their name get today's.
+- **Ministries** are the ones the assessment or the advice names, else the conclusions, else the ones the audit says it is of; `ministries_from` says which. Two that have changed their name get today's, and so does the nynorsk name Utanriksdepartementet.
+- **Findings only in the committee's remarks:** when Riksrevisjonen's own part has no conclusions, the quotes that follow "Komiteen viser til Riksrevisjonens konklusjoner:" (or "kritikk", or "overordnede vurdering") are read, and only what stands inside the quotation marks (issue #1020).
 - **Listed only:** an audit the committee has not finished, and the yearly collections (Dokument 3:1 and 3:2). `read` is false, and nothing is said of what they found.
 - riksrevisjonen.no refuses programs, and is not asked.
 
 `grades_of` gives each ministry its own grades: those of the graded passages that name it, or all when the audit is of it alone. `sentences` are the places of those passages in `graded_sentences`.
 
-The run fails when there are too few audits, when more than a tenth cannot be read, or when a ministry is not one of today's.
+The run fails when there are too few audits, when more than a tenth cannot be read, or when a ministry is not one of today's. It says on standard error which audits it read without finding a ministry or conclusions; they are in the manifest too.

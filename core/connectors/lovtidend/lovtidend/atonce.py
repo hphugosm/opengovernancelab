@@ -9,7 +9,8 @@ One record for each act in the packs, so that an act that says nothing of this k
 - ``announced``: the date in "Kunngjort";
 - ``at_once``: ``[{"words": …, "sections": null}]`` when the act says it of the whole of itself ("Loven trer i kraft straks."), or
   ``{"words": …, "law": "barnevernsloven", "sections": ["1-2", "5-1", …]}`` for each sentence that names sections. ``law`` is the name the
-  sentence gives the law, or null.
+  sentence gives the law, or null. ``names_effect`` is true when the same sentence also says what the change has effect for, or from when ("trer i kraft straks
+  med virkning fra og med inntektsåret 2026"): the sentence is still read, and whoever shows it can say so.
 
 **Where in doubt, nothing.** A sentence counts only when the whole of it has one of the shapes below. One with an exception ("med unntak av
 § 3"), a part ("Endringene under I"), a range ("§§ 3 til 7") or two laws is not read. Neither is a sentence about the whole act when the act
@@ -32,6 +33,7 @@ _WHEN = r"(?:(?:trer|trår|settes|blir satt|vert sett)\s+(?:i\s?kraft\s+straks|s
 _REST = r"(?P<rest>(?:,?\s*(?:og\s+)?(?:med\s+(?:virkning|verknad)|(?:gis|får)\s+virkning|gjelder|varer|opphører|oppheves)\b.*)?)"
 _EXCEPT = re.compile(r"\bunn?a?tak|\bunntatt|\bunnateke|\bbortsett\b|\butanom\b|\bikk(?:e|je)\b|\bmen\b|\bmens\b", re.IGNORECASE)   # anywhere in the sentence
 _LEFT_OUT = re.compile(r"\bunn?a?tak|\bunntatt|\bunnateke", re.IGNORECASE)
+_EFFECT = re.compile(r"\b(?:virkning|verknad)\b", re.IGNORECASE)
 _AGAINST = re.compile(r"§|\bkap(?:ittel|itlet|\.)?\s*\d|\bdel(?:en)?\s+[IVX\d]|kraft|\bverk\b|bestemmer|fastset", re.IGNORECASE)   # in what follows "straks"
 _LAW = r"(?:[a-zæøå]+-,?\s+(?:og\s+)?)*[a-zæøå]*lov(?:en|a)"   # one law's name: "barnevernsloven", "plan- og bygningsloven"
 _WHOLE = re.compile(rf"^(?:Denne\s+|Dette\s+|Disse\s+)?(?:lov(?:en|a)?|forskrift(?:en|a)?|vedtaket|instruks(?:en)?|delegeringen|endring(?:en|ene|a|ane)|(?:endrings(?:lov|forskrift)|forskrifts?endring)(?:en|a|ene|ane))"
@@ -96,13 +98,13 @@ def said_in(texts: list[str]) -> list[dict[str, Any]]:
             if re.search(r"\bstraks\b", sentence, re.IGNORECASE) and _EXCEPT.search(sentence):
                 others.append(sentence)
             elif (found := _WHOLE.match(sentence)) and not _AGAINST.search(found["rest"]):
-                whole.append({"words": words, "law": None, "sections": None})
+                whole.append({"words": words, "law": None, "sections": None, "names_effect": bool(_EFFECT.search(words))})
                 at = place
             elif (found := _NAMED.match(sentence)) and not _AGAINST.search(found["rest"]) and (sections := _sections(found["list"])):
                 law = (found["law"] or "").lower()
                 law = None if law in ("", "loven", "lova", "forskriften", "forskrifta") else law
                 if law or found["change"]:  # "§ 2 trer i kraft straks" can be the act's own § 2
-                    named.append({"words": words, "law": law, "sections": sections})
+                    named.append({"words": words, "law": law, "sections": sections, "names_effect": bool(_EFFECT.search(words))})
             elif not _HANGS_ON.match(sentence):
                 others.append(sentence)
     for said in named:

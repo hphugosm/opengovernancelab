@@ -25,6 +25,20 @@ NEEDED = ("budget_ties.json", "build_basis.json", "coming_changes.json", "coming
           "service_prototypes.json", "service_types.json", "service_use.json", "simulator.json", "state_budget.json", "topics.json", "twin_time.json")
 
 
+# The inputs of the build behind what the page shows from each publisher. Lovdata's day is ``law_read_to``.
+INPUTS = {
+    "ssb": ("kostra_function_totals", "kommune_service_costs", "ssb_state_services"), "stortinget": ("storting_law_cases", "storting_audits", "storting_budget"), "dfo": ("state_budget",),
+    "regjeringen": ("published_circulars",), "skjemaer": ("forms", "form_links"), "tjenester": ("catalogue_services", "regelide_kommune"),
+}
+
+
+def read_on(source: Source) -> dict[str, str]:
+    """The day each publisher was read, the oldest where there are several inputs. A publisher with an input whose day the build does not know is left out: the page then says so.
+    The day a register was last changed (``as_of``) is another day, and is not used."""
+    days = source.days_read()
+    return {name: min(days[i] for i in inputs) for name, inputs in INPUTS.items() if all(days.get(i) for i in inputs)}  # type: ignore[index]
+
+
 def has_page(site: Path) -> bool:
     """Whether the page's source is there whole. Its parts come into the repository a few at a time, and ``page.html``, which names them all, comes last:
     until then nothing is written and nothing is served at ``/tvilling/``."""
@@ -67,8 +81,8 @@ def write(out: Path, site: Path, portal_site: Path, pack_folder: Path | None = N
         missing.append({"file": "map.json", "what": "Kartet: grensene til kommunene", "source": "Kartverket"})
     if not source.has("farekart.json"):
         missing.append({"file": "../data/farekart/*.json", "what": "Farekartet: flom, skred, kvikkleire og stormflo", "source": "NVE og Kartverket"})
-    pack.copy(files)
-    files.write("om.json", {"law_read_to": source.last_day.isoformat(), "outside_read_on": pack.read_on, "missing": missing, "sources": pack.sources, "ai": marks.of(source) + pack.ai, "read": sorted(source.seen)})
+    pack.copy(files, source)
+    files.write("om.json", {"law_read_to": source.last_day.isoformat(), "outside_read_on": pack.read_on, "outside_files": pack.file_days, "read_on": read_on(source), "missing": missing, "sources": pack.sources, "ai": marks.of(source) + pack.ai, "read": sorted(source.seen)})
 
     page, later = served(site)
     files.put("index.html", page.encode("utf-8"))

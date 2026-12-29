@@ -36,6 +36,7 @@ from xml.etree import ElementTree
 from law_graph_agent.private_persons import ELEVEN_DIGITS, is_national_id
 
 from .people import without_people
+from .tvilling import named
 
 SMALLEST_CELL = 10
 FORMS_WORDS = ("table form_preview", "data/form_previews.json", "data/form_preview/*.json", "tvilling/skj-*.json")  # the words of a form, which can say who to ask: read for names too
@@ -153,6 +154,8 @@ NAMED: dict[tuple[str, str], str] = {
     ("demo/*/tests.json", "personal_income"): _INVENTED,
     ("demo/*/tests.json", "named_by_person"): _INVENTED,
     ("tvilling/data.json", "names"): "groups of services that a kommune spends money on",
+    ("tvilling/lag-kabel.json", "name"): "a power link between Norway and another country",
+    ("tvilling/lag-ref.json", "name"): "a series of figures, such as the electricity made each year",
     ("feed/changes.xml", "author"): _PROJECT,
     ("feed/changes.xml", "name"): _PROJECT,
     ("feed/changes-with-forms.xml", "author"): _PROJECT,
@@ -374,6 +377,8 @@ def file_faults(path: Path, relative: str) -> Iterator[str]:
         yield from _text_faults(place, text)
     if path.suffix == ".json":
         value = json.loads(text)
+        if re.fullmatch(r"tvilling/lag-[a-z]+\.json", relative) and named.names_somebody(relative, value):
+            yield f"{place}: a place on the map has somebody's name"
         # The word index: its names of fields are the words of the law, each with the numbers of the sections it stands in,
         # and in the list of its files the first letters of a word ("ip", "tro"), each with the name of a file or nothing.
         if place in ("data/search/w-*.json", "data/search/o-*.json") and all(isinstance(found, list) and all(isinstance(n, int) for n in found) for found in value.values()):

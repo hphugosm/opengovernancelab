@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import copy
 import json
-import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -12,8 +11,9 @@ import pytest
 
 from kommune_outlook import climate, common
 
+from node_script import run_node
 from test_kommune_outlook import SHOWN
-from test_rundskriv_comments_portal import NODE, needs_node
+from test_rundskriv_comments_portal import needs_node
 
 ANSWERS = json.loads((Path(__file__).parent / "fixtures/kommune_outlook/climate.json").read_text("utf-8"))
 
@@ -107,7 +107,7 @@ def test_the_page_says_what_to_plan_for_and_that_it_is_computed():
     outlook = lambda code: [{**m, "figures": f} for m in measures if (f := [vars(r) for r in found.rows if (r.region_code, r.measure) == (code, m["id"])])]  # noqa: E731
     parts = "".join((Path(__file__).resolve().parents[1] / "site/portal/src" / name).read_text("utf-8") for name in ("prepared.js", "climate.js"))
     code = SHOWN + "const day = d => d;" + parts + f"\nconsole.log(JSON.stringify([{json.dumps(outlook('4601'))}, {json.dumps(outlook('4032'))}, []].map(o => {{ const n = climateOf(o, 'Kommunen', [{{source: 'klimaservicesenter', retrieved_at: '2026-12-26'}}]); return n && flat(n); }})));"
-    coast, inland, nothing = json.loads(subprocess.run([NODE, "-e", code], capture_output=True, text=True, check=True, timeout=30).stdout)
+    coast, inland, nothing = json.loads(run_node(code, check=True, timeout=30).stdout)
     assert "Mot slutten av århundret kan det bli 3 grader varmere i Kommunen, og falle 11 prosent mer nedbør i året." in inland and "Havet" not in inland.split("Alle klimatallene")[0]
     assert "Havet kan stige 60 centimeter fram mot 2100, men det er svært usikkert hvor mye." in coast and "210–230 cm" in coast
     for text in (coast, inland):

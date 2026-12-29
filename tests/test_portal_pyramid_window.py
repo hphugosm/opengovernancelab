@@ -1,12 +1,12 @@
 """The window over one point in the pyramid (issue #711): what it holds, AI's part marked, and never "none" when the answer did not come."""
 
 import json
-import subprocess
 from pathlib import Path
 
 import pytest
 
 from ogl_publish.portal import page
+from node_script import run_node
 from test_accessibility_check import NODE
 from test_rundskriv_comments_portal import find, render, text
 
@@ -32,7 +32,7 @@ ASKED = [{"section_id": "section:1", "section_number": "2", "section_title": "An
 
 def shown(n, answers, up=(), down=()) -> str:
     code = f"const ANSWERS = {json.dumps(answers)};{STUB}{JS}\nconst part = pyramidWindow.aiPart({json.dumps(n)}, {json.dumps(list(up))}, {json.dumps(list(down))}); setTimeout(() => console.log(part.words), 20);"
-    return subprocess.run([NODE, "-e", code], capture_output=True, text=True, check=True).stdout
+    return run_node(code, check=True).stdout
 
 
 needs_node = pytest.mark.skipif(NODE is None, reason="node is needed to run the page's own code")

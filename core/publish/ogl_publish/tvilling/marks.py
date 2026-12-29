@@ -137,6 +137,8 @@ def of(source: Source) -> list[dict[str, Any]]:
 
 def faults(data: Path, read: Mapping[str, Any]) -> list[str]:
     """Marked rows whose place nobody has thought of, and parts ``om.json`` does not name. ``read`` is ``om.json``."""
+    if "read" not in read:
+        return ["tvilling/om.json does not say which files of data/ were read, so nobody can look for marks in them"]
     said = {(row["from"], row["file"], row["part"]) for row in read["ai"] if row["generated_by"] and row["review_status"] == "unreviewed"}
     out: dict[str, None] = {f"tvilling/om.json does not say who wrote {part}, which tvilling reads out of the sources": None for part in READ_HERE if ("data/", *part.split(" ", 1)) not in said}
     for name, file in _files(data, read["read"]):

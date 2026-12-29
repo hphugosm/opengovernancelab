@@ -17,7 +17,10 @@ kritikkverdig." with the paragraph it sums up, and "Det er kritikkverdig at" wit
 
 **The ministries** are the ones the assessment or the advice names, else the ones the conclusions name, and otherwise the ones named under "Mål og problemstillinger" or in the
 introduction as the ones the audit is of. ``ministries_from`` says which. A ministry that has changed its name is given today's, by the
-table ``SUCCESSORS``; one that was split has no row there and is kept as it is written.
+table ``SUCCESSORS``; one that was split has no row there and is kept as it is written. ``NYNORSK`` has the names a nynorsk text writes in another way (issue #1020).
+
+**A few recommendations give the findings only in the committee's remarks** (issue #1020): "Komiteen viser til Riksrevisjonens konklusjoner:" and then
+the findings in quotation marks. When Riksrevisjonen's own part has no conclusions, those quotes are read (``quoted``), and only what stands inside the marks.
 
 **The overall grade is the audit's** (``overall_of``), never a ministry's: the one its heading "Overordnet vurdering: …" gives, else the one in a
 "samlet sett" sentence, else the single grade standing as a label under that heading. ``responsible`` holds, per ministry, Riksrevisjonen's own
@@ -53,10 +56,14 @@ MINISTRIES = ("Arbeids- og inkluderingsdepartementet", "Barne- og familiedeparte
               "Forsvarsdepartementet", "Helse- og omsorgsdepartementet", "Justis- og beredskapsdepartementet", "Klima- og miljødepartementet", "Kommunal- og distriktsdepartementet",
               "Kultur- og likestillingsdepartementet", "Kunnskapsdepartementet", "Landbruks- og matdepartementet", "Nærings- og fiskeridepartementet", "Samferdselsdepartementet", "Utenriksdepartementet")
 SUCCESSORS = {"Olje- og energidepartementet": "Energidepartementet", "Arbeids- og sosialdepartementet": "Arbeids- og inkluderingsdepartementet"}
-_NAMES = re.compile("|".join(sorted((re.escape(n) for n in (*MINISTRIES, *SUCCESSORS)), key=len, reverse=True)))
+NYNORSK = {"Utanriksdepartementet": "Utenriksdepartementet"}
+_TODAYS = {**SUCCESSORS, **NYNORSK}
+_NAMES = re.compile("|".join(sorted((re.escape(n) for n in (*MINISTRIES, *_TODAYS)), key=len, reverse=True)))
 _HEADING = {"conclusions": re.compile(r"^(?:Riksrevisjonens? |Hoved)?konklusjon(?:er|ar|en)?\b", re.I), "assessment": re.compile(r"^(?:Riksrevisjonens? )?(?:felles )?overordn(?:et|a|ede)\s+vurdering", re.I),
             "advice": re.compile(r"^(?:Riksrevisjonens? )?(?:anbefaling|tilråding)(?:er|ar)?\b", re.I), "scope": re.compile(r"^(?:Mål og problemstilling|Bakgrunn|Innleiing|Innledning|Aktør|Avgrens)", re.I)}
 _COMMITTEE = re.compile(r"komit[eé]|merknad", re.I)
+# The committee's own line before it quotes the findings. The criticism and the overall assessment are both Riksrevisjonens assessment.
+_QUOTE_FOLLOWS = re.compile(r"^Komit[eé]en vis(?:er|te) til Riksrevisjonens (?:(?P<conclusions>konklusjon(?:er|ar))|kritikk|overordne(?:de|te|t|a) vurdering)\b[^«»]*:$", re.I)
 _PART = re.compile(r"Dokument 3:(\d+) \((\d{4})")   # one recommendation can treat two audits, each under its own heading
 _SUBJECT = re.compile(r"revisjonsobjekt|ansvarlig departement|forelagt|lagt fram for|presentert for|forelagd", re.I)
 _OF_THE_CASE = re.compile(r"^(?:Dokumenta?(?:ene)? i saka|Sakens dokumenter)\b.*stortinget\.no", re.I)   # Stortinget's own line on where the papers are
@@ -161,7 +168,7 @@ def _place(headings: tuple[str, ...]) -> str | None:
 
 
 def _ministries(texts: list[str]) -> list[str]:
-    return list(dict.fromkeys(SUCCESSORS.get(n, n) for text in texts for n in _NAMES.findall(text)))
+    return list(dict.fromkeys(_TODAYS.get(n, n) for text in texts for n in _NAMES.findall(text)))
 
 
 def given(sentence: str) -> list[str]:
@@ -273,6 +280,47 @@ def overall_of(ministries: list[str], headings: list[str], graded: list[dict[str
     return {"grade": grade, "sentences": carries, "responsible": responsible}
 
 
+def quoted(blocks: list[tuple[tuple[str, ...], str, list[str]]]) -> dict[str, list[tuple[tuple[str, ...], str, list[str]]]]:
+    """What the committee quotes of Riksrevisjonen's conclusions and assessment, without the quotation marks around it.
+
+    A quote begins with the block after the committee's line and ends with the block where the marks close. One that does not open at once, never
+    closes, runs into another heading, or has words after the closing mark is left out whole: where it ends is then not known."""
+    out: dict[str, list[tuple[tuple[str, ...], str, list[str]]]] = {"conclusions": [], "assessment": []}
+    for at, (headings, _, parts) in enumerate(blocks):
+        lead = _QUOTE_FOLLOWS.search(parts[0]) if len(parts) == 1 and any(_COMMITTEE.search(h) for h in headings) else None
+        if not lead or at + 1 == len(blocks) or not blocks[at + 1][2][0].startswith("«"):
+            continue
+        held, depth, words, closed = [], 0, "", None
+        for following, kind, said in blocks[at + 1:]:
+            if following != headings:
+                break
+            held.append((headings, kind, list(said)))
+            words = "\n".join(said)
+            marks = [m.start() for m in re.finditer("[«»]", words)]
+            closed = next((n for n in marks if (depth := depth + (1 if words[n] == "«" else -1)) == 0), None)
+            if closed is not None:
+                break
+        if closed is None or words[closed:] not in ("»", "»."):
+            continue
+        held[0][2][0] = held[0][2][0][1:].lstrip()
+        held[-1][2][-1] = re.sub(r"»(\.?)$", r"\1", held[-1][2][-1]).rstrip()
+        out["conclusions" if lead["conclusions"] else "assessment"] += held
+    return out
+
+
+def _led(blocks: list[tuple[tuple[str, ...], str, list[str]]]) -> list[dict[str, Any]]:
+    """The points of a quote: each paragraph with the list that follows it, or each point of a list that no paragraph leads."""
+    points: list[dict[str, Any]] = []
+    leads = False
+    for _, kind, parts in blocks:
+        if kind == "item" and leads:
+            points[-1]["items"] += parts
+            continue
+        points.append({"text": parts[0], "items": parts[1:]})
+        leads = kind == "paragraph"
+    return points
+
+
 def _elaboration(headings: tuple[str, ...]) -> bool:
     """Whether a passage is Riksrevisjonen's summary or its elaboration of the conclusions: not findings to quote, but it says who is responsible."""
     others = any(_COMMITTEE.search(h) or (_NOT_FINDINGS.search(h) and not h.startswith("Utdyping")) for h in headings)
@@ -292,6 +340,7 @@ def read(body: bytes, number: int, session: str) -> dict[str, Any]:
     assessment: list[tuple[tuple[str, ...], str, list[str]]] = []
     elaboration: list[str] = []
     whole = list(_walk(root, ()))
+    own: list[tuple[tuple[str, ...], str, list[str]]] = []   # the blocks on this audit
     others_from: tuple[str, ...] | None = None   # the heading under which someone else has begun to speak
     audits_here = {(int(m[1]), m[2]) for headings, _, _ in whole for h in headings[:2] if (m := _PART.search(h)) and not _COMMITTEE.search(h)}
     for headings, kind, parts in whole:
@@ -299,6 +348,7 @@ def read(body: bytes, number: int, session: str) -> dict[str, Any]:
         of = next(((int(m[1]), m[2]) for h in headings if (m := _PART.search(h))), None)
         if len(audits_here) > 1 and of != (number, session[:4]):
             continue   # the other audit in the same recommendation, or what the committee says of both
+        own.append((headings, kind, parts))
         place = _place(headings)
         if _elaboration(headings) and not _FROM_HERE_OTHERS.search(text):
             elaboration += parts
@@ -311,6 +361,12 @@ def read(body: bytes, number: int, session: str) -> dict[str, Any]:
                 grade_headings += [h for h in (*headings, *([text] if _label(text) else [])) if given(h) and h not in grade_headings]
     found_in = [parts for kind, parts in kept["conclusions"] if kind == "item"] or [parts for _, parts in kept["conclusions"]]
     points = [{"text": parts[0], "items": parts[1:]} for parts in found_in]
+    if not points:
+        said = quoted(own)
+        points, found_in = _led(said["conclusions"]), [parts for _, _, parts in said["conclusions"]]
+        if not kept["assessment"]:
+            assessment = said["assessment"]
+            kept["assessment"] = [(kind, parts) for _, kind, parts in assessment]
     graded = passages(assessment) or [{"text": h, "items": []} for h in grade_headings]   # a grade that stands in the heading alone is shown as it stands there
     found = {name for text in (*(s for p in graded for s in _sentences(p)), *grade_headings) for name in given(text)}
     grades = [name for name, _ in GRADES if name in found]

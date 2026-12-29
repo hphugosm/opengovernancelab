@@ -100,6 +100,17 @@ def _measures(k: Kommuner, pack: dict[str, Any]) -> tuple[dict[str, dict[str, di
     return m, ages
 
 
+def on_robek(own: dict[str, Any]) -> bool | None:
+    """Whether the kommune is on ROBEK. None when the build has not read the register: "not on the list" would then be a guess."""
+    return own["robek"]["listed"] if own.get("robek") else None
+
+
+def robek_of(own: dict[str, Any]) -> dict[str, Any]:
+    """The day the list is of, and where it was read: a copy is named as one (AGENTS.md rule 2). The register is the same for every kommune."""
+    register = own.get("robek") or {}
+    return {"robek_on": (register.get("as_of") or "")[:10] or None, "robek_from": [register[name] for name in ("read_from", "read_from_url", "register_url")] if register else None}
+
+
 def kom(k: Kommuner, pack: dict[str, Any]) -> dict[str, Any]:
     measures, ages = _measures(k, pack)
     bydeler = pack.get("bydeler") or {"rows": [], "measures": {name: {} for name in ("b-old", "b-small", "b-school", "b-people")}, "ages": {}}
@@ -108,8 +119,8 @@ def kom(k: Kommuner, pack: dict[str, Any]) -> dict[str, Any]:
         named = [k.per_resident(code, functions) or 0 for _, functions in USES]
         rest = tuple(f for f in k.spending if f != ADMINISTRATION and not any(f in functions for _, functions in USES))
         uses["k" + code] = [*named, k.per_resident(code, rest) or 0]
-    return {"rows": [[code, k.names[code][0], COUNTIES[code[:2]], k.people[code], int(bool((k.own[code]["robek"] or {}).get("listed")))] for code in k.codes],
-            "bydel": bydeler["rows"], "m": {**measures, **bydeler["measures"]}, "age": {**ages, **bydeler["ages"]},
+    return {"rows": [[code, k.names[code][0], COUNTIES[code[:2]], k.people[code], listed if (listed := on_robek(k.own[code])) is None else int(listed)] for code in k.codes],
+            **robek_of(k.own[k.codes[0]]), "bydel": bydeler["rows"], "m": {**measures, **bydeler["measures"]}, "age": {**ages, **bydeler["ages"]},
             "use": {"names": [name for name, _ in USES] + ["Teknisk, kultur og annet"], "k": uses}}
 
 

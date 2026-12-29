@@ -1636,6 +1636,15 @@ def _signs(text: str) -> str:
     return _NOT_COMPARED_RE.sub("", unescape(text))
 
 
+def _is_empty_point(li: Tag) -> bool:
+    """A point with its number and nothing in it: no words, no note and no picture, as "e." in article 58 no. 1 of forskrift 2022-04-07-636.
+
+    Under a section the readers make no text of it, so its number is not a word that is left out. (The reader of the text outside the sections
+    keeps the number.) A point with anything in it is compared as before.
+    """
+    return not li.get_text().strip() and li.find("img") is None
+
+
 def _source_signs(section: Tag) -> str:
     """The words under a section as they stand in the file, with the number of each point: no spaces, dashes or Lovdata's notes.
 
@@ -1648,7 +1657,7 @@ def _source_signs(section: Tag) -> str:
             if isinstance(child, Tag):
                 if _is_skipped(child) or _is_own_heading(child):
                     continue
-                if child.name == "li":
+                if child.name == "li" and not _is_empty_point(child):
                     found.append(str(child.get("data-name") or child.get("value") or ""))
                 walk(child)
             elif type(child) is NavigableString:

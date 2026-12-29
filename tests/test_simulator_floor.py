@@ -45,7 +45,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), f = document.getElementB
   const before = price(); await set(key("n-pod_trend"), "-2"); out.trend = [before, price(), at(), words(page()).includes("noen endret av deg"), page().querySelector("#fl-a-pod_trend").value];
   await set(key("n-pod_trend"), ""); out.refused = key("n-pod_trend").value;
   out.wide = []; for (const w of [1200, 1024, 820, 768, 375]) { f.style.width = w + "px"; page().querySelectorAll("details").forEach(n => { n.open = w < 800; }); await wait(250); out.wide.push(over()); }
-  const kept = at(); f.contentWindow.location.hash = "simnorge"; await wait(900); out.other = [...d().querySelectorAll(".sim nav a")].map(a => a.getAttribute("href")); f.contentWindow.location.hash = "simnorge/gulvet"; await wait(900); out.kept = [kept, at(), key("n-pod_trend").value];
+  const about = where => {
+    const a = d().querySelector(where + ' > .lead a[href="#om-prosjektet"]');
+    return [1200, 390, 375].map(w => { f.style.width = w + "px"; return a?.offsetHeight ? words(a) : null; });
+  };
+  const lead = page().querySelector(".lead");
+  out.about = [about(".fl")]; out.short = [lead.dataset.short, lead.dataset.shortEnd];
+  const kept = at(); f.contentWindow.location.hash = "simnorge"; await wait(900);
+  out.about.push(about(".sim-hero")); out.other = [...d().querySelectorAll(".sim nav a")].map(a => a.getAttribute("href"));
+  f.contentWindow.location.hash = "simnorge/gulvet"; await wait(900); out.kept = [kept, at(), key("n-pod_trend").value];
   f.contentWindow.location.hash = "simnorge/gulvet/g1:tull=0"; await wait(900); out.bad = words(page().querySelector(".error"));
   document.getElementById("out").textContent = JSON.stringify(out);
 })();
@@ -212,6 +220,14 @@ def test_the_page_opens_with_what_is_missing_and_what_must_be_decided(drawn):
     first = drawn["first"]
     assert first.index("ikke en prognose") < first.index("Mange mangler noe alt i dag.") < first.index("Dette må vi velge:") < first.index("Prøv et eksempel fra KI")
     assert "Spillet kaller dem derfor aldri sikret" in first
+
+
+def test_both_sim_leads_link_to_the_projects_view_and_the_floor_note_keeps_it(drawn):
+    floor, country = drawn["about"]
+    assert floor == country == ["Portalen har også en mening"] * 3
+    note, end = drawn["short"]
+    assert "Portalen har også en mening om hvordan et demokrati kan ordnes." in note
+    assert end == "Spillet, planen din og antakelsene står på siden."
 
 
 def test_the_two_layers_stand_apart_and_are_never_added(drawn):
