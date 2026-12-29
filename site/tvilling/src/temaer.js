@@ -133,7 +133,7 @@ function addAspects() {
       wd: 140,
       pr: 1,
       star: 1,
-      tip: "Paragrafer der " + dutyWho() + " har funnet at en kommune skal gjøre noe. " + dutyLists() + " Ikke komplett, og ikke kontrollert av noen.",
+      tip: "Paragrafer der " + dutyWho() + " har funnet at en kommune skal gjøre noe. " + dutyLists() + " Begge står under «Mulige plikter for kommuner» i detaljene. Ikke komplett, og ikke kontrollert av noen.",
     }),
     num1(
       "Kommuner som bruker den",
