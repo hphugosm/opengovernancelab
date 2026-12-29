@@ -55,7 +55,7 @@ function coneLay(rows, top, sm, jump) {
   let part;
   if (cut && add(am) > 0) {
     const W2 = am.map(() => false);
-    for (let more = true; more;) {
+    for (let more = true; more; ) {
       const pool = add(am.map((a, i) => (W2[i] ? 0 : a))) || 1,
         rest = 1 - W2.filter(Boolean).length * LEAST;
       part = am.map((a, i) => (W2[i] ? LEAST : (a / pool) * rest));

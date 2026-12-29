@@ -14,7 +14,7 @@ from node_script import run_node
 SRC = Path(__file__).resolve().parents[1] / "site" / "tvilling" / "src"
 # file: the headings whose column AI filled ("ki") or a program found ("pr"), as they stand in the code, and how many times.
 AI = {
-    "borger.js": {'"Valgt av"': 1, '"Steg for én"': 1, '"Steg i året"': 1, '"Livsfase"': 1, '"Lite fornøyd med livet"': 1},
+    "borger.js": {'"Valgt av"': 1, '"Byrde for én"': 1, '"Byrde i året"': 1, '"Livsfase"': 1, '"Lite fornøyd med livet"': 1},
     "flater.js": {'bY("Kroner i {Y}")': 1, '"Tjenester"': 1},
     "temaer.js": {'"Største brukergruppe"': 2, '"Brukere til 2040"': 2, '"Området koster"': 1, '"Regnskapsområde"': 1, '"Tjenester på nettsiden"': 1, "s": 1},
     "samme-tid.js": {'"Tema"': 1, '"Tjenester bak"': 1, '"KI spør"': 1},
@@ -110,7 +110,7 @@ YEARS = {
     "vindu.js": {'"forskrift/2013-10-15-1214"', '"forskrift/2020-06-22-2122"'},   # two regulations by their numbers
     # when AI wrote the questions on this page; and what is said of the data's own marks when om.json has none ("desember 2026", and in the files below)
     "forslag.js": {'"28. desember 2026"', '"desember 2026"', '"http://www.w3.org/2000/svg"'},   # when AI wrote it
-    "bilde-tabell.js": set(), "senere.js": set(),
+    "bilde-tabell.js": set(), "senere.js": {'"29. desember 2026"'},
     "tabell.js": {'"1999-12-31"', '"Før 2000"'},   # a choice of period
     # the periods one can choose: of the model, the projection, the occupations and all paid work
     "tilstand.js": {
@@ -134,7 +134,7 @@ YEARS = {
     # the days AI found the faults, wrote the drafts and made the assumptions, and the year the climate act counts cuts in emissions from
     "strommer.js": {'"Kutt i utslipp siden 1990"', '"27. desember 2026"'},
     "flere-valg.js": set(), "roller.js": set(), "reise.js": set(), "reise-rom.js": set(), "reise-hus.js": set(), "reise-folk.js": {'"http://www.w3.org/2000/svg"'},
-    "liv-data.js": {'"29. desember 2026"'}, "liv-elv.js": set(), "liv-byrde.js": set(), "liv-proto.js": set(), "borger.js": set(), "livskvalitet.js": {'"http://www.w3.org/2000/svg"'}, 
+    "liv-data.js": set(), "liv-elv.js": set(), "liv-byrde.js": set(), "liv-proto.js": set(), "borger.js": set(), "livskvalitet.js": {'"http://www.w3.org/2000/svg"'}, 
     # the laws by their own names in Lovdata's packs
     "liv-full.js": set(),
     "liv-dod.js": {f'"{law}"' for law in ("l1935-06-07-2", "l1996-06-07-32", "l2005-06-03-37", "l2019-06-14-21")},

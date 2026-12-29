@@ -1177,7 +1177,7 @@ function moreViews() {
   add2("kommune", [], ["weave", "calc", "cross"]);
   add2("simnorge", [], ["weave", "calc", "cross"]);
   // The journey goes on every surface that has rows of the graph. SIM Norge has levers and goals, and no rows to travel between.
-  for (const u of U)
+  for (const u of hasJourney() ? U : [])
     if (u.id !== "simnorge" && u.id !== "borgerreisen") u.views.push(...RSTYLE.map(([k, w]) => [w, "reise", "", "life", k]));
   const sim = surf("simnorge");
   sim.views.splice(1, 0, ["Problemene", "ills", ""]);

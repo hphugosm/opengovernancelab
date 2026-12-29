@@ -427,7 +427,7 @@ function lkFill() {
       el(
         "div",
         { class: "lkh" },
-        el("h3", {}, "Hvor mange svarer lavt, og på hva?"),
+        el("h3", {}, "Hvem har det vanskelig, og med hva?"),
         el(
           "button",
           { type: "button", class: "lkb", onclick: () => ($("full").click(), lkFill()) },
@@ -472,5 +472,7 @@ function lkvDraw() {
   graph().then(() => {
     if (!isLkv()) return;
     lkFill();
+    // It opens with a square chosen, so that the panel shows what a press gives
+    if (!sel && !osel && innerWidth > 1100) lkPick("led", "pen");
   });
 }

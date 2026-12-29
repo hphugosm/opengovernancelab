@@ -78,7 +78,8 @@ function riverShape() {
   LG.y = rH * (small2 ? 0.3 : 0.5) + (small2 ? 30 : 6);
   LG.h = Math.max(110, Math.min(rH * 0.46, rH - (small2 ? 420 : 400)));
   if (!small2 && LG.room) [LG.y, LG.h] = [(LG.room[0] + LG.room[1]) / 2 - 4, Math.max(110, LG.room[1] - LG.room[0] - 50)];
-  const top = 84000; // one scale for all years, so that a year can be compared with another
+  // One scale for all years, so that a year can be compared with another: the largest year of age there is in any of them
+  const top = (LG.top ||= Math.max(...LIFE.pop.map((p) => Math.max(...p.slice(0, LAMAX)))));
   LG.at = Array.from({ length: LAMAX + 1 }, (_, a) => {
     const n = a < LAMAX ? P[a] : P.slice(LAMAX).reduce((x, y) => x + y, 0),
       h = (n / top) * LG.h;

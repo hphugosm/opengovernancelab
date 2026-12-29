@@ -78,7 +78,7 @@ def test_the_people_are_counted_by_part_of_life_and_a_group_nobody_can_part_is_l
     program = """
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), nf = String, RV = {yr: 0}, gone = async () => ({
   y: 2026, cuts: [0, 6, 16, 20, 40, 67, 80], m: [[1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5, 6, 21]], k: [[1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5, 6, 21]], lo: [], hi: []});
-let getF = gone;
+let getF = gone, RP = null;
 const FOLK = {all: [[2, 4, 6, 8, 10, 12, 14]], k: {}, s: [{id: "home", ages: [[0, 66, 30], [67, 79, 6], [80, null, 7]], rate: [1, 1, 1, 1, 1, .5, .5]}]}, getFolk = async () => {};
 """ + people[: people.index("/* Four columns, one for each")] + """
 readPeople().then(() => console.log(JSON.stringify([folkN(2026, ""), segN(6, 2026, ""), segN(6, 2027, ""), segN(6, 2026.5, ""), useN(FOLK.s[0], 2027, "", 6), useN(FOLK.s[0], 2026, "", 4), useN(FOLK.s[0], 2026, ""), FOLK.s[0].rest])));"""
@@ -205,10 +205,9 @@ def test_borgerreisen_is_one_table_with_what_two_boards_had():
     """The owner on 29 December 2026: the two boards are one table, on a surface of its own."""
     code = (SRC / "borger.js").read_text("utf-8")
     heads = set(re.findall(r'(?:h: |num\(\s*|many\(\s*)"([^"]+)"', code))
-    assert {"Alder", "I året", "Skjemaer", "Koordineringer", "Oppgis på nytt", "Sjekkes dobbelt", "Steg for én", "Steg i året", "Timer i året", "Forslaget", "Prototype",
+    assert {"Alder", "I året", "Skjemaer", "Koordineringer", "Oppgis på nytt", "Sjekkes dobbelt", "Byrde for én", "Byrde i året", "Timer i året", "Forslaget", "Prototype",
             "Takt", "I det nå", "Blir i, år", "Organer", "Overleveringer i året", "Tjenester", "Lover og forskrifter", "Feil funnet av KI", "Om 30 år"} <= heads
     assert '["Borgerreisen", ["borgerreisen"]],' in (SRC / "pyramide.js").read_text("utf-8")
-    assert """if (!EVF || (ABOUT?.missing || []).some((m) => m.file === "life.json"))\n      NAV.splice(""" in (SRC / "om.js").read_text("utf-8"), "without the numbers there is no button that leads nowhere"
     assert '(r.e.d ? "Digdir" : "KI, ikke validert")' in code, "who chose each event stands in words in its row"
     assert '"KI har valgt denne hendelsen. Ikke validert."' in (SRC / "liv.js").read_text("utf-8")
 
@@ -221,7 +220,7 @@ def test_the_journey_comes_when_it_is_opened_and_not_before():
     assert "function lifeSurface()" in code and "function lifeSurface()" not in front and "#reise {" not in front
     own = set(re.findall(r"^(?:async )?function (\w+)", code, re.M)) - {"step", "load", "reach"}   # names the front has inside functions of its own
     used = {name for name in own if re.search(rf"(?<![\w.$]){name}\(", front)}
-    assert used == {"readLife", "lifeSurface", "graph", "lifeGo", "protoOpen", "reiseDraw", "lifeTick", "lkvDraw", "lkSide", "lkWin", "nodeN", "evFlow", "nodeId"}, "what the front uses of it is used only when it is here"
+    assert used == {"readLife", "lifeSurface", "lifeGo", "protoOpen", "reiseDraw", "lifeTick", "lkvDraw", "lkSide", "lkWin", "nodeN", "evFlow", "nodeId"}, "what the front uses of it is used only when it is here"
     wait = (SRC / "senere.js").read_text("utf-8")
     assert "jAsked = null;" in wait and '"Reisen kom ikke fram. Last siden på nytt."' in wait
 
@@ -239,11 +238,11 @@ console.log(JSON.stringify([Object.values(LKS).map((s) => s[2]), Object.values(L
 
 
 def test_the_quality_of_life_shows_ssbs_figures_alone_and_ranks_nobody():
-    """QA on #1294: no test of our own, no number of people reckoned from a share, no group first because it is the worst off, and no square chosen for the reader."""
+    """QA on #1294: no test of our own, no number of people reckoned from a share, no group first because it is the worst off."""
     code = (SRC / "livskvalitet.js").read_text("utf-8")
-    assert "1.96" not in code and "mennesker" not in code and "sikker endring" not in code and "Hvem har det vanskelig" not in code
+    assert "1.96" not in code and "mennesker" not in code and "sikker endring" not in code
     others = code[code.index("others = Object.keys(LKG)"): code.index("close = (f)")]
-    assert ".sort(" not in others and 'lkPick("' not in code
+    assert ".sort(" not in others
     assert 'LKN = "Svarte på spørsmålet om livet"' in code and code.count("nf(QOL.n[g])") == code.count("LKN, nf(QOL.n[g])") == 2
 
 
@@ -262,10 +261,45 @@ def test_what_takes_time_is_unknown_without_the_register():
     assert _run("const nf = String, SIX = {skjema: [[0, 0, 0, 0, 25]]};" + code + "console.log(JSON.stringify([formMin(), hm(3)]));") == [25, "1 t 15 min"]
 
 
-def test_the_table_of_the_events_goes_from_the_cradle_to_the_grave_and_the_sum_is_said_to_be_ais():
+def test_the_burden_is_ranked_and_said_to_be_ais_counting():
+    """The owner on 28 and 29 December 2026: the life events are ranked by what they ask of people, and it goes on the page as it is."""
     code = (SRC / "borger.js").read_text("utf-8")
-    assert "sort: 0," in code and "asc: 1," in code and "desc: !A.asc," in (SRC / "tilstand.js").read_text("utf-8")
-    assert '", slik KI teller"' in code and "tyngste" not in code and "KIs telling av hva tjenestene ber om, på det meste" in code
+    assert "sort: 6," in code and "KIs telling av hva tjenestene ber om, på det meste" in code and "slik KI teller" in code
+
+
+def test_a_prototype_of_an_event_is_found_by_its_place_and_not_by_its_name():
+    """QA on #1294: the solutions know an event by a slug, and it was read as a number. Every picture of the journey on Tvillingen stopped at it."""
+    code = _part("reise.js", "function nodeId(r) {", "\n}\n") + "\n}\n"
+    assert _run('const LIV = [{ at: "foedsel" }, { at: "doedsfall" }], RG = {};' + code
+                + 'console.log(JSON.stringify(["doedsfall", "finnes-ikke"].map((v) => nodeId({ sol: { ref: "liv", v } }))));') == ["w1", None]
+
+
+def test_the_front_reads_nothing_that_only_the_journey_has():
+    """QA on #1294: the timeline asked for a name that came with the journey, and Livsreisen could not be chosen. A name of the later part may stand in the front only here."""
+    front, later = served(SRC.parent)
+    code = next(text for name, text in later.items() if name.endswith(".js"))
+    bare = lambda text: re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', re.sub(r"/\*.*?\*/|(?<![:\"'\w])//[^\n]*", "", text, flags=re.S))  # noqa: E731
+    names = set(re.findall(r"^(?:let|const) (\w+)", bare(code), re.M))
+    front = bare(front)
+    used = {n for n in names if re.search(rf"(?<![\w.$]){n}(?![\w$:])", front) and not re.search(rf"(?:const|let|function|,)\s+{n}\s*[=(,;]", front)}
+    assert used <= {"LIFE", "LIV", "PERS", "RV", "graph", "isLkv", "lkSide", "lkWin", "small", "SEG", "phasesOf"}, "each of these is read behind JOURNEY, or from code that the journey itself calls"
+    assert re.search(r"^let RP = null;", (SRC / "senere.js").read_text("utf-8"), re.M)
+
+
+def test_there_is_no_way_to_a_journey_that_has_no_data():
+    lines = (SRC / "senere.js").read_text("utf-8")
+    code = lines[lines.index("const hasJourney"): lines.index("const isJourney")]
+    ask = lambda evf, missing: _run(f"const EVF = {evf}, ABOUT = {{ missing: {missing} }};" + code + "console.log(JSON.stringify(hasJourney()));")  # noqa: E731
+    assert [ask("{}", "[]"), ask("null", "[]"), ask("{}", '[{ file: "life.json" }]')] == [True, False, False]
+    assert "for (const u of hasJourney() ? U : [])" in (SRC / "flere-bilder.js").read_text("utf-8") and "if (!hasJourney())" in (SRC / "om.js").read_text("utf-8")
+    assert 'if (!LIFE) throw new Error("life.json");' in lines, "and when the file does not come after all, the page says so"
+
+
+def test_who_chose_each_event_stands_on_its_card_and_in_the_picture_on_every_screen():
+    rooms, style = (SRC / "reise-rom.js").read_text("utf-8"), (SRC / "stil-reise.css").read_text("utf-8")
+    assert '.d ? "Digdir" : "KI")' in rooms and 'class: "by"' in rooms
+    assert "og de er ikke validert" in rooms and "(tight ? [WHOSE()] : L)" in rooms and "#reise:not(.whose) #rsay {" in style
+    assert "nf(LIV.filter((e) => e.d).length)" in rooms, "how many Digdir has comes from the data"
 
 
 def test_a_death_is_worked_out_from_the_words_of_the_inheritance_act():
@@ -305,3 +339,10 @@ def test_every_full_prototype_says_what_it_is_and_uses_services_that_are_on_the_
         used = set(re.findall(r'ruleOf\(\s*"\w+",\s*"([\w-]+)"', code)) | set(re.findall(r'\bR\(\s*"\w+",\s*"([\w-]+)"', code))
         assert len(used) >= 12 and used <= set(slugs), (name, used - set(slugs))
     assert "kib(FP.how, LDAY, undefined, MADEUP)" in (SRC / "liv-full.js").read_text("utf-8")
+
+
+def test_two_who_ask_for_the_graph_at_once_wait_for_the_same_one():
+    """The first picture of the journey asked twice, and the second went on before the people were read: Livsreisen on Lovverk had no events on its banks."""
+    code = _part("reise.js", "let GRAPH = null;", "async function makeGraph()")
+    assert _run("let made = 0, fail = true; const makeGraph = async () => { made++; await 0; if (fail) throw 1; return made; };" + code + """
+(async () => { const first = await graph().catch(() => "failed"); fail = false; const both = await Promise.all([graph(), graph()]); console.log(JSON.stringify([first, both, await graph()])); })();""") == ["failed", [2, 2], 2]

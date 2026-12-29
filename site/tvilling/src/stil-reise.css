@@ -456,6 +456,13 @@
   max-width: calc(50% - 370px);
   text-align: right;
 }
+/* Where there is little room, only who chose the events is said: beside the name of the picture, and under it on a phone */
+#reise.whose #rsay {
+  z-index: 2;
+  inset: 10px 350px auto 180px;
+  max-width: none;
+  text-align: left;
+}
 #rhl {
   left: 10px;
   bottom: 54px;
@@ -1019,8 +1026,13 @@
     font-size: 17px;
   }
   #rhl,
-  #rsay {
+  #reise:not(.whose) #rsay {
     display: none;
+  }
+  #reise.whose #rsay {
+    inset: 48px 8px auto;
+    font-size: 12px;
+    line-height: 1.25;
   }
   #rtr {
     max-width: calc(100% - 200px);

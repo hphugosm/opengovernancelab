@@ -45,7 +45,6 @@ const SEG = [
     home_care: [["helse-og-omsorgstjenester-i-hjemmet"], ["outkommuner"]],
     nursing_home: [["plass-i-sykehjem"], ["outkommuner"]],
   };
-let RP = null; // the country to 2060, by age: {y, cuts, m, k, lo, hi}
 async function readPeople() {
   await getFolk();
   if (RP || !FOLK || FOLK.wait) return;
@@ -319,7 +318,9 @@ function tellFolk(id, lev) {
       "p",
       { class: "rl" },
       "Kilde: ",
-      out(...(RP.src ? [RP.src[1], RP.src[0]] : ["https://www.ssb.no/statbank/table/14746", "SSB, tabell 14746"])),
+      out(...(RP.src ? [RP.src[1], RP.src[0]] : ["https://www.ssb.no/statbank/table/14740", "SSB, tabell 14740 for landet"])),
+      ", ",
+      out("https://www.ssb.no/statbank/table/14746", "SSB, tabell 14746 for kommunene"),
     );
   if (id[0] === "g") {
     const [, w] = SEG[n],
@@ -366,7 +367,7 @@ function tellFolk(id, lev) {
       .map((r) => [r, segN(n, RP.y, r.code), segN(n, Math.min(y > RP.y ? y : RP.y + 10, lastY(r.code)), r.code)])
       .sort((a, b) => b[2] - b[1] - (a[2] - a[1]));
     return [
-      el("h4", {}, "Hvor de blir flest flere til " + Math.min(y > RP.y ? y : RP.y + 10, lastY(L[0][0].code))),
+      el("h4", {}, "Her øker tallet mest fram til " + Math.min(y > RP.y ? y : RP.y + 10, lastY(L[0][0].code))),
       el(
         "ul",
         {},
