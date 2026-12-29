@@ -91,10 +91,11 @@ async function buildMin(c) {
       dep: r.dep,
     });
   });
+  const localSuffix = ", " + firstKommuneName(nm) + " kommune";
   L.forEach((l, j) => {
     const ds = l[3].map((b) => docOf(b[0])).filter((d) => d != null),
       tm = [...new Set(ds.flatMap((d) => byD.get(d) || []))];
-    row("a-l-" + l[2], 2, l[0].replace(new RegExp(", " + nm + " kommune.*$"), ""), {
+    row("a-l-" + l[2], 2, l[0].split(localSuffix, 1)[0], {
       temas: tm.length ? tm : ["Annet"],
       day: num(l[1]),
       on: [...new Set(l[3].map((b) => b[2]))].join(", ") || "–",
@@ -359,9 +360,11 @@ async function buildMin(c) {
     .filter((r) => r.level === "k" && r.code !== c)
     .sort((a, b) => g.has(b.code) - g.has(a.code) || a.name.localeCompare(b.name, "nb"))
     .forEach((r) => {
+      // Saved columns, filters and sort order use the heading as a key.
       const j = komAt(r.code),
-        h = seen.has(r.name) || has(r.name) ? r.name + " (" + r.fylke + ")" : r.name;
-      seen.add(r.name);
+        name = firstKommuneName(r.name),
+        h = seen.has(name) || has(name) ? name + " (" + r.fylke + ")" : name;
+      seen.add(name);
       cols.push(
         n2(h, (q) => (q.fid ? (KOM.v[KOM.fig.findIndex((f) => f[0] === q.fid)]?.[j] ?? null) : null), fv, {
           g: "Sammenlign med",
