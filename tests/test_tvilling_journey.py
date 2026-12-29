@@ -144,3 +144,21 @@ console.log(JSON.stringify([formMin(), loadOf(['a', 'b', 'c', 'd', 'e', 'f'], (s
     assert load == {"forms": 3, "again": 3, "twice": 1, "know": ["P", "I"]}
     code = (SRC / "liv-byrde.js").read_text("utf-8")
     assert "Ingen har målt det." in code and "som gjelder bedrifter" in code and '"Målet"' in code
+
+
+def test_the_prototype_for_a_sick_child_follows_the_words_of_the_law():
+    """Folketrygdloven §§ 9-2, 9-5, 9-6, 9-10, 9-11 and 9-16, and helse- og omsorgstjenesteloven § 7-2 a, as they stand in the data on 29 December 2026."""
+    code = (SRC / "liv-sykt.js").read_text("utf-8")
+    program = code[code.index("const FTRL"): code.index("/* Who sees what.")] + """
+const at = (o) => Object.fromEntries(sykRules({...SYK0, sent: true, last: true, two: false, ...o}).map((r) => [r.id, [r.fit, r.gives]]));
+console.log(JSON.stringify([at({}), at({other: 15}), at({other: 31}), at({other: 31, night: true}), at({age: 18}), at({alone: true, kids: 3}), at({last: null}), at({job: "ute"}), at({job: "ledig"}), at({sent: false}), at({age: 13, last: false}), at({coord: false})]));"""
+    plain, part, much, night, grown, alone, unsure, out, jobless, unsent, teen, alone_wish = _run(program)
+    assert plain["pleie"] == ["ja", "100 % pleiepenger"] and part["pleie"] == ["ja", "60 % pleiepenger"]
+    assert much["pleie"][0] == "nei", "less than 20 per cent is not paid"
+    assert night["pleie"] == ["ja", "100 % pleiepenger"], "the night makes an exception from the hours"
+    assert grown["pleie"][0] == grown["koord"][0] == grown["forh"][0] == "nei" and grown["omsorg"][0] == "vurder"
+    assert plain["omsorg"][1].startswith("20 dager") and alone["omsorg"][1].startswith("50 dager") and unsure["omsorg"][1].startswith("10 dager")
+    assert unsure["koord"][0] == unsure["oppl"][0].replace("nei", "vurder") == "vurder" and out["pleie"][0] == "nei" and jobless["pleie"][0] == "vurder"
+    assert unsent["pleie"][0] == "vurder" and teen["omsorg"][0] == "nei" and alone_wish["koord"][0] == "nei"
+    assert plain["hjelp"][0] == "vurder", "what must be judged is never said to be met"
+    assert "Barnet er tenkt, og ingenting blir sendt eller lagret." in code and "localStorage" not in code

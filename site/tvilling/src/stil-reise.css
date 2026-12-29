@@ -1607,6 +1607,269 @@
   background: rgb(255 154 98 / 0.12);
   font-size: 13px;
 }
+/* The full prototype: a child is seriously ill */
+#rpro > header .seg2 button {
+  border: 0;
+  background: none;
+}
+#rpro > header .seg2 [aria-pressed="true"] {
+  background: #dcebff;
+}
+.syk .ppn b {
+  font-size: 17px;
+}
+.ppb.syk {
+  grid-template-columns: minmax(420px, 1.05fr) 1fr;
+}
+#rpro .syk .ppg {
+  margin-top: 0;
+}
+.syk .pph h4 {
+  margin: 14px 0 0;
+  font-size: 15px;
+  color: #12233f;
+}
+.scl,
+.scl ul,
+.ssh,
+.slo,
+.snx {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.scl,
+.ssh {
+  display: grid;
+  gap: 7px;
+}
+.sca {
+  --t: #8796ad;
+  border: 1px solid #ccd6e6;
+  border-left: 5px solid var(--t);
+  border-radius: 11px;
+  background: #fff;
+}
+.s-ja {
+  --t: #0a5fd0;
+}
+.s-vurder {
+  --t: #b87500;
+}
+.s-innvilget {
+  --t: #0c7a56;
+}
+.s-avslag {
+  --t: #b3261e;
+}
+.sca > button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  border: 0;
+  background: none;
+}
+.sca small {
+  display: block;
+}
+#rpro .sca > button em {
+  flex: none;
+  max-width: 45%;
+  text-align: right;
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--t);
+}
+.sca > div {
+  padding: 0 12px 10px;
+}
+.sca .hd b {
+  display: block;
+}
+.sca .hd {
+  padding-top: 9px;
+}
+.sca li {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  gap: 8px;
+  align-items: start;
+  padding: 4px 0;
+  font-size: 14.5px;
+}
+.sca > ul {
+  padding: 0 12px;
+}
+.sca li i {
+  font-style: normal;
+  font-weight: 800;
+  text-align: center;
+}
+.sca .yes {
+  color: #0c7a56;
+}
+.sca .may {
+  color: #b87500;
+}
+.sca .no {
+  color: #b3261e;
+}
+#rpro .ppf .lnk2 {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: #0a5fd0;
+  text-decoration: underline;
+  font-size: 13.5px;
+}
+.sde {
+  display: flex;
+  gap: 8px;
+}
+#rpro .sde button {
+  min-height: 34px;
+  padding: 3px 15px;
+  border-radius: 9px;
+  border: 1px solid #8fa1bd;
+  background: #fff;
+}
+#rpro .sde [aria-pressed="true"] {
+  background: var(--t);
+  border-color: var(--t);
+  color: #fff;
+}
+.spk {
+  display: grid;
+  gap: 5px;
+  font-size: 15px;
+}
+.spk span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#rpro .spk button {
+  min-height: 36px;
+  padding: 4px 14px;
+  border-radius: 99px;
+  border: 1.5px solid #b9c6da;
+  background: #fff;
+}
+#rpro .spk [aria-pressed="true"] {
+  background: #0a5fd0;
+  border-color: #0a5fd0;
+  color: #fff;
+}
+.ssh button {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  border: 0;
+  background: none;
+  padding: 2px 0;
+}
+.ssh button i {
+  width: 38px;
+  height: 22px;
+  border-radius: 99px;
+  background: #aab7ca;
+  position: relative;
+}
+.ssh button i::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+}
+.ssh [aria-checked="true"] i {
+  background: #0c7a56;
+}
+.ssh [aria-checked="true"] i::after {
+  left: 19px;
+}
+.sbx {
+  display: flex;
+  gap: 11px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px solid #ccd6e6;
+  background: #fff;
+  color: #12233f;
+}
+.sbx input {
+  width: 20px;
+  height: 20px;
+  accent-color: #0a5fd0;
+}
+.sbx small {
+  display: block;
+}
+.srg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  color: #12233f;
+}
+.srg input {
+  flex: 1;
+  min-width: 120px;
+  accent-color: #0a5fd0;
+}
+#rpro .okl {
+  color: #0c7a56;
+  font-weight: 650;
+}
+#rpro .tip {
+  padding: 9px 13px;
+  border-radius: 11px;
+  background: #fff3d6;
+}
+.syk details summary {
+  color: #12233f;
+  padding: 4px 0 8px;
+}
+.slo li {
+  position: relative;
+  padding: 3px 0 3px 18px;
+}
+.slo li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 11px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #7df5c4;
+}
+.snx {
+  margin-bottom: 12px;
+}
+.snx li {
+  padding: 3px 0 3px 18px;
+  text-indent: -14px;
+}
+.snx li::before {
+  content: "→ ";
+  color: #ffd24a;
+}
+.ppl em {
+  font-style: normal;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: rgb(125 245 196 / 0.16);
+  font-size: 13px;
+}
 @media (max-width: 760px) {
   #rlb {
     left: auto;
@@ -1681,5 +1944,16 @@
   }
   #rlean .shut {
     margin-left: auto;
+  }
+  #rpro > header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #rpro > header .shut {
+    order: -1;
+  }
+  #rpro > header .seg2 button {
+    padding: 4px 9px;
+    font-size: 13px;
   }
 }
