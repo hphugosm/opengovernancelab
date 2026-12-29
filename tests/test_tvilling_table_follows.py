@@ -14,7 +14,7 @@ SRC = Path(__file__).resolve().parents[1] / "site" / "tvilling" / "src"
 
 # The page round the file, as small as it can be: 200 rows, of which every fourth belongs to one ministry
 FRAME = """
-let sel = null, shown = 60, tables = 0, pilled = 0;
+let sel = null, shown = 60, tables = 0, drawn = 0, pilled = 0, playing = false;
 const rows = { scrollTop: 0, clientHeight: 200,
   querySelector: () => ({ offsetHeight: 46 }),
   querySelectorAll: () => tabRows().slice(0, shown).map((r, i) => ({ offsetTop: 46 + i * 46, offsetHeight: 46, dataset: { id: r.id }, classList: { toggle: (c, on) => (r.on = on) } })) };
@@ -22,7 +22,13 @@ const $ = () => rows, S = { view: 0 }, FOLK = { s: [{ id: "school", n: "Grunnsko
   A = { id: "lover", rows: Array.from({ length: 200 }, (_, i) => ({ id: "d" + i, name: "Lov " + i, dep: i %% 4 })) },
   depName = (d) => "Departement " + d, specOf = (r) => (r.t ? r : { t: "law", k: "l" + r.id.slice(1) });
 let vis = [...A.rows];
-const table = () => (tables++, A.rows.forEach((r) => (r.on = false))), pills = () => pilled++;
+const table = () => {
+  if (playing && table.id === A.id) return; // the pointer is over the table
+  table.id = A.id;
+  tables++;
+  drawn = tabRows().length;
+  A.rows.forEach((r) => (r.on = false));
+}, pills = () => pilled++;
 %s
 const say = [], look = (w) => say.push([w, tabRows().length, pkNow()?.w || null, A.rows.filter((r) => r.on).map((r) => r.id).join(), shown > 60, rows.scrollTop > 0]);
 %s
@@ -70,10 +76,38 @@ pkFrom({ id: "g0", ghost: 1, lag: { k: "folk", name: "De minste" } }); look("an 
     assert [x[:3] for x in got] == [["school", 2, "Grunnskole"], ["an age has no row of its own", 200, None]]
 
 
+def _between(code: str, begins: str, ends: str) -> str:
+    return code[code.index(begins): code.index(ends, code.index(begins))]
+
+
+def test_the_cross_and_nullstill_bring_the_rows_back_also_while_the_timeline_plays():
+    """The page opens playing, and the pointer is over the table when the cross is pressed. The words and the button are those of the page."""
+    code = (SRC / "tabell.js").read_text("utf-8")
+    pill = _between(code, "...(pkNow()?.ids\n      ? [", "...P2.map(")
+    clear = _between(code, "function clearAll() {", "\n}\n") + "\n}"
+    got = _follow("""
+const el = (tag, o, ...kids) => ({ tag, ...o, kids }), ico = () => "x", shownPill = () => [%s][0],
+  button = (p) => p.kids.find((k) => k.tag === "button"), press = () => pkFrom({ id: "st2", ghost: 1, dep: 2 });
+let checked = new Set(), CTX, ctx0 = () => 0, carry = () => {}, store = {}, navN = () => "", navMark = () => {}, bar = () => {}, apply = () => table(), syncMany = () => {};
+A.kinds = [];
+table(); playing = true;
+press(); say.push([drawn, shownPill().class]);
+button(shownPill()).onclick(); say.push([drawn, pkNow()]);
+press(); playing = false; clearAll(); say.push([drawn, pkNow()]);
+%s
+""" % (pill, clear))
+    assert got == [[50, "fp pk"], [200, None], [200, None]]
+
+
+def test_what_is_downloaded_is_what_the_table_shows():
+    code = (SRC / "pyramide.js").read_text("utf-8")
+    assert code.count("L = checked.size ? A.rows.filter((r) => checked.has(r.id)) : tabRows(),") == 2, "the file, and the text for one's own AI"
+
+
 def test_every_choice_goes_through_it():
     code = {n: (SRC / n).read_text("utf-8") for n in ("detaljer.js", "pyramide.js", "tabell.js")}
     assert code["detaljer.js"].count("if (sel) seeRow(sel);") == 2, "both ways a row is chosen"
-    assert "pkFrom(r);" in code["pyramide.js"]
+    assert "\n  const r = near(e);\n  pkFrom(r);\n" in code["pyramide.js"]
     drawn = code["tabell.js"][code["tabell.js"].index("function table()"): code["tabell.js"].index("/* ---- one column's menu")]
     assert "T = tabRows()," in drawn and " vis" not in drawn, "the table draws the rows that belong to the choice"
     assert '"Fra bildet: "' in code["tabell.js"], "the reader sees why there are fewer rows"

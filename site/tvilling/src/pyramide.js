@@ -899,7 +899,7 @@ function context() {
   const V = shownCols()
       .map((i) => A.cols[i])
       .filter((c) => c !== SOURCE),
-    L = checked.size ? A.rows.filter((r) => checked.has(r.id)) : vis,
+    L = checked.size ? A.rows.filter((r) => checked.has(r.id)) : tabRows(),
     cell = (x) =>
       String(x ?? "")
         .replace(/\|/g, "/")
@@ -1348,7 +1348,7 @@ function folkTable() {
 }
 function sheet() {
   const V = A.cols.filter((c, i, L) => !c.mo && L.findIndex((q) => q.h === c.h) === i),
-    L = checked.size ? A.rows.filter((r) => checked.has(r.id)) : vis,
+    L = checked.size ? A.rows.filter((r) => checked.has(r.id)) : tabRows(),
     q = (x) => {
       let s = String(x ?? "");
       if (/^[=+\-@\t]/.test(s) && !/^-?[\d.,]+$/.test(s)) s = "'" + s;
