@@ -1104,7 +1104,7 @@ function drawMoneyBars() {
         const y = toward("mb" + r.id, y0 + i * rh),
           h = Math.min(26, rh * 0.72),
           w = toward("mw" + r.id, ((r.a[k] || 0) / mx) * (cw - lw - 60)),
-          p = r.a[k - 1];
+          p = before(r, k);
         write(r.name, x + lw - 10, y + h * 0.7, { al: "right", z: sm ? 12 : 13.5, b: sel === r, w: lw - 12, halo: C.stage });
         tile2(x + lw, y, Math.max(2, w), h, C[c], hot?.id === r.id || sel === r ? 1 : 0.82, 5);
         if (p != null) {

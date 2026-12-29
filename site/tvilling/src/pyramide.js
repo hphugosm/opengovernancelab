@@ -175,6 +175,8 @@ const pctW = (a, b) => {
     const q = b / a - 1;
     return " (" + (q > 0 ? "+" : q < 0 ? "−" : "") + nf(Math.abs(q) * 100, 1) + " %)";
   },
+  /* What the year before was, when it was the same thing that was counted */
+  before = (r, k) => (k > 0 && r.cut?.[0] !== DATA.money.years[k] ? r.a[k - 1] : null),
   /* billions: one decimal below ten */
   mrd = (v) => nf(v, v < 10 ? 1 : 0),
   // what the money for other countries, and help with housing costs, was before 2023: the names of today hold new schemes from that year
@@ -223,9 +225,9 @@ function coneMoney(cx, half, top, sm, y0, y1) {
       if (!sm) {
         const X = side === "in" ? xo - 12 : xo + 20,
           al = side === "in" ? "right" : "left",
-          b4 = k && x.a[k - 1] > 0 ? x.a[k - 1] : null,
+          b4 = before(x, k) > 0 ? before(x, k) : null,
           now = mrd(x.a[k]),
-          t2 = b4 ? mrd(b4) + " → " + now + " mrd." + pctW(b4, x.a[k]) : now + " mrd.",
+          t2 = b4 ? mrd(b4) + " → " + now + " mrd." + pctW(b4, x.a[k]) : now + " mrd." + (x.cut?.[0] === yy4 ? " " + x.cut[1] : ""),
           pc = nf(p * 100, 1) + " % av alt",
           nm = (yy4 < 2023 && THEN[x.name]) || x.name;
         if (side === "in" && room > 56)
@@ -903,7 +905,7 @@ function context() {
   const V = shownCols()
       .map((i) => A.cols[i])
       .filter((c) => c !== SOURCE),
-    L = checked.size ? A.rows.filter((r) => checked.has(r.id)) : vis,
+    L = checked.size ? A.rows.filter((r) => checked.has(r.id)) : tabRows(),
     cell = (x) =>
       String(x ?? "")
         .replace(/\|/g, "/")
@@ -1350,7 +1352,7 @@ function folkTable() {
 }
 function sheet() {
   const V = A.cols.filter((c, i, L) => !c.mo && L.findIndex((q) => q.h === c.h) === i),
-    L = checked.size ? A.rows.filter((r) => checked.has(r.id)) : vis,
+    L = checked.size ? A.rows.filter((r) => checked.has(r.id)) : tabRows(),
     q = (x) => {
       let s = String(x ?? "");
       if (/^[=+\-@\t]/.test(s) && !/^-?[\d.,]+$/.test(s)) s = "'" + s;
@@ -1631,6 +1633,7 @@ pic.addEventListener("click", (e) => {
     return;
   }
   const r = near(e);
+  pkFrom(r);
   if (isStack() && r && !r.ghost) {
     if (LN2.card || A.only) openWin(r);
     else choose(r);

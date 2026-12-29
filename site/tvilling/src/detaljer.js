@@ -18,6 +18,7 @@ function choose(r) {
     $("desk")
       .querySelectorAll(".cd")
       .forEach((t) => t.classList.toggle("on", !!sel && t.dataset.r === sel.id));
+    if (sel) seeRow(sel);
     return;
   }
   if (A.id === "min" || A.alt) return bigWin(r);
@@ -56,6 +57,8 @@ function choose(r) {
     frameTo();
   }
   act();
+  if (sel) seeRow(sel);
+  else if (PK) delete PK.mark;
   wake();
 }
 function body(r, whole) {
@@ -89,7 +92,7 @@ function body2(r, whole, A, A1) {
         "p",
         {},
         el("strong", {}, nf(r.a[k], 1) + " milliarder kroner i " + DATA.money.years[k] + ". "),
-        k ? "Året før var det " + nf(r.a[k - 1], 1) + "." : "",
+        before(r, k) != null ? "Året før var det " + nf(before(r, k), 1) + "." : k ? r.cut[1] + ", så året før kan ikke sammenlignes." : "",
       ),
       el("h3", {}, "År for år"),
       el(
