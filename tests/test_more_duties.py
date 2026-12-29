@@ -137,6 +137,20 @@ def test_words_the_first_list_has_in_a_chapter_inside_or_around_are_not_found_ag
     assert held(inner, ["Planlegging i strandsonen"], {beside}) is None and held(inner, [], {outer}) is None
 
 
+def test_a_find_in_a_chapter_inside_a_section_of_the_first_list_is_left_out_by_the_build(tmp_path: Path, monkeypatch):
+    """The step itself, not only its rule: turn the drop off and this fails (QA on PR #1277)."""
+    inner, words = f"{S2}-kapittel-1", "Kommunen skal holde lokale til prøvingen."
+    made = graph()
+    made["nodes"] += [{"id": f"paragraph:{S2}:1", "type": "paragraph", "section_id": S2, "ordinal": 1, "text": "Kommunen og fylkeskommunen skal sørge for prøving. " + words},
+                      {"id": inner, "type": "section", "law_id": LAW, "chapter_id": "chapter:2001-01-01-1:kapittel-1", "number": "2a", "title": "Lokale", "status": "in_force"},
+                      {"id": f"paragraph:{inner}:1", "type": "paragraph", "section_id": inner, "ordinal": 1, "text": words}]
+    build = build_with(tmp_path, monkeypatch, {**FIND, "section_id": inner, "quote": words}, made=made)
+    assert S2 in {r["section_id"] for r in build.rows("duty_candidate")} and not failed(build)
+    assert inner in {r["id"] for r in build.rows("section")} and inner not in rows_of(build)
+    notes = build.notes["more_duties"]
+    assert notes["lines_left_out"] == {"the same words are on the first list, in a chapter inside or around it": 1} and notes["on_the_first_list_inside_or_around"] == 1
+
+
 def test_a_find_on_a_section_of_the_first_list_is_left_out_so_the_two_lists_can_be_added(tmp_path: Path, monkeypatch):
     """/tvilling/ adds the two lists by document (issue #1264). That counts no section twice only while no section is on both."""
     made, words = graph(), "Kommunen og fylkeskommunen skal sørge for prøving."

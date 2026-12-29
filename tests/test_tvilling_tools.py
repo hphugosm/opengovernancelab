@@ -119,7 +119,8 @@ def test_the_count_of_duties_says_which_lists_and_who_found_them():
     lists, by, ki, box, other = _duty_page(f"let ABOUT = {OPUS}, KOM = {{ dl: [1235, 1833, 1819] }};\n" + SAY)
     assert lists == ("Tallet teller begge listene over mulige plikter: 1\u00a0235 paragrafer fra den første og 1\u00a0833 fra den andre. "
                      "1\u00a0819 av dem på den andre listen er funnet av KI (Claude Opus 5.6, 24. desember 2026). Ikke validert. "
-                     "Ingen paragraf er talt to ganger, og ord som står på den første listen, er ikke talt igjen i et kapittel rundt eller inni.")
+                     "Ingen paragraf står på begge listene. Et funn på den andre listen er tatt ut når ordene allerede står i et kapittel rundt eller inni som er på den første. "
+                     "I noen forskrifter står både et kapittel og kapitler i det på samme liste, så noen ord kan være talt mer enn én gang.")
     assert by == "funnet av et program og av KI (Claude Opus 5.6, 24. desember 2026). Ikke validert." and ki == 1
     # The line of lists comes after AI's words and their mark, and a question without it gets nothing in its place: replaceChildren writes null as "null".
     assert box == [{"t": "b", "k": ["W. "]}, "A", {"t": "small", "k": ["KIW"]}, {"t": "span", "k": [lists]}] and other == box[:3]

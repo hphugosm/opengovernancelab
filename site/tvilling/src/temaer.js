@@ -82,7 +82,8 @@ const dutyAI = () => (KOM?.dl?.[2] ? madeBy("kom.json duty", null, null) : null)
           n(b) +
           " fra den andre. " +
           (ki ? n(ki) + " av dem på den andre listen er funnet av " + dutyByAI() + ". Ikke validert. " : "") +
-          "Ingen paragraf er talt to ganger, og ord som står på den første listen, er ikke talt igjen i et kapittel rundt eller inni.";
+          "Ingen paragraf står på begge listene. Et funn på den andre listen er tatt ut når ordene allerede står i et kapittel rundt eller inni som er på den første. " +
+          "I noen forskrifter står både et kapittel og kapitler i det på samme liste, så noen ord kan være talt mer enn én gang.";
   };
 const aspOf = (c) => c.g || (c.g = ASP.find((a) => GMAP[a]?.includes(c.h)) || "Annet");
 function addAspects() {
