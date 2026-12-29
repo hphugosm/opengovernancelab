@@ -270,11 +270,12 @@ function bar() {
   aspBar();
 }
 function pills() {
+  solLine();
   const P2 = [];
   for (const c of A.cols) {
     const f = fOf(c);
     if (f && !(c.role === "kind" && (A.id === "min" || A.alt || A.dept || A.id === "tvillingen")))
-      P2.push([c.h, fWords(c, f), () => setF(c, null), c]);
+      if (c.h !== SOLH) P2.push([c.h, fWords(c, f), () => setF(c, null), c]);
   }
   if ($("whol")) {
     $("whol").textContent = whoLab();
@@ -302,6 +303,7 @@ function pills() {
       ),
     ),
     ...(P2.length ||
+    S.cf?.[SOLH] ||
     pkNow()?.ids ||
     ((A.id === "min" || A.alt) && S.kinds.size < A.kinds.length) ||
     S.only === "lit" ||
@@ -682,11 +684,14 @@ function table() {
   );
   body3.querySelectorAll("tr").forEach((t) => (t.querySelector("input").checked = checked.has(t.dataset.id)));
   // The sign in a heading or a row has no room for words, so the words stand under the table, with the names of the columns.
-  const kis = I.map((i) => A.cols[i]).filter((c) => c.ki === 1),
+  // ki: 1 is AI's, ki: 2 AI's own words on a surface that is AI's. A column with words of its own (kw) says itself who found it and when:
+  // the count of duties, where a program and AI both found rows (issue #1264).
+  const kis = I.map((i) => A.cols[i]).filter((c) => c.ki === 1 && !c.kw),
     own = I.map((i) => A.cols[i]).filter((c) => c.ki === 2), // AI's own words on a surface that is AI's: with the model and the day of the surface
-    prs = I.map((i) => A.cols[i]).filter((c) => c.pr),
+    kws = I.map((i) => A.cols[i]).filter((c) => c.ki === 1 && c.kw),
+    prs = I.map((i) => A.cols[i]).filter((c) => c.pr && !(c.ki && c.kw)),
     air = !A.mark && T.some((r) => r.ai);
-  $("kin").hidden = !(kis.length || prs.length || air || own.length);
+  $("kin").hidden = !(kis.length || prs.length || air || own.length || kws.length);
   $("kin").replaceChildren(
     ...(kis.length || air
       ? [
@@ -702,6 +707,7 @@ function table() {
         ]
       : []),
     ...(own.length ? [kim(), " " + own.map((c) => c.h).join(", ") + ": " + kiWords(A.mark[2], A.mark[3]) + ". "] : []),
+    ...kws.flatMap((c) => ["Merket ", kim(), ": " + c.h + ", " + c.kw() + " "]),
     prs.length ? prs.map((c) => c.h).join(", ") + ": funnet av et program. Ikke validert." : "",
   );
   head2(all, some);

@@ -893,8 +893,10 @@ function setDay() {
   } catch {}
   try {
     SIX = await sixFile;
+    await readSol();
     addSolutions();
     U.push(...sixSurfaces());
+    addForms();
     moreViews();
     addRoles();
     KOM = await komFile;
