@@ -107,6 +107,7 @@ YEARS = {
     "vindu.js": {'"forskrift/2013-10-15-1214"', '"forskrift/2020-06-22-2122"'},   # two regulations by their numbers
     # when AI wrote the questions on this page; and what is said of the data's own marks when om.json has none ("desember 2026", and in the files below)
     "forslag.js": {'"28. desember 2026"', '"desember 2026"', '"http://www.w3.org/2000/svg"'},   # when AI wrote it
+    "bilde-tabell.js": set(),
     "tabell.js": {'"1999-12-31"', '"Før 2000"'},   # a choice of period
     # the periods one can choose: of the model, the projection, the occupations and all paid work
     "tilstand.js": {
@@ -249,7 +250,7 @@ WINDOWS = {
     "hvem-hvor.js": {"org": "ki"},
     "kommune.js": {"tema": "ki", "kmreg": "ki"},
     # "": what is downloaded is a source's own figures and texts. What AI wrote or tied stands in the window with its own mark.
-    "vindu-innhold.js": {"law": "", "svcid": "", "formid": "", "svc": "ki", "form": "", "feil": "ki", "bill": "", "sol": "ki", "lab": "ki", "row": "ki"},
+    "vindu-innhold.js": {"law": "", "svcid": "", "formid": "", "svc": "ki", "form": "", "feil": "ki", "bill": "", "sol": "ki", "lab": "ki", "qol": "lkWin", "row": "ki"},
     "samme-tid.js": {"sted": "", "kret": "", "byd": "", "tall": "", "lok": "", "uts": ""},
 }
 
@@ -268,6 +269,9 @@ def test_what_is_downloaded_from_a_window_says_what_ai_made():
         assert set(windows) == set(WINDOWS.get(path.name, {})), f"{path.name}: {sorted(windows)}"
         for window, code in windows.items():
             who = WINDOWS[path.name][window]
+            if who == "lkWin":   # made in livskvalitet.js: SSB's figures, tied to events and rules by AI
+                assert "return lkWin(x);" in code and "ai: [0, HOWQ, LDAY]," in _code("livskvalitet.js")
+                continue
             by_ai = who == "ki"
             assert bool(re.search(r'\bname: [^{}]{1,60}, ai: (?:[VZ]\.mark,|r\.ai \? Z\.mark|\[ ?"", (?:r\.side === "out" \? )?"[^"]{30,})', code)) == by_ai, f"{path.name}: {window}"
             assert who != "pr" or (code.count('norske_regler_koblet_av: "Et program. Ikke validert."') == 1 and code.count("Et program har funnet hvilke norske regler de berører. Ikke validert.") == 1)

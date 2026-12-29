@@ -1311,6 +1311,7 @@ async function load(stay) {
     if (i >= 0) hotN(i);
   }
   RV.came = null;
+  if (!stay) pkNode(RV.id);
   RV.crowd = crowd();
   rtypes();
   rtrail();

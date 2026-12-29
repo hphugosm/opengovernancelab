@@ -479,7 +479,7 @@ function mark() {
             $("vp").hidePopover();
             S.view = i;
             setClock(clockOf());
-            if (osel?.k === "folk") {
+            if (/^(folk|qol)$/.test(osel?.k)) {
               osel = null;
               $("app").classList.toggle("nodet", !sel);
               $("app").classList.toggle("det", !!sel);

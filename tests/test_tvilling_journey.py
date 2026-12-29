@@ -208,13 +208,13 @@ console.log(JSON.stringify([Object.values(LKS).map((s) => s[2]), Object.values(L
     events = {e["id"] for e in _run((SRC / "liv-data.js").read_text("utf-8") + "\nconsole.log(JSON.stringify(LIV));")}
     assert len(sides) == 11 and {i for row in sides + groups for i in row} | set(near) <= events
     assert "At to ting henger sammen, betyr ikke at det ene er årsaken til det andre." in code and "kib(HOWQ, LDAY)" in code
-    assert "SSB har ikke tall for denne ruten." in code and "ikke bare til denne gruppen." in code
+    assert "SSB har ikke tall her" in code and "ikke bare til denne gruppen." in code
 
 
 def test_a_change_within_chance_is_not_called_a_change():
     sure = _run(_part("livskvalitet.js", "const lkSure", "const lkSaid") + "\nconsole.log(JSON.stringify([lkSure(2, 80, 363), lkSure(9, 45, 4814), lkSure(-1, 24, 16100), lkSure(-6, 50, 363)]));")
     assert sure == [False, True, False, False]
-    assert '" svarte. "' in (SRC / "livskvalitet.js").read_text("utf-8")
+    assert 'fact("Svarte", nf(QOL.n[g]))' in (SRC / "livskvalitet.js").read_text("utf-8")
 
 
 def test_a_death_is_worked_out_from_the_words_of_the_inheritance_act():

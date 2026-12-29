@@ -1690,6 +1690,7 @@ pic.addEventListener("click", (e) => {
     return;
   }
   const r = near(e);
+  pkFrom(r);
   if (isStack() && r && !r.ghost) {
     if (LN2.card || A.only) openWin(r);
     else choose(r);
@@ -1848,11 +1849,13 @@ $("full").onclick = () => {
   try {
     on ? document.documentElement.requestFullscreen?.().catch(() => {}) : document.fullscreenElement && document.exitFullscreen();
   } catch {}
+  wake();
 };
 addEventListener("fullscreenchange", () => {
   if (!document.fullscreenElement && $("app").classList.contains("full")) {
     $("app").classList.remove("full");
     sign2($("full"), "full", "Fullskjerm");
+    wake();
   }
 });
 $("dx").onclick = () => (osel ? pickLag(osel.k === "oil" ? { oil: OS.rows.find((r) => r.name === osel.name) } : osel) : sel && choose(sel));

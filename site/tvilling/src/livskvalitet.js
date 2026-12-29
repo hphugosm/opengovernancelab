@@ -61,7 +61,6 @@ const isLkv = () => A?.views[S.view]?.[1] === "qol",
   lkRow = (g, s) => QOL?.l[s]?.[g] || [],
   lkNow = (g, s) => lkRow(g, s).at(-1) ?? null,
   lkYear = () => QOL.years.at(-1),
-  LKP = { s: "pen", g: "led" },
   LKA =
     "https://www.ssb.no/sosiale-forhold-og-kriminalitet/levekar/statistikk/livskvalitet/artikler-om-livskvalitet/hvor-fornoyde-er-vi-med-livet-i-norge",
   HOWQ =
@@ -130,88 +129,233 @@ function lkSay(g) {
   );
 }
 const lkOfAge = (a) => Object.keys(LKG).find((g) => g[0] === "a" && a >= LKG[g][2] && a <= LKG[g][3]);
-function lkPanel() {
-  const { g, s } = LKP,
-    v = lkNow(g, s),
-    all = lkNow("a18+", s),
+/* What a square is about, reckoned once for the panel at the side and for the window */
+function lkFacts(g, s) {
+  const v = lkNow(g, s),
     R = lkRow(g, s),
     first = R.find((x) => x != null),
     d = v - first,
-    I = lkEvents(g, s),
-    L = lkRules(I),
     G = LKG[g],
-    n = Array.isArray(G[2]) ? null : LIFE.pop[0].slice(G[2], G[3] + 1).reduce((a, b) => a + b, 0),
-    go = (id, ...w) => el("button", { type: "button", class: "lkb", onclick: () => lifeGo(id) }, ...w);
-  if (v == null) return [el("p", { class: "big" }, "SSB har ikke tall for denne ruten.")];
-  return [
-    el("p", { class: "big" }, lkSaid(g, s) + "."),
-    el(
-      "p",
-      {},
-      "Blant alle voksne er det " +
-        nf(all) +
-        " %." +
-        (n && g !== "a80+" ? " I denne aldersgruppen svarer det til om lag " + about((n * v) / 100) + " mennesker." : ""),
-    ),
+    I = lkEvents(g, s),
+    n = Array.isArray(G[2]) || g === "a80+" ? null : LIFE.pop[0].slice(G[2], G[3] + 1).reduce((a, b) => a + b, 0);
+  return {
+    v,
+    R,
+    I,
+    L: lkRules(I),
+    all: lkNow("a18+", s),
+    people: n && about((n * v) / 100),
+    since:
+      (lkSure(d, v, QOL.n[g]) ? nf(Math.abs(d)) + " prosentpoeng " + (d > 0 ? "opp" : "ned") + " siden " : "Ingen sikker endring siden ") +
+      QOL.years[R.indexOf(first)],
+  };
+}
+const lkOld = (g) =>
     g === "a80+"
       ? el(
           "p",
-          { class: "sm" },
+          {},
           "Få over 80 år svarer, og de som bor på sykehjem, blir ikke spurt. SSB sier at tallet ikke gjelder for alle eldre. ",
           out(LKA, "SSB forklarer"),
         )
       : null,
-    lkSpark(R),
-    el(
-      "p",
-      { class: "sm" },
-      lkSure(d, v, QOL.n[g])
-        ? nf(Math.abs(d)) + " prosentpoeng " + (d > 0 ? "opp" : "ned") + " siden " + QOL.years[R.indexOf(first)] + ". "
-        : "Ingen sikker endring siden " + QOL.years[R.indexOf(first)] + ". ",
-      nf(QOL.n[g]) + " svarte. ",
-      out(lkUrl(g, s), "SSB, " + lkYear()),
-    ),
-    el("h4", {}, "Livshendelser som kan ligge bak"),
-    el(
-      "div",
-      { class: "lkh" },
-      I.map((i) => go("h" + i, nsign("h" + i, 20), el("span", {}, LIV[i].k || LIV[i].w))),
-    ),
-    el("h4", {}, "Regler og penger i statsbudsjettet"),
+  lkCause = () => el("p", { class: "soft" }, "At to ting henger sammen, betyr ikke at det ene er årsaken til det andre."),
+  lkKr = (kr) => (kr ? el("b", { class: "lkk" }, nf(kr, kr < 10 ? 1 : 0) + " mrd. kr") : null),
+  lkLaw = (d) => ({ t: DATA.docs[d][1] < 2 ? "law" : "row", k: WK(0, DATA.docs[d]) }),
+  lkBtn = (w, f) => el("button", { type: "button", class: "lnk2", onclick: f }, w),
+  lkMoney = () => "Kronene er alt som deles ut etter loven i " + DATA.money.years.at(-1) + ", ikke bare til denne gruppen.";
+/* The panel at the side, as for every other thing one can choose */
+function lkSide({ g, s }) {
+  const F = lkFacts(g, s),
+    fact = (a, b) => el("li", {}, el("span", { class: "soft" }, a + ": "), b);
+  return [
+    el("div", { class: "aih" }, kib(HOWQ, LDAY), el("h2", {}, LKS[s][0] + ": " + low(LKG[g][0]))),
+    el("p", {}, el("strong", {}, lkSaid(g, s) + ".")),
+    lkSpark(F.R),
     el(
       "ul",
       {},
-      L.slice(0, 5).map(([d2, , kr]) =>
+      fact("Alle voksne", nf(F.all) + " %"),
+      F.people ? fact("Det svarer til", "om lag " + F.people + " mennesker") : null,
+      fact("Over tid", F.since),
+      fact("Svarte", nf(QOL.n[g])),
+    ),
+    lkOld(g),
+    el(
+      "div",
+      { class: "acts" },
+      el("button", { type: "button", class: "pri", onclick: () => openWin({ t: "qol", g, s }) }, "Se alle detaljer"),
+    ),
+    el("h3", {}, "Livshendelser som kan ligge bak (" + F.I.length + ")"),
+    el(
+      "ul",
+      {},
+      F.I.slice(0, 5).map((i) =>
         el(
           "li",
           {},
-          go("d" + d2, rsign("law", 18), el("span", {}, DATA.docs[d2][0].split(" – ")[0])),
-          kr ? el("b", {}, nf(kr, kr < 10 ? 1 : 0) + " mrd. kr") : null,
+          lkBtn(LIV[i].w, () => choose(A.rows[i])),
         ),
       ),
     ),
-    el(
-      "p",
-      { class: "sm" },
-      nf(L.length) +
-        " lover og forskrifter i alt. Kronene er alt som deles ut etter loven i " +
-        DATA.money.years.at(-1) +
-        ", ikke bare til denne gruppen.",
-    ),
-    el("h4", {}, "Det kan bli enklere"),
+    el("h3", {}, "Regler og penger i statsbudsjettet (" + F.L.length + ")"),
     el(
       "ul",
-      {},
-      I.slice(0, 3).map((i) => el("li", {}, go("a" + i, rsign("fix", 18), el("span", {}, fixAt(i)[0])))),
+      { class: "lkl" },
+      F.L.slice(0, 5).map(([d, , kr]) =>
+        el(
+          "li",
+          {},
+          lkBtn(lawN2(DATA.docs[d][0]), () => openWin(lkLaw(d))),
+          lkKr(kr),
+        ),
+      ),
     ),
-    kib(HOWQ, LDAY),
+    el("p", { class: "soft" }, lkMoney()),
+    lkCause(),
+    el("div", { class: "acts" }, out(lkUrl(g, s), "SSB, " + lkYear())),
   ];
+}
+/* The window with everything */
+function lkWin({ g, s }) {
+  const F = lkFacts(g, s),
+    all = lkRow("a18+", s),
+    others = Object.keys(LKG)
+      .map((k) => [k, lkNow(k, s)])
+      .filter((x) => x[1] != null)
+      .sort((a, b) => b[1] - a[1]),
+    close = (f) => () => {
+      $("dlg").close();
+      f();
+    };
+  return {
+    type: "Livskvalitet",
+    name: LKS[s][0] + ": " + low(LKG[g][0]),
+    sub: lkSaid(g, s) + ".",
+    ai: [0, HOWQ, LDAY],
+    src: [lkUrl(g, s), "SSB, " + lkYear()],
+    facts: [
+      ["Alle voksne", nf(F.all) + " %"],
+      ...(F.people ? [["Det svarer til", "om lag " + F.people + " mennesker"]] : []),
+      ["Over tid", F.since],
+      ["Svarte", nf(QOL.n[g])],
+    ],
+    tabs: [
+      [
+        "tall",
+        "Tallene",
+        0,
+        [
+          lkOld(g),
+          el("h3", {}, "År for år, i prosent"),
+          el(
+            "table",
+            { class: "lky" },
+            el(
+              "thead",
+              {},
+              el(
+                "tr",
+                {},
+                ["År", LKG[g][0], "Alle voksne"].map((w) => el("th", { scope: "col" }, w)),
+              ),
+            ),
+            el(
+              "tbody",
+              {},
+              QOL.years.map((y, k) =>
+                el(
+                  "tr",
+                  {},
+                  el("th", { scope: "row" }, y),
+                  [F.R[k], all[k]].map((x) => el("td", {}, x == null ? "–" : nf(x))),
+                ),
+              ),
+            ),
+          ),
+          el("p", { class: "soft" }, "SSB spør voksne over 18 år hvert år. Ikke alle som blir spurt, svarer."),
+        ],
+      ],
+      [
+        "andre",
+        "Andre grupper",
+        others.length,
+        [
+          el(
+            "ul",
+            { class: "lkl" },
+            others.map(([k, v]) =>
+              el(
+                "li",
+                { class: k === g ? "me" : "" },
+                k === g ? el("b", {}, LKG[k][0]) : wbtn(LKG[k][0], { t: "qol", g: k, s }),
+                el("b", {}, nf(v) + " %"),
+              ),
+            ),
+          ),
+        ],
+      ],
+      [
+        "liv",
+        "Livshendelser",
+        F.I.length,
+        [
+          lkCause(),
+          ...F.I.map((i) =>
+            el(
+              "section",
+              { class: "card" },
+              el("h3", {}, LIV[i].w),
+              el("p", {}, el("span", { class: "soft" }, "Det jeg trenger: "), LIV[i].b.join(". ") + "."),
+              el("p", {}, el("span", { class: "soft" }, "Forslaget: "), fixAt(i)[0] + ". " + fixAt(i)[1]),
+              el(
+                "div",
+                { class: "acts" },
+                el("button", { type: "button", class: "btn", onclick: close(() => lifeGo("h" + i)) }, "Se i Livsreisen"),
+                el(
+                  "button",
+                  { type: "button", class: "btn", onclick: close(() => (lifeGo("h" + i), setTimeout(() => protoOpen(i), 900))) },
+                  "Prøv prototypen",
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+      [
+        "regler",
+        "Regler og penger",
+        F.L.length,
+        [
+          el("p", { class: "soft" }, lkMoney()),
+          el(
+            "ul",
+            { class: "lkl" },
+            F.L.map(([d, , kr]) => el("li", {}, wbtn(lawN2(DATA.docs[d][0]), lkLaw(d)), lkKr(kr))),
+          ),
+        ],
+      ],
+    ],
+  };
+}
+/* A square is chosen as everything else is: it opens in the panel at the side, and a second press closes it */
+const lkAt = () => (osel?.k === "qol" ? osel.name : "");
+function lkPick(g, s) {
+  sel = null;
+  pickLag({ k: "qol", name: g + "|" + s, g, s });
+  // The table under shows the life events that may lie behind the square
+  if (lkAt())
+    pkSet(
+      LKS[s][0] + ", " + low(LKG[g][0]),
+      lkEvents(g, s).map((i) => A.rows.find((r) => r.liv === i)),
+    );
+  else pkOff();
 }
 function lkTable() {
   const cols = Object.keys(LKG),
     cell = (g, s) => {
       const v = lkNow(g, s),
-        on = LKP.g === g && LKP.s === s;
+        on = lkAt() === g + "|" + s;
       return el(
         "td",
         {},
@@ -225,14 +369,7 @@ function lkTable() {
                 "aria-label": lkSaid(g, s),
                 style: "background:" + lkCol(v) + ";color:" + (v > 55 ? "#071226" : "#fff"),
                 "data-c": g + "|" + s,
-                onclick: () => {
-                  LKP.g = g;
-                  LKP.s = s;
-                  lkFill();
-                  $("lkv")
-                    .querySelector('[data-c="' + g + "|" + s + '"]')
-                    ?.focus({ preventScroll: true });
-                },
+                onclick: () => lkPick(g, s),
               },
               nf(v),
             ),
@@ -319,7 +456,6 @@ function lkFill() {
         "SSB spør voksne over 18 år hvert år. Barn og unge er ikke med, og ikke alle som blir spurt, svarer. Trykk på en rute for å se hva den henger sammen med. At to ting henger sammen, betyr ikke at det ene er årsaken til det andre.",
       ),
     ),
-    el("aside", { "aria-live": "polite", "aria-label": "Det du har valgt" }, lkPanel()),
   );
 }
 /* It lies over the picture, as the journey does, and is made when it is first asked for */
@@ -327,12 +463,31 @@ function lkvDraw() {
   const on = isLkv() && !!QOL;
   let box = $("lkv");
   $("stage").classList.toggle("lk", on);
+  if (!on && osel?.k === "qol") {
+    osel = null;
+    $("app").classList.toggle("nodet", !sel);
+    $("app").classList.toggle("det", !!sel);
+    detail();
+  }
   if (!box && !on) return;
   if (!box) {
     box = el("section", { id: "lkv", "aria-label": "Livskvalitet" });
     $("stage").append(box);
   }
+  if (on && box.childElementCount && box.dataset.at !== lkAt()) {
+    box.dataset.at = lkAt();
+    box.querySelectorAll("[data-c]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.c === lkAt()));
+  }
+  // The frame has a button of its own for the full screen, so the words here follow it
+  const fs = on && box.querySelector(".lkb");
+  if (fs) fs.textContent = $("app").matches(".full") ? "Avslutt fullskjerm" : "Fullskjerm";
   if (box.hidden === !on && box.childElementCount) return;
   box.hidden = !on;
-  if (on) graph().then(() => isLkv() && lkFill());
+  if (!on) return;
+  graph().then(() => {
+    if (!isLkv()) return;
+    lkFill();
+    // It opens with the square that is the highest, so that the panel shows what a press gives
+    if (!sel && !osel && innerWidth > 1100) lkPick("led", "pen");
+  });
 }

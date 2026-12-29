@@ -956,6 +956,9 @@ const WT2 = {
       ],
     };
   },
+  async qol(x) {
+    return lkWin(x);
+  },
   async row(x) {
     const r = x.r,
       Z = x.Z ? surf(x.Z) : r.level === "o" ? U.find((u) => u.id === "olje") || OS : r.level ? KS : A,

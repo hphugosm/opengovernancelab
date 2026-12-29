@@ -1,0 +1,117 @@
+/* ---- The picture and the table under it move together. What is pressed in the picture is found again in the table: a thing that is a row is marked and brought into view,
+   and a thing that is not a row (a ministry, a square, a service on the journey) leaves the rows that belong to it. The rest of the picture keeps what it shows, so this is
+   not a filter: it holds for the picture it was made in, stands in words over the table and is taken away there. ---- */
+let PK = null;
+const pkNow = () => (PK && PK.a === A.id && PK.v === S.view ? PK : null),
+  /* The rows the table shows now */
+  tabRows = () => {
+    const p = pkNow();
+    return p?.ids ? vis.filter((r) => p.ids.has(r.id)) : vis;
+  },
+  rowOn = (r) => (pkNow()?.mark ? PK.mark === r.id : sel === r);
+function pkOff() {
+  if (!PK) return;
+  PK = null;
+  shown = 60;
+  pills();
+  table();
+}
+/* `rows`: what belongs to the thing that was pressed. With none of them in the table, the table stays as it is. */
+function pkSet(w, rows) {
+  const has = new Set(vis),
+    L = rows.filter((r) => has.has(r));
+  if (!L.length || L.length === vis.length) return pkOff();
+  PK = { a: A.id, v: S.view, w, ids: new Set(L.map((r) => r.id)) };
+  shown = 60;
+  pills();
+  table();
+  $("rows").scrollTop = 0;
+}
+/* The row is marked, and the table is moved to it when it is out of sight. The page itself does not move. */
+function seeRow(r, mark) {
+  const p = pkNow();
+  if (p?.ids && !p.ids.has(r.id)) pkOff();
+  if (!mark && PK) delete PK.mark;
+  if (mark) {
+    PK = { ...(pkNow() || { a: A.id, v: S.view }), mark: r.id };
+    if (!PK.ids) pills();
+  }
+  const i = tabRows().indexOf(r);
+  if (i < 0) return;
+  if (i >= shown) {
+    shown = i + 20;
+    table();
+  }
+  const R = $("rows"),
+    T = [...R.querySelectorAll("tbody tr")];
+  T.forEach((t) => t.classList.toggle("on", t.dataset.id === (mark ? r.id : sel?.id)));
+  const t = T[i],
+    top = R.querySelector("thead")?.offsetHeight || 0;
+  if (!t) return;
+  const y = t.offsetTop - R.scrollTop;
+  if (y < top || y + t.offsetHeight > R.clientHeight) R.scrollTop = Math.max(0, t.offsetTop - top - 4);
+}
+/* The row a window is about, when the surface has it */
+function rowOf(q) {
+  if (!q) return null;
+  const at = A.rows.find((r) => r === q || (q.id != null && r.id === q.id));
+  if (at) return at;
+  const s = specOf(q);
+  if (s.t === "row" || s.k == null) return null;
+  return A.rows.find((r) => {
+    const x = specOf(r);
+    return x.t === s.t && x.k === s.k;
+  });
+}
+/* What people use, as a school or a hospital: the laws that hold it up, the services it is given as, and the events it is used in */
+function rowsOfUse(v) {
+  const at = new Set([
+    ...(HOLDS[v.id] || []).map((l) => "d" + docOf("l" + l)),
+    ...(USESVC[v.id]?.[0] || []).map((s) => "s" + RG.slug.get(s)),
+  ]);
+  return A.rows.filter((r) => (r.liv != null ? LIV[r.liv].use === v.id : at.has(nodeId(r))));
+}
+/* A press on the picture that does not choose a row by itself */
+function pkFrom(r) {
+  if (!r) return;
+  if (r.dep != null && r.ghost && String(r.id).startsWith("st"))
+    return pkSet(
+      depName(r.dep),
+      A.rows.filter((x) => x.dep === r.dep),
+    );
+  const v = r.lag?.k === "folk" && FOLK?.s.find((q) => q.n === r.lag.name);
+  if (v) return graph().then(() => pkSet(v.n, rowsOfUse(v)));
+  const x = rowOf(r.win || (r.ghost ? null : r));
+  if (x) seeRow(x, 1);
+}
+/* The journey: where one stands is found in the table */
+let PKN = null;
+function pkNode(id) {
+  if (!id) return pkOff();
+  if (PKN?.rows !== A.rows) {
+    PKN = { rows: A.rows, at: new Map() };
+    for (const r of A.rows) {
+      const n = nodeId(r);
+      if (n) PKN.at.set(n, [...(PKN.at.get(n) || []), r]);
+    }
+  }
+  const own = PKN.at.get(id);
+  if (own) {
+    if (pkNow()?.ids) pkOff();
+    return own.length > 1 ? pkSet(nodeN(id), own) : seeRow(own[0], 1);
+  }
+  const L = new Set(id[0] === "q" ? [] : RV.direct.flatMap((x) => PKN.at.get(x.id) || []));
+  // A law or a service is not tied to an event itself, but the event leads to it
+  if (id[0] === "q" && A.id === "borgerreisen") {
+    // A person stands in a part of life, and the events are those that part can meet
+    const a = PERS[+id.slice(1)][1],
+      p = SEG.findIndex((x) => a >= x[2] && a <= x[3]);
+    for (const r of A.rows) if (r.liv != null && phasesOf(LIV[r.liv]).includes(p)) L.add(r);
+  } else if (!L.size && A.id === "borgerreisen")
+    for (const r of A.rows) {
+      const f = r.liv != null && evFlow(r.liv),
+        n = +id.slice(1);
+      if (f && ((id[0] === "s" && f.K.includes(n)) || (id[0] === "d" && f.law.includes(n)))) L.add(r);
+    }
+  pkSet(nodeN(id), [...L]);
+}
