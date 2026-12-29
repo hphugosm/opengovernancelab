@@ -12,7 +12,8 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from ..portal import served
+from .. import english
+from ..portal import served, split
 from . import bodies, kommuner, lifeevents, lists, maps, marks, money, rules, texts, topics
 from .common import Files, Source, TvillingError
 from .pack import Pack
@@ -102,6 +103,10 @@ def write(out: Path, site: Path, portal_site: Path, pack_folder: Path | None = N
 
     page, later = served(site)
     files.put("index.html", page.encode("utf-8"))
+    if english.has_words(site):  # the same page in English (issue #1285)
+        page, more = split(site / "src", english.change(site))
+        files.put("en.html", page.encode("utf-8"))
+        later = {**later, **more}
     for name, text in later.items():  # what the page fetches when it is opened (issue #1072)
         files.put(name, text.encode("utf-8"))
     return {"files": len(files.written), "bytes": sum(files.written.values()), "largest": max(files.written.items(), key=lambda item: item[1]), "missing": len(missing)}

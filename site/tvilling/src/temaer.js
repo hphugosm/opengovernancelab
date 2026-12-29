@@ -604,7 +604,7 @@ function aspBar() {
           class: "chip",
           "aria-pressed": aspOn(a),
           style: "--c:var(--" + ASPI[a] + ")",
-          title: (aspOn(a) ? "Skjul" : "Vis") + " det viktigste om " + a.toLowerCase(),
+          title: (aspOn(a) ? "Skjul" : "Vis") + " det viktigste om " + asShown(a).toLowerCase(),
           onclick: () => toggleAsp(a),
         },
         a,

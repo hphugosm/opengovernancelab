@@ -31,7 +31,7 @@ def _events() -> str:
     rows = sorted(({"id": "life_event:" + e["id"].removeprefix("life-event-"), "label": e["label_nb"], "short_label": e["short_nb"], "typical_age": e["typical_age"], "needs": e["needs_nb"], "question": e["question_nb"],
                     "priority_list": e["priority_list"], "count": None, "services": [{**s, "service_type_id": s["service_type"]} for s in of("life_event_service", e)],
                     "proposals": [{**p, "label": p["label_nb"], "what": p["what_nb"]} for p in of("simplification_proposal", e)]} for e in lines if e["kind"] == "life_event"), key=lambda e: (e["typical_age"], e["id"]))
-    return (SRC / "liv-data.js").read_text("utf-8") + "\nreadEvents(" + json.dumps({"e": [_event(e) for e in rows]}) + ");\n"
+    return "const asShown = (t) => t;\n" + (SRC / "liv-data.js").read_text("utf-8") + "\nreadEvents(" + json.dumps({"e": [_event(e) for e in rows]}) + ");\n"
 
 
 def _run(program: str) -> object:
