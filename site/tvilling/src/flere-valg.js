@@ -415,7 +415,12 @@ function drawLab() {
     el(
       "div",
       { class: "two2" },
-      el("section", {}, el("h3", {}, "Slik står det i dag"), el("blockquote", {}, r.full && r.was ? mk(r.full, r.was) : r.q)),
+      el(
+        "section",
+        {},
+        el("h3", {}, "Slik står det i dag"),
+        el("blockquote", { lang: langOf(r.full && r.was ? r.full : r.q) }, r.full && r.was ? mk(r.full, r.was) : r.q),
+      ),
       el(
         "section",
         { class: "aib in" },
