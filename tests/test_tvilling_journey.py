@@ -222,7 +222,7 @@ def test_the_journey_comes_when_it_is_opened_and_not_before():
     used = {name for name in own if re.search(rf"(?<![\w.$]){name}\(", front)}
     assert used == {"readLife", "lifeSurface", "lifeGo", "protoOpen", "reiseDraw", "lifeTick", "lkvDraw", "lkSide", "lkWin", "nodeN", "evFlow", "nodeId"}, "what the front uses of it is used only when it is here"
     wait = (SRC / "senere.js").read_text("utf-8")
-    assert "jAsked = null;" in wait and '"Reisen kom ikke fram. Last siden på nytt."' in wait
+    assert "jAsked = null;" in wait and '"Bildet kom ikke fram. Last siden på nytt."' in wait
 
 
 def test_the_quality_of_life_leads_only_to_events_that_are_here_and_says_that_ai_tied_them():

@@ -42,7 +42,7 @@ function journey() {
     })
     .catch((e) => {
       jAsked = null;
-      toast("Reisen kom ikke fram. Last siden på nytt.");
+      toast("Bildet kom ikke fram. Last siden på nytt.");
       throw e;
     });
   return jAsked;
@@ -51,7 +51,7 @@ function journey() {
 function journeyWait() {
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
   g.clearRect(0, 0, W, H);
-  write("Henter reisen …", W / 2, H / 2, { al: "center", b: 1 });
+  write("Henter bildet …", W / 2, H / 2, { al: "center", b: 1 });
   if (!jAsked)
     journey().then(paint, () => {
       S.view = Math.max(
