@@ -1040,7 +1040,7 @@
   }
   #reise.whose #rsay {
     inset: 48px 8px auto;
-    font-size: 12px;
+    font-size: var(--t1);
     line-height: 1.25;
   }
   #rtr {
@@ -1236,7 +1236,7 @@
   border: 1px solid #ffd24a;
   border-radius: 9px;
   color: #ffe9a8;
-  font-size: 13.5px;
+  font-size: var(--t2);
 }
 .ppb {
   flex: 1;
