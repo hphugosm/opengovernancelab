@@ -435,14 +435,25 @@ const sexN = (s, k, y) => RP[s][clamp(y - RP.y, 0, RP[s].length - 1)].reduce((n,
     );
   };
 /* The figures that stand in the rooms: one for so many people, in the colour of their part of life. Those who come later than today are at the end of their row. */
+/* People as figures, each for so many. All together they are the whole country: what is left over when each part of life is rounded goes to those who lack most of one. */
+const sharesOf = (V, unit) => {
+  const Q = V.map((v) => v / unit),
+    n = Q.map(Math.floor),
+    left = Math.round(Q.reduce((a, b) => a + b, 0)) - n.reduce((a, b) => a + b, 0);
+  Q.map((q, k) => [q - n[k], k])
+    .sort((a, b) => b[0] - a[0])
+    .slice(0, left)
+    .forEach(([, k]) => n[k]++);
+  return n;
+};
 function figuresAt(y, code, unit) {
-  const L = [];
-  SEG.forEach((_, k) => {
-    const n = Math.round(segN(k, y, code) / unit),
-      old2 = Math.round(segN(k, RP.y, code) / unit);
-    for (let i = 0; i < n; i++) L.push([k, i >= old2]);
-  });
-  return L;
+  const at = (q) =>
+      sharesOf(
+        SEG.map((_, k) => segN(k, q, code)),
+        unit,
+      ),
+    old2 = at(RP.y);
+  return at(y).flatMap((n, k) => Array.from({ length: n }, (_, i) => [k, i >= old2[k]]));
 }
 /* The line of people under the top: the year, and how many there are in each part of life. A press goes to them. */
 function rpeople() {
@@ -485,6 +496,7 @@ function rpeople() {
 function setYr(i) {
   if (!hasFolk() || i < 0 || i >= RYEARS(folkCode()).length) return;
   RV.yr = i;
+  rsay();
   rpeople();
   if (RV.id) rcardNow(1);
   load(1);

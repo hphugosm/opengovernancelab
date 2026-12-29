@@ -696,7 +696,12 @@ function leanBoard() {
     hands = handsGrow(),
     many = R2.filter((r) => r.n).toSorted((a, b) => b.n * b.org - a.n * a.org)[0];
   B.replaceChildren(
-    el("header", {}, el("h2", {}, "Livet som flyt"), el("button", { type: "button", onclick: () => ((RV.lean = 0), leanBoard()) }, "Lukk")),
+    el(
+      "header",
+      {},
+      el("h2", {}, "Livsreisen som flyt"),
+      el("button", { type: "button", onclick: () => ((RV.lean = 0), leanBoard()) }, "Lukk"),
+    ),
     el(
       "div",
       { class: "rfi" },

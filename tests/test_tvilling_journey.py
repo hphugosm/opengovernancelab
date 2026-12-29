@@ -102,3 +102,14 @@ def test_a_life_is_marked_as_thought_up_and_a_later_year_never_borrows_todays_co
     assert "KI har diktet opp personen." in code and "Et tenkt menneske: " in (SRC / "liv-elv.js").read_text("utf-8")
     assert 'was = y === LIFE.y ? "" : ", i dag"' in code
     assert "på det meste, for ikke alle møter alle" in code and "Forslag fra KI. Loven må tillate at de deler." in code
+
+
+def test_the_figures_on_the_square_are_the_whole_country():
+    """Rounded one by one, the seven parts of life could be a figure or two more or fewer than the people there are. The numbers under them are of the same year."""
+    program = _part("reise-folk.js", "const sharesOf = ", "function figuresAt(") + """
+console.log(JSON.stringify([sharesOf([332, 630, 277, 1494, 1935, 675, 285], 25), sharesOf([10, 10, 10], 25), sharesOf([0, 50], 25)]));"""
+    people, few, none = _run(program)
+    assert sum(people) == round(5628 / 25) and all(abs(n - v / 25) < 1 for n, v in zip(people, [332, 630, 277, 1494, 1935, 675, 285]))
+    assert sum(few) == 1 and none == [0, 2]
+    house = (SRC / "reise-hus.js").read_text("utf-8")
+    assert 'figuresAt(yNow(), "", FIGURE)' in house and 'about(segN(k, yNow(), ""))' in house

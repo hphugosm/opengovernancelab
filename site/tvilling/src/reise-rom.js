@@ -4,7 +4,7 @@ const RSTYLE = [
     ["pyr", "Pyramiden"],
     ["rom", "Rommene"],
     ["sky", "Stjernene"],
-    ["liv", "Livet"],
+    ["liv", "Livsreisen"],
   ],
   RCOL = {
     law: "#56c8ff",
@@ -117,7 +117,7 @@ function dotsOf() {
   return (rdots = { key, P, Q, n: F.map((L) => L.length), at: new Map(P.map((p, i) => [p[4], i])), coins: Math.round(out2 / COIN) });
 }
 /* ---- The camera. The eye looks along z. A point behind it is not drawn, and a line is cut where it passes the eye. ---- */
-const cam3 = { x: 0, y: 0, z: 0, a: 0, b: 0, f: 600 };
+const cam3 = { x: 0, y: 0, z: 0, a: 0, b: 0, f: 600, h: 0.5 }; // `h` is how far down on the screen the horizon is
 function eye(x, y, z) {
   const dx = x - cam3.x,
     dy = y - cam3.y,
@@ -130,7 +130,7 @@ function eye(x, y, z) {
     sb = Math.sin(cam3.b);
   return [X, dy * cb - Z * sb, dy * sb + Z * cb];
 }
-const px3 = ([x, y, z]) => [rW / 2 + (x / z) * cam3.f, rH * 0.5 - (y / z) * cam3.f],
+const px3 = ([x, y, z]) => [rW / 2 + (x / z) * cam3.f, rH * cam3.h - (y / z) * cam3.f],
   NEAR = 0.35;
 function poly3(P, fill, stroke, w) {
   const E2 = P.map((p) => eye(...p)),
@@ -193,12 +193,28 @@ function rspr(t, s, col) {
         q.fillText("kr", m, m + s * 0.14);
       }
     } else if (t === "one") {
-      q.fillStyle = col || "#bff5ee";
+      // A head and shoulders that narrow down to the feet, with the light from above
+      const f = q.createLinearGradient(0, 0, 0, s),
+        c2 = col || "#bff5ee";
+      f.addColorStop(0, "#fff");
+      f.addColorStop(0.32, c2);
+      f.addColorStop(1, r_rgba(c2, 0.72));
+      q.fillStyle = f;
       q.beginPath();
-      q.arc(s / 2, s * 0.2, s * 0.15, 0, 7);
+      q.arc(s / 2, s * 0.15, s * 0.125, 0, 7);
       q.fill();
       q.beginPath();
-      q.roundRect(s * 0.28, s * 0.38, s * 0.44, s * 0.6, s * 0.16);
+      q.moveTo(s * 0.26, s * 0.46);
+      q.quadraticCurveTo(s * 0.27, s * 0.32, s * 0.4, s * 0.32);
+      q.lineTo(s * 0.6, s * 0.32);
+      q.quadraticCurveTo(s * 0.73, s * 0.32, s * 0.74, s * 0.46);
+      q.lineTo(s * 0.69, s * 0.62);
+      q.lineTo(s * 0.62, s * 0.64);
+      q.lineTo(s * 0.6, s * 0.96);
+      q.lineTo(s * 0.4, s * 0.96);
+      q.lineTo(s * 0.38, s * 0.64);
+      q.lineTo(s * 0.31, s * 0.62);
+      q.closePath();
       q.fill();
     } else {
       q.fillStyle = RCOL[t];
@@ -312,7 +328,7 @@ function drawPyr() {
       a = (u - s) * 2 * hb - hb,
       j = (hsh(i) - 0.5) * 1.4,
       [x, z] = s === 0 ? [a, hb + j] : s === 1 ? [hb + j, -a] : s === 2 ? [-a, -hb + j] : [-hb + j, a];
-    seen.push(["one", x, flY(4), z, late ? 2.3 : 1.7, SEG[k][4]]);
+    seen.push(["one", x, flY(4), z, 1.9, SEG[k][4]]);
   });
   for (let i = 0; i < D.coins; i++) {
     const a = i * 2.39996,
@@ -448,343 +464,6 @@ function crowd() {
   const u =
     id[0] === "d" ? usesOf(n).sort((a, b) => useN(b[0], RP.y) - useN(a[0], RP.y))[0] : id[0] === "p" ? usesOf(parOf(id)[0])[0] : null;
   return u ? seg2((k, y) => useN(u[0], y, "", k), u[0].many) : seg2((k, y) => segN(k, y), "innbyggere i landet");
-}
-/* ---- The hall. After the chamber of Stortinget: a half circle, with the seats in rows bent round the one who speaks, arches in a wall of columns, and the gallery above
-   where people sit and listen. The card stands where the president's place is, in a frame of gold. Every seat is a tie. ---- */
-const HR = 16, // from the middle to the wall
-  HE = 5.6, // the eye, as one who stands up in the last row
-  HA = 10.4, // the top of the arches
-  hallF = () => Math.min(rW * 0.52, rH * 0.95),
-  hallY = (y, th) => rH / 2 - ((y - HE) / (HR * Math.cos(th))) * hallF(),
-  onWall = (th, y, r = HR) => [Math.sin(th) * r, y, Math.cos(th) * r];
-function drawHall() {
-  const e = 1 - clamp(RV.z, 0, 1),
-    c = RCOL[RV.id ? nodeT(RV.id) : "dep"];
-  cam3.f = hallF();
-  cam3.a = (RV.yaw - (RV.yawT || 0)) * 0.5 + RV.lx * 0.035;
-  cam3.b = RV.ly * 0.02;
-  cam3.x = RV.dx * 0.5;
-  cam3.y = HE;
-  cam3.z = RV.dz * 0.55 - e * 20;
-  const st = 0.07,
-    A0 = -1.26,
-    A1 = 1.26,
-    lamp = (th) => 0.55 + 0.45 * Math.cos(th * 1.1);
-  const bg = rg.createLinearGradient(0, 0, 0, rH);
-  bg.addColorStop(0, "#1a1420");
-  bg.addColorStop(0.6, "#2a1b18");
-  bg.addColorStop(1, "#16090c");
-  rg.fillStyle = bg;
-  rg.fillRect(0, 0, rW, rH);
-  // The roof: ribs that meet in a round window of light
-  for (let th = A0; th <= A1 + 0.01; th += 0.18)
-    poly3([onWall(th, 16.5), [Math.sin(th) * 3, 20.5, Math.cos(th) * 3 + 5]], null, "rgba(240,200,130,.28)", 1.4);
-  poly3(
-    Array.from({ length: 24 }, (_, i) => [Math.sin(i * 0.2618) * 3.4, 20.5, Math.cos(i * 0.2618) * 3.4 + 5]),
-    "rgba(255,240,205,.5)",
-  );
-  // The wall, plank by plank, lit from the middle
-  for (let th = A0; th < A1; th += st) {
-    const k = lamp(th + st / 2),
-      q = (y0, y1, col) => poly3([onWall(th, y0), onWall(th + st * 1.02, y0), onWall(th + st * 1.02, y1), onWall(th, y1)], col);
-    q(0, 11, "rgb(" + [74, 47, 30].map((v) => Math.round(v * (0.55 + 0.6 * k))).join(",") + ")");
-    q(13.6, 16.5, "rgb(" + [58, 40, 34].map((v) => Math.round(v * (0.5 + 0.6 * k))).join(",") + ")");
-    q(11, 13.6, "rgb(" + [28, 20, 24].map((v) => Math.round(v * (0.7 + 0.5 * k))).join(",") + ")");
-  }
-  // The floor, and the red carpet in rings round the middle
-  for (const [r0, r1, col] of [
-    [0.5, 9, "#3a0f17"],
-    [9, 12.6, "#4a141d"],
-    [12.6, 16, "#3a0f17"],
-  ])
-    for (let th = A0; th < A1; th += st * 2)
-      poly3([onWall(th, 0, r0), onWall(th + st * 2, 0, r0), onWall(th + st * 2, 0, r1), onWall(th, 0, r1)], col);
-  // The arches: each type its own, with its light on the floor before it
-  for (const d of RV.doors || []) {
-    const C2 = RCOL[d.t],
-      m = (d.a0 + d.a1) / 2,
-      w = (d.a1 - d.a0) / 2,
-      arch = (g, r = HR - 0.05) => {
-        const P = [onWall(m - w - g, 0, r)];
-        for (let i = 0; i <= 14; i++) {
-          const t = Math.PI - (i / 14) * Math.PI;
-          P.push(onWall(m + Math.cos(t) * (w + g), HA - 1.5 + Math.sin(t) * (1.5 + g * 9), r));
-        }
-        P.push(onWall(m + w + g, 0, r));
-        return P;
-      },
-      on = RV.hot >= 0 && RV.nb[RV.hot] && nodeT(RV.nb[RV.hot].id) === d.t;
-    poly3(arch(0.022), "#c99b4a");
-    poly3(arch(0), "#0b1022");
-    poly3(arch(0), r_rgba(C2, on ? 0.42 : 0.24), r_rgba(C2, 0.95), on ? 3.4 : 1.8);
-    poly3(
-      [onWall(m - w, 0.02), onWall(m + w, 0.02), onWall(m + w * 1.4, 0.02, 9.4), onWall(m - w * 1.4, 0.02, 9.4)],
-      r_rgba(C2, on ? 0.3 : 0.16),
-    );
-  }
-  // Columns between them
-  const ends = [...new Set((RV.doors || []).flatMap((d) => [d.a0 - 0.035, d.a1 + 0.035]).map((x) => x.toFixed(3)))].map(Number);
-  for (const th of ends) {
-    const k = lamp(th);
-    for (const [g, v] of [
-      [0.02, 0.62],
-      [0.013, 1],
-      [0.005, 1.25],
-    ])
-      poly3(
-        [onWall(th - g, 0, HR - 0.3), onWall(th + g, 0, HR - 0.3), onWall(th + g, 11, HR - 0.3), onWall(th - g, 11, HR - 0.3)],
-        "rgb(" + [150, 128, 104].map((x) => Math.min(255, Math.round(x * v * (0.5 + 0.55 * k)))).join(",") + ")",
-      );
-    poly3(
-      [
-        onWall(th - 0.032, 10.5, HR - 0.4),
-        onWall(th + 0.032, 10.5, HR - 0.4),
-        onWall(th + 0.032, 11.1, HR - 0.4),
-        onWall(th - 0.032, 11.1, HR - 0.4),
-      ],
-      "#d8ab57",
-    );
-  }
-  // The gallery and those who sit there
-  const K = RV.crowd;
-  if (K?.t === "one") {
-    const L = K.L(RV.yf),
-      row = 3,
-      per = Math.ceil(L.length / row),
-      sz = Math.min(1.5, (2.05 * HR) / Math.max(per, 26));
-    for (let r = row - 1; r >= 0; r--)
-      for (let i = r; i < L.length; i += row) {
-        const th = (((i - r) / row + 0.5) / per - 0.5) * 2.05 + (r % 2 ? 0.01 : 0);
-        sprite3("one", ...onWall(th, 11.35 + r * 0.55, HR + r * 0.7), L[i][1] ? sz * 1.22 : sz, L[i][0]);
-      }
-  }
-  for (let th = A0; th < A1; th += st) {
-    poly3(
-      [
-        onWall(th, 11, HR - 0.2),
-        onWall(th + st * 1.02, 11, HR - 0.2),
-        onWall(th + st * 1.02, 11.75, HR - 0.2),
-        onWall(th, 11.75, HR - 0.2),
-      ],
-      "rgba(92,58,36,.96)",
-    );
-    poly3([onWall(th, 11.75, HR - 0.2), onWall(th + st, 11.75, HR - 0.2)], null, "#d8ab57", 2);
-    poly3([onWall(th, 11, HR - 0.2), onWall(th + st, 11, HR - 0.2)], null, "#a8803b", 1.4);
-  }
-  if (K?.t === "mon")
-    for (let i = K.n - 1; i >= 0; i--) {
-      const r = 9.6 + (i % 5) * 0.62,
-        th = ((Math.floor(i / 5) + 0.5) / Math.ceil(K.n / 5) - 0.5) * 1.7;
-      sprite3("mon", ...onWall(th, 0.1 + (hsh(i) > 0.6 ? 0.5 : 0), r), 0.95);
-    }
-  // The seats, one for each tie, in the colours of the types and in the order of the arches
-  const T = RV.seats || [];
-  if (T.length && e < 0.6 && K?.t !== "mon") {
-    const rows = [13.4, 12, 10.6, 9.2],
-      len = rows.reduce((a, r) => a + r, 0);
-    let i = 0;
-    for (const r of rows) {
-      const n = Math.round((T.length * r) / len) || 1;
-      for (let j = 0; j < n && i < T.length; j++, i++) {
-        const th = ((j + 0.5) / n - 0.5) * 1.95,
-          c2 = RCOL[T[Math.min(T.length - 1, Math.floor(((j + 0.5) / n) * T.length))]];
-        seat(th, r, Math.min(0.42, (1.95 * r) / n / 2.5), c2);
-      }
-    }
-  }
-  // The colour of the node itself lies in the air round it
-  const g3 = rg.createRadialGradient(rW / 2, rH / 2, 30, rW / 2, rH / 2, Math.max(rW, rH) * 0.42);
-  g3.addColorStop(0, r_rgba(c, 0.34));
-  g3.addColorStop(1, r_rgba(c, 0));
-  rg.fillStyle = g3;
-  rg.fillRect(0, 0, rW, rH);
-}
-function seat(th, r, w, col) {
-  const a = onWall(th, 0, r),
-    c = Math.cos(th),
-    s = Math.sin(th),
-    P = (dx, y, dz = 0) => [a[0] + dx * c + dz * s, y, a[2] - dx * s + dz * c];
-  poly3([P(-w, 0.45, -0.35), P(w, 0.45, -0.35), P(w, 0.45, 0.35), P(-w, 0.45, 0.35)], "#6d1622");
-  poly3([P(-w, 0.45, -0.35), P(w, 0.45, -0.35), P(w * 0.92, 1.35, -0.45), P(-w * 0.92, 1.35, -0.45)], "#8d1f2d", r_rgba(col, 0.95), 1.4);
-  poly3([P(-w * 0.92, 1.18, -0.46), P(w * 0.92, 1.18, -0.46), P(w * 0.92, 1.38, -0.46), P(-w * 0.92, 1.38, -0.46)], col);
-}
-/* ---- From outside: the house on Løvebakken. The round part with its nine arches and nine tall windows, a wing to each side, a lion on each side of the way up, and the
-   people on the square before it. ---- */
-function drawHouse() {
-  const e = 1 - clamp(RV.z / 0.55, 0, 1),
-    D = dotsOf();
-  cam3.f = Math.min(rW * 0.62, rH * 1.05) * 1.25;
-  cam3.a = RV.lx * 0.05;
-  cam3.b = RV.ly * 0.03 - 0.02;
-  cam3.x = -RV.lx * 6;
-  cam3.y = 9.5;
-  cam3.z = -62 * e - 12 * (1 - e);
-  const br = (k) => "rgb(" + [196, 154, 84].map((v) => Math.round(v * k)).join(",") + ")",
-    R = 12,
-    Z = 6,
-    on = (th, y, r = R) => [Math.sin(th) * r, y, Z - Math.cos(th) * r],
-    present = [...new Set((RV.direct || []).map((x) => nodeT(x.id)))],
-    box = (x0, x1, y0, y1, z, col, line) =>
-      poly3(
-        [
-          [x0, y0, z],
-          [x1, y0, z],
-          [x1, y1, z],
-          [x0, y1, z],
-        ],
-        col,
-        line,
-      );
-  // The square, and the light on it
-  poly3(
-    [
-      [-90, 0, -40],
-      [90, 0, -40],
-      [90, 0, 30],
-      [-90, 0, 30],
-    ],
-    "#101a30",
-  );
-  for (let x = -60; x <= 60; x += 6)
-    poly3(
-      [
-        [x, 0.01, -40],
-        [x * 0.7, 0.01, 0],
-      ],
-      null,
-      "rgba(150,180,230,.1)",
-      1,
-    );
-  // The wings: three floors of windows
-  for (const s of [-1, 1]) {
-    box(Math.min(s * 9, s * 34), Math.max(s * 9, s * 34), 1.6, 17, 8, br(0.52));
-    box(Math.min(s * 26, s * 34), Math.max(s * 26, s * 34), 1.6, 18.4, 5, br(0.6));
-    box(Math.min(s * 9, s * 34), Math.max(s * 9, s * 34), 0, 1.6, 4.9, "#6d7280");
-    for (let f = 0; f < 3; f++)
-      for (let i = 0; i < 6; i++) {
-        const x = s * (13.6 + i * 3.7),
-          z = i > 3 ? 4.95 : 7.95,
-          y = 3 + f * 4.8,
-          P = [[x - 0.8, y, z]];
-        for (let q = 0; q <= 6; q++) P.push([x - Math.cos((q / 6) * Math.PI) * 0.8, y + 2.2 + Math.sin((q / 6) * Math.PI) * 0.8, z]);
-        P.push([x + 0.8, y, z]);
-        poly3(P, hsh(i + f * 7 + s) > 0.35 ? "rgba(255,216,140,.62)" : "rgba(40,48,74,.9)", "rgba(255,235,190,.4)");
-      }
-  }
-  // The round part
-  for (let th = -1.5; th < 1.5; th += 0.06) {
-    const k = 0.62 + 0.5 * Math.cos(th - 0.25);
-    poly3([on(th, 1.8), on(th + 0.062, 1.8), on(th + 0.062, 20), on(th, 20)], br(k));
-    poly3(
-      [on(th, 0), on(th + 0.062, 0), on(th + 0.062, 1.8), on(th, 1.8)],
-      "rgb(" + [120, 126, 140].map((v) => Math.round(v * k)).join(",") + ")",
-    );
-    for (const y of [9.4, 19.4])
-      poly3(
-        [on(th, y, R + 0.3), on(th + 0.062, y, R + 0.3), on(th + 0.062, y + 0.7, R + 0.3), on(th, y + 0.7, R + 0.3)],
-        "rgb(" + [214, 204, 186].map((v) => Math.round(v * k)).join(",") + ")",
-      );
-  }
-  const roof = Array.from({ length: 25 }, (_, i) => on(-1.5 + i * 0.125, 20.1));
-  poly3([...roof, [0, 25.5, Z]], "#39465e", "rgba(200,220,255,.3)");
-  for (let i = 0; i < 9; i++) {
-    const th = (i - 4) * 0.29,
-      t = present[i % Math.max(1, present.length)],
-      col = present.length ? RCOL[t] : "#ffd88c",
-      win = (y0, y1, w) => {
-        const P = [on(th - w, y0, R + 0.05)];
-        for (let q = 0; q <= 8; q++) P.push(on(th - Math.cos((q / 8) * Math.PI) * w, y1 + Math.sin((q / 8) * Math.PI) * 1.1, R + 0.05));
-        P.push(on(th + w, y0, R + 0.05));
-        return P;
-      };
-    poly3(win(1.8, 6.6, 0.095), "#ffd88c", "#f5e6c4", 1.6);
-    poly3(win(1.8, 6.6, 0.095), r_rgba(col, 0.45));
-    poly3(win(11, 16.4, 0.095), r_rgba(col, 0.85), "#f5e6c4", 1.6);
-    poly3([on(th, 11, R + 0.08), on(th, 17.4, R + 0.08)], null, "rgba(20,28,50,.6)", 1.2);
-  }
-  poly3(
-    [
-      [0, 25.5, Z],
-      [0, 30, Z],
-    ],
-    null,
-    "#dfe7f5",
-    1.6,
-  );
-  // A flag, in its three colours
-  const fl = (x0, x1, y0, y1, col) =>
-    poly3(
-      [
-        [x0, y0, Z],
-        [x1, y0, Z],
-        [x1, y1, Z],
-        [x0, y1, Z],
-      ],
-      col,
-    );
-  fl(0, 3.2, 27.7, 30, "#ba0c2f");
-  fl(0.9, 1.6, 27.7, 30, "#fff");
-  fl(0, 3.2, 28.55, 29.15, "#fff");
-  fl(1.08, 1.42, 27.7, 30, "#00205b");
-  fl(0, 3.2, 28.7, 29, "#00205b");
-  // The way up, and the lions
-  for (const s of [-1, 1]) {
-    poly3(
-      [
-        [s * 4, 0, -14],
-        [s * 9, 0, -14],
-        [s * 15, 1.8, -3],
-        [s * 11, 1.8, -5],
-      ],
-      "#7d8494",
-    );
-    lion(s * 11.5, -15, s);
-  }
-  if (hasFolk()) {
-    const L = figuresAt(RV.yf, "", FIGURE);
-    L.map(([k, late], i) => {
-      const u = i / L.length,
-        x = (u - 0.5) * 78 + (hsh(i + 0.3) - 0.5) * 3,
-        z = -17 - hsh(i) * 15;
-      return ["one", x, 0, z, late ? 2.7 : 2, SEG[k][4]];
-    })
-      .sort((a, b) => b[3] - a[3])
-      .forEach((q) => sprite3(...q));
-  }
-  if (!D.P.length) return;
-}
-function lion(x, z, s) {
-  const e = eye(x, 0, z);
-  if (e[2] < 2) return;
-  const [a, b] = px3(e),
-    u = cam3.f / e[2];
-  rg.save();
-  rg.translate(a, b);
-  rg.scale(u * -s, u);
-  rg.fillStyle = "#8b92a3";
-  rg.fillRect(-2.1, -1.7, 4.2, 1.7);
-  rg.fillStyle = "#c9ced9";
-  rg.beginPath(); // lying, with the head up
-  rg.ellipse(0.2, -2.4, 1.8, 0.75, 0, 0, 7);
-  rg.fill();
-  rg.beginPath();
-  rg.arc(-1.35, -3.45, 0.95, 0, 7);
-  rg.fill();
-  rg.fillStyle = "#e6e9f0";
-  rg.beginPath();
-  rg.arc(-1.55, -3.4, 0.55, 0, 7);
-  rg.fill();
-  rg.fillRect(-2.3, -2.1, 1.9, 0.42);
-  rg.fillStyle = "#4b5468";
-  rg.fillRect(-1.85, -3.6, 0.14, 0.14);
-  rg.fillRect(-1.45, -3.6, 0.14, 0.14);
-  rg.strokeStyle = "#c9ced9";
-  rg.lineWidth = 0.22;
-  rg.beginPath();
-  rg.moveTo(1.8, -2.3);
-  rg.quadraticCurveTo(2.7, -2.6, 2.4, -3.5);
-  rg.stroke();
-  rg.restore();
 }
 function drawSky() {
   const D = dotsOf(),
@@ -1247,6 +926,7 @@ function rdraw(now) {
     rsay();
     around();
   }
+  cam3.h = 0.5;
   rg.setTransform(d, 0, 0, d, 0, 0);
   const s = rg.createLinearGradient(0, 0, 0, rH);
   s.addColorStop(0, "#0b1c38");
@@ -1278,7 +958,7 @@ function rdraw(now) {
     ? drawPyr()
     : RV.style === "rom"
       ? RV.z < 0.55
-        ? drawHouse()
+        ? drawHouse(now)
         : drawHall()
       : RV.style === "liv"
         ? drawLiv(now, dt)
@@ -1495,12 +1175,21 @@ function rsay() {
     L.push(RV.direct.length > 260 ? "Hver stol er om lag " + Math.ceil(RV.direct.length / 200) + " koblinger" : "Hver stol er en kobling");
   if (rom2 && RV.id && RV.crowd) L.push(RV.crowd.w);
   else if (hasFolk() && !liv2)
-    L.push(RV.style === "sky" ? "Melkeveien er menneskene, ett punkt for " + nf(STARP) : "Hver figur er " + nf(FIGURE) + " innbyggere");
+    L.push(
+      RV.style === "sky"
+        ? "Melkeveien er menneskene, ett punkt for " + nf(STARP)
+        : "Hver figur er " +
+            nf(FIGURE) +
+            " innbyggere, og de " +
+            nf(figuresAt(yNow(), "", FIGURE).length) +
+            " figurene er alle som bor i landet" +
+            (RV.yr ? " i " + yNow() : ""),
+    );
   if (RV.style === "pyr" && D?.coins) L.push("Hver mynt er " + COIN + " mrd. kr statlige utgifter");
   if (RV.nb.some((x) => x.ki) && RV.id) L.push("Stiplet: KI har koblet dem");
   $("rfs").textContent = $("app").matches(".full") ? "Avslutt fullskjerm" : "Fullskjerm";
   $("rsay").hidden = rH < 620 || !!RV.walk;
-  $("rhl").hidden = liv2 && rW < 1380;
+  $("rhl").hidden = rW < (liv2 ? 1380 : 1120);
   R0().classList.toggle("low", rH < 560);
   R0().classList.toggle("nar", rW < 1420);
   $("rsay").textContent = L.map((x) => x + ".").join(" ");
@@ -1724,9 +1413,9 @@ function rbuild() {
     el("div", { id: "rpo", role: "group", "aria-label": "Slag av koblinger" }),
     el("div", { id: "rpp", role: "group", "aria-label": "Menneskene", hidden: true }),
     el("div", { id: "rper", role: "group", "aria-label": "Sju tenkte mennesker", hidden: true }),
-    el("section", { id: "rlean", "aria-label": "Livet som flyt", hidden: true }),
+    el("section", { id: "rlean", "aria-label": "Livsreisen som flyt", hidden: true }),
     el("div", { id: "rwk", role: "group", "aria-label": "Følg ett menneske", hidden: true }),
-    el("button", { type: "button", id: "rlb", hidden: true, onclick: () => ((RV.lean = 1), leanBoard()) }, "Se livet som flyt"),
+    el("button", { type: "button", id: "rlb", hidden: true, onclick: () => ((RV.lean = 1), leanBoard()) }, "Livsreisen som flyt"),
     el("div", { id: "rnb", role: "group", "aria-label": "Veier videre" }),
     el("article", { id: "rcard", "aria-labelledby": "rh", "aria-live": "polite", hidden: true }),
     el("nav", { id: "rtr", "aria-label": "Veien du har gått" }),

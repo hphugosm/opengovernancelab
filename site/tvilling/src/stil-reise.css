@@ -718,17 +718,16 @@
 }
 /* In the hall the card hangs as the picture does behind the president: in a frame of gold */
 #reise[data-style="rom"] #rcard {
-  border: 5px solid #c99b4a;
-  border-radius: 6px;
-  outline: 1.5px solid #6e4d18;
-  outline-offset: -8px;
+  border: 1.5px solid #ecd3a0;
+  border-radius: 14px;
+  outline: 1px solid rgb(236 211 160 / 0.32);
+  outline-offset: 5px;
   box-shadow:
-    0 0 0 2px #6e4d18,
-    0 0 60px color-mix(in srgb, var(--c) 34%, transparent),
-    0 24px 60px rgb(0 0 0 / 0.6);
+    0 0 70px color-mix(in srgb, var(--c) 32%, transparent),
+    0 24px 60px rgb(0 0 0 / 0.55);
 }
 #reise[data-style="rom"] .rn {
-  background: rgb(12 14 30 / 0.9);
+  background: rgb(8 18 38 / 0.92);
 }
 /* The river of a life */
 #reise[data-style="liv"][data-out="1"] .rn {
