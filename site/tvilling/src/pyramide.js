@@ -228,18 +228,24 @@ function coneMoney(cx, half, top, sm, y0, y1) {
           b4 = before(x, k) > 0 ? before(x, k) : null,
           now = mrd(x.a[k]),
           t2 = b4 ? mrd(b4) + " → " + now + " mrd." + pctW(b4, x.a[k]) : now + " mrd." + (x.cut?.[0] === yy4 ? " " + x.cut[1] : ""),
+          // A figure is never cut: what does not fit is left out whole
+          fit = (z) => {
+            g.font = "400 " + z + "px system-ui,sans-serif";
+            const free = side === "in" ? X - 6 : W - X - 6;
+            return [t2, now + " mrd." + (b4 ? pctW(b4, x.a[k]) : ""), now + " mrd.", now].find((t) => g.measureText(t).width <= free) || "";
+          },
           pc = nf(p * 100, 1) + " % av alt",
           nm = (yy4 < 2023 && THEN[x.name]) || x.name;
         if (side === "in" && room > 56)
           labels.push(
             { t: nm, x: X, y: m - 13, al, b: 1, z: 14 },
-            { t: t2, x: X, y: m + 5, al, z: 13 },
+            { t: fit(13), x: X, y: m + 5, al, z: 13 },
             { t: pc, x: X, y: m + 22, al, z: 13, soft: 1 },
           );
         else if (slot >= 28) {
-          labels.push({ t: nm, x: X, y: m - 1.5, al, b: 1, z: 13, w: lw - 10 }, { t: t2, x: X, y: m + 13, al, z: 12 });
+          labels.push({ t: nm, x: X, y: m - 1.5, al, b: 1, z: 13, w: lw - 10 }, { t: fit(12), x: X, y: m + 13, al, z: 12 });
           g.font = "400 12px system-ui,sans-serif";
-          const tw = g.measureText(t2).width;
+          const tw = g.measureText(fit(12)).width;
           if (side === "out" && tw + 90 < lw) labels.push({ t: pc, x: X + tw + 10, y: m + 13, al, z: 12, soft: 1 });
         } else {
           const s2 = b4 ? now + pctW(b4, x.a[k]) : now;
@@ -367,6 +373,13 @@ function coneKey() {
     k = n.join();
   if (coneKey.k === k && $("say").querySelector(".ck3")) return;
   coneKey.k = k;
+  // While it plays only the numbers change: the mark beside them is a button, and one who has reached it stays there
+  const L = $("say").querySelectorAll(".ck3 b");
+  if (L.length === n.length && coneKey.id === A.id) {
+    L.forEach((b, i) => (b.textContent = n[i]));
+    return;
+  }
+  coneKey.id = A.id;
   $("say").replaceChildren(
     el("b", {}, "Norge i ett bilde"),
     ribs.length
@@ -384,7 +397,8 @@ function coneKey() {
             /^(law|reg)$/.test(t.c) ? { class: "pg", style: "color:" + C[t.c] } : { style: "background:" + C[t.c] },
             /^(law|reg)$/.test(t.c) ? "§" : null,
           ),
-          n[i] + " " + t.n,
+          el("b", {}, n[i]),
+          " " + t.n,
         ),
       ),
     ),

@@ -407,6 +407,7 @@ function mark() {
   next();
   sign2($("play"), playing ? "pause" : "play", playing ? "Pause" : S.t < S.to && S.t > S.from ? "Fortsett" : "Spill av");
   const n = vis.reduce((n, r) => n + (lit(r) && !r.still ? 1 : 0), 0);
+  $("now").setAttribute("aria-live", playing ? "off" : "polite"); // not three times a second in the ear of the one who listens
   $("now").replaceChildren(
     el("b", {}, A.measures ? A.yr(S.t) : A.yearly ? iso(S.t).slice(0, 4) : say(S.t)),
     A.clk === "work"

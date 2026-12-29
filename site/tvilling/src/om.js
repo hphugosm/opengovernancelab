@@ -972,6 +972,7 @@ function setDay() {
       }),
     ),
   );
+  $("betam").onclick = () => omOpen();
   setDay();
   HOME = KS.rows.some((r) => r.id === store.home) ? store.home : "";
   if (store.tid) openTime(true);
