@@ -19,7 +19,7 @@ def _file(name: str) -> str:
 
 
 FRAME = """
-const DATA = { services: [["A", 0, 0, 0, "plass"], ["B", 0, 0, 0, "stat-pass"]], docs: [["Loven", 0, 3], ["Forskriften", 1, 4]] },
+const EN = false, DATA = { services: [["A", 0, 0, 0, "plass"], ["B", 0, 0, 0, "stat-pass"]], docs: [["Loven", 0, 3], ["Forskriften", 1, 4]] },
   LIV = [{ id: "bhg", at: "begynner-i-barnehagen", w: "Begynner i barnehagen", d: 1 }], FULL = {}, WT2 = {}, WD = { demo: { d: { t: "Lavere pris", g: ["Et hull"], q: ["Et spørsmål"] } } },
   YA = 0, TODAY = 1, LDAY = "", OPUS = "", nf = String, about = String, low = (w) => w, lawN2 = (w) => w,
   evFlow = () => ({ K: [0], law: [0], err: [0] }), burden = () => ({ forms: 4, co: 1, again: 3, twice: 2, sum: 8 }), evN = () => 10, fixAt = () => ["Riktig pris", "Slik"],

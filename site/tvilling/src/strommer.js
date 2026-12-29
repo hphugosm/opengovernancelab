@@ -196,7 +196,8 @@ function sixSurfaces() {
     id: "feil",
     name: "Feil",
     title: "Hvor er det feil i lover og regler, og hvordan kan de rettes?",
-    about: "Hver prikk er et sted der KI mener det kan være en feil. Ingen har kontrollert dem. Trykk på en for å se ordene, hva KI mener er galt, og et forslag til retting.",
+    about:
+      "Hver prikk er et sted der KI mener det kan være en feil. Ingen har kontrollert dem. Trykk på en for å se ordene, hva KI mener er galt, og et forslag til retting.",
     src: "Ordene er hentet fra Lovdata og utgiverne. KI har pekt på de mulige feilene og skrevet forslagene. Ingen jurist har sett på dem.",
     rows: faults,
     // Every row is a fault KI believes it has found, so what the actions count is KI's and is never shown under "Fakta" (issue #1314).
@@ -223,11 +224,11 @@ function sixSurfaces() {
     ],
     group: (r) => (S && A.views[S.view][1] === "bars" ? depName(r.dep) : TY[r.kind][0]),
     facts: (r) => [
-      ["Slik står det", el("q", {}, r.q)],
+      ["Slik står det", el("q", { lang: langOf(r.q) }, r.q)],
       ["Hva er galt", r.wrong],
       ["Hvorfor det betyr noe", r.why],
       ["Forslag til retting", r.fix],
-      ...(r.b ? [["Ny tekst", el("q", {}, r.b)]] : []),
+      ...(r.b ? [["Ny tekst", el("q", { lang: langOf(r.b) }, r.b)]] : []),
       ["Ansvarlig", depName(r.dep)],
     ],
     lists: (r) => (r.doc ? [["Regelen", [r.doc]]] : []),
@@ -342,9 +343,9 @@ function sixSurfaces() {
     ],
     group: (r) => depName(r.dep),
     facts: (r) => [
-      ["Slik står det", el("q", {}, r.q)],
+      ["Slik står det", el("q", { lang: langOf(r.q) }, r.q)],
       ["Hva saken er", r.eff],
-      ...(r.b ? [["Forslag", el("q", {}, r.b)]] : [["Hva den verner", r.prot]]),
+      ...(r.b ? [["Forslag", el("q", { lang: langOf(r.b) }, r.b)]] : [["Hva den verner", r.prot]]),
     ],
     lists: (r) => (r.doc ? [["Regelen", [r.doc]]] : []),
     mark: [

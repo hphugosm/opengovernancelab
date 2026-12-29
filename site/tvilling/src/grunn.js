@@ -2,9 +2,11 @@
    value in the data, or a name in the code. */
 const EN = false,
   WORDS = {};
+const DRAFT = {}, // the English drafts of whole texts of law that stand outside a law (e-data.json)
+  ASIS = new Set(); // names made of a law's own words, for the pictures: they are never changed
 const LOC = EN ? "en-GB" : "nb-NO";
 const asShown = (t) => {
-  if (!EN || typeof t !== "string") return t;
+  if (!EN || typeof t !== "string" || (ASIS.has(t) && !Object.hasOwn(DRAFT, t.trim()))) return t;
   const k = t.trim(),
     one = (s) => (Object.hasOwn(WORDS, s) ? WORDS[s] : /\p{L}/u.test(s) ? null : s);
   if (!k) return t;
@@ -18,6 +20,10 @@ const asShown = (t) => {
   }
   return to == null || to === k ? t : t.replace(k, () => to);
 };
+/* The law's words are the law's. On the English page they are marked as Norwegian, and nothing in them is changed (sprak.js), unless the whole text has a draft:
+   langOf for a text that stands alone, langIn for the section or the heading of a law that holds it (vindu.js, inEnglish). */
+const langOf = (t) => (EN && !Object.hasOwn(DRAFT, (t || "").trim()) ? "nb" : null),
+  langIn = (s) => (EN && !s?.no ? "nb" : null);
 const $ = (i) => document.getElementById(i),
   el = (t, a = {}, ...k) => {
     const e = document.createElement(t);

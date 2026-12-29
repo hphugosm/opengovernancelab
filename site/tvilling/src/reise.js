@@ -170,8 +170,10 @@ function nodeN(id) {
       return lawN2(DATA.docs[+n][0]);
     case "p": {
       const [i, j] = parOf(id),
-        s = secN(i, j);
-      return parN(s?.[0] ?? "") + (s?.[1] ? " " + s[1] : "");
+        s = secN(i, j),
+        n2 = parN(s?.[0] ?? "") + (s?.[1] ? " " + s[1] : "");
+      if (langIn(s)) ASIS.add(n2);
+      return n2;
     }
     case "h":
       return LIV[+n].w;
@@ -529,21 +531,22 @@ const some = (n) => (n ? nf(n) : null),
     return Array.from({ length: 10 }, (_, i) => [String(y1 - 9 + i), hits.filter((h) => h <= TODAY && yearOf(h) === y1 - 9 + i).length]);
   },
   /* The beginning of a text, whole paragraphs until there is enough to say what it is about */
-  start3 = (t) => {
+  start3 = (t, s) => {
     const L = (t || "").split("\n");
     let n = 1;
     while (n < L.length && L.slice(0, n).join("").length < 160) n++;
-    return prose(L.slice(0, n).join("\n"));
+    return prose(L.slice(0, n).join("\n"), s);
   },
-  prose = (t) => (t || "").split("\n").map((p) => el("p", {}, p));
+  /* s: the section the text is from */
+  prose = (t, s) => (t || "").split("\n").map((p) => el("p", { lang: langIn(s) }, p));
 function lawText(i, F) {
   return F.s.map((s, j) =>
     el(
       "section",
       {},
-      s[4] !== F.s[j - 1]?.[4] && F.c[s[4]] ? el("h3", {}, F.c[s[4]][1]) : null,
-      el("h4", {}, rgo("p" + i + "." + j, parN(s[0]) + (s[1] ? " " + s[1] : ""))),
-      prose(s[2]),
+      s[4] !== F.s[j - 1]?.[4] && F.c[s[4]] ? el("h3", { lang: langIn(F.c[s[4]]) }, F.c[s[4]][1]) : null,
+      el("h4", { lang: langIn(s) }, rgo("p" + i + "." + j, parN(s[0]) + (s[1] ? " " + s[1] : ""))),
+      prose(s[2], s),
     ),
   );
 }
@@ -561,7 +564,7 @@ function tiles(i, F) {
       el(
         "div",
         { class: "rch" },
-        by.size > 1 ? el("b", {}, F.c[k]?.[1] || "") : null,
+        by.size > 1 ? el("b", { lang: langIn(F.c[k]) }, F.c[k]?.[1] || "") : null,
         el(
           "div",
           {},
@@ -571,6 +574,7 @@ function tiles(i, F) {
               {
                 type: "button",
                 "data-go": "p" + i + "." + j,
+                lang: langIn(F.s[j]),
                 title: parN(F.s[j][0]) + " " + (F.s[j][1] || ""),
                 style: "--h:" + Math.round(Math.sqrt((c.get(j) || 0) / top) * 100) + "%",
                 onclick: () => ride("p" + i + "." + j),
@@ -611,7 +615,9 @@ async function tell(id, lev) {
         f,
         lawChain(n, dn, F),
         usesOf(n).length ? kib(HOWF) : G2.post.has(n) ? kib("KI har koblet loven til posten på budsjettet.") : null,
-        aim ? el("blockquote", {}, start3(aim[2]), el("small", {}, parN(aim[0]) + (aim[1] ? " " + aim[1] : ""))) : null,
+        aim
+          ? el("blockquote", {}, start3(aim[2], aim), el("small", { lang: langIn(aim) }, parN(aim[0]) + (aim[1] ? " " + aim[1] : "")))
+          : null,
         el("p", { class: "rl" }, depName(d[2]), r.changed != null ? ". Sist endret " + say(r.changed) + "." : "."),
         r.hits.length ? el("div", {}, el("small", {}, "Endringer per år"), r_cols2(years10(r.hits))) : null,
         F?.k.length
@@ -653,13 +659,18 @@ async function tell(id, lev) {
             : null,
         ],
       ]),
-      L2 = el("p", { class: "rl" }, rgo("d" + i, lawN2(DATA.docs[i][0])), s[4] != null && F.c[s[4]] ? ", " + F.c[s[4]][1] : "");
+      L2 = el(
+        "p",
+        { class: "rl" },
+        rgo("d" + i, lawN2(DATA.docs[i][0])),
+        s[4] != null && F.c[s[4]] ? el("span", { lang: langIn(F.c[s[4]]) }, ", " + F.c[s[4]][1]) : "",
+      );
     if (lev === 1) return [L2, f];
-    if (lev === 2) return [L2, f, el("blockquote", {}, start3(s[2]))];
-    if (lev === 3) return [L2, el("div", { class: "rtx" }, prose(s[2]))];
+    if (lev === 2) return [L2, f, el("blockquote", {}, start3(s[2], s))];
+    if (lev === 3) return [L2, el("div", { class: "rtx" }, prose(s[2], s))];
     return [
       L2,
-      el("div", { class: "rtx" }, prose(s[2])),
+      el("div", { class: "rtx" }, prose(s[2], s)),
       s.no ? el("div", { lang: "nb" }, el("h4", { lang: "en" }, "The Norwegian text, the one that applies"), prose(s.no[1])) : null,
       s[6]?.length
         ? el(
@@ -669,7 +680,7 @@ async function tell(id, lev) {
             el(
               "ul",
               {},
-              s[6].map((x) => el("li", {}, x)),
+              s[6].map((x) => el("li", { lang: langOf(x) }, x)),
             ),
           )
         : null,
@@ -707,7 +718,7 @@ async function tell(id, lev) {
           el(
             "blockquote",
             {},
-            el("p", {}, w),
+            el("p", { lang: langOf(w) }, w),
             P2?.[0] ? el("small", {}, rgo("d" + docOf(P2[0][0]), lawN2(P2[0][4] || "") + " " + parN(P2[0][1]))) : null,
           ),
         ),
@@ -869,7 +880,7 @@ async function tell(id, lev) {
     return [
       ki,
       r.wrong ? el("p", { class: "big" }, r.wrong) : null,
-      lev > 1 && r.q ? el("blockquote", {}, r.q) : null,
+      lev > 1 && r.q ? el("blockquote", { lang: langOf(r.q) }, r.q) : null,
       lev > 1 && r.why ? el("p", {}, el("b", {}, "Hvorfor det betyr noe: "), r.why) : null,
       lev > 2 && r.fix ? el("p", {}, el("b", {}, "Forslag: "), r.fix) : null,
     ];

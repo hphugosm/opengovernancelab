@@ -2,7 +2,8 @@
    come, and what is missing before somebody can decide. It is made from what the twin has already: the proposals for the events of a life, the errors in the rules, the texts
    from Lovlab, the prototypes that run from end to end, and what AI thinks is worth looking into on each surface. Nothing is counted twice, and no gain is said in kroner,
    for nobody has measured it. ---- */
-const IMPK = [
+const fixLang = (r) => (r.imp === "lab" ? langOf(r.fix) : null), // the proposal is then a text of law
+  IMPK = [
     ["Innbygger", "sol"],
     ["Lov", "law"],
     ["Tjeneste", "svc"],
@@ -142,6 +143,7 @@ function impRows() {
   }
   surf("lovlab").rows.forEach((l) => {
     if (l.kind !== 0) return;
+    if (EN && l.b) ASIS.add(l.b); // in the table too, the proposed words stand as they are written
     const d = l.doc?.i;
     put("lab", {
       name: "Endre " + l.name,
@@ -338,7 +340,7 @@ function impSurface() {
         ["Type", IMPT[r.imp][0]],
         ["Modenhet", STEPS[r.step][0] + ". " + STEPS[r.step][1]],
         ["Hva KI mener er galt", r.wrong],
-        ["Forslaget", r.fix],
+        ["Forslaget", r.fix && el("span", { lang: fixLang(r) }, r.fix)],
         r.n ? ["Gjelder", about(r.n) + " mennesker i året"] : [],
         r.year ? ["I dag", "opptil " + about(r.year) + " steg i året"] : [],
         ["Digdir", r.sign],
@@ -654,7 +656,7 @@ WT2.forb = async (x) => {
           el("h3", {}, "Hva KI mener er galt"),
           el("p", {}, r.wrong),
           r.fix ? el("h3", {}, "Forslaget") : null,
-          r.fix ? el("p", {}, r.fix) : null,
+          r.fix ? el("p", { lang: fixLang(r) }, r.fix) : null,
           i != null ? el("h3", {}, "For én person, på det meste") : null,
           i != null ? el("div", { class: "dkb" }, beforeAfter(i)) : null,
           el("h3", {}, "Hva er det verdt"),

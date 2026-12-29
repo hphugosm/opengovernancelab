@@ -38,7 +38,12 @@ if (EN) {
   new ResizeObserver(() => document.documentElement.style.setProperty("--un", $("unoff").offsetHeight + "px")).observe($("unoff"));
   // What comes from the data is changed when it is put on the page. A text that is not in the list stands as it is.
   const AT = ["title", "aria-label", "placeholder", "label"],
+    // What is marked as another language than English is somebody's own words, and is left alone, whatever lies around it
     put = (n) => {
+      const at = (n.nodeType === 1 ? n : n.parentElement)?.closest("[lang]");
+      if (!at || at.lang === "en") change(n);
+    },
+    change = (n) => {
       if (n.nodeType === 3) {
         const t = asShown(n.data);
         if (t !== n.data) n.data = t;
@@ -50,13 +55,14 @@ if (EN) {
           t = v && asShown(v);
         if (t && t !== v) n.setAttribute(a, t);
       }
-      n.childNodes.forEach(put);
+      n.childNodes.forEach(change);
     };
   put(document.body);
   // The longer texts beside the laws stand in a file of their own. The page does not wait for them.
   setTimeout(() =>
     getF("e-data.json").then(
       (more) => {
+        Object.assign(DRAFT, more);
         Object.assign(WORDS, more);
         put(document.body);
         if (A) paint();

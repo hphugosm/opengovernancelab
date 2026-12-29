@@ -190,7 +190,7 @@ function caseSurface(r) {
         ["Hvordan den henger sammen", x.why],
         ["Omfang", x.say2],
         ["Forslag til retting", x.g === "err" ? x.o.fix : null],
-        ["Ny tekst", x.g === "err" && x.o.b ? el("q", {}, x.o.b) : null],
+        ["Ny tekst", x.g === "err" && x.o.b ? el("q", { lang: langOf(x.o.b) }, x.o.b) : null],
       ].filter((f) => f[1]),
     lists: () => [],
     mark: [r.imp === "folk" ? "KI har skrevet veiene, ikke forslaget" : "KI har satt sammen saken", howsOf(r), LDAY, OPUS],
@@ -831,7 +831,7 @@ function caseDraw() {
         el("h4", {}, "Hva KI mener er galt"),
         el("p", {}, r.wrong),
         r.fix ? el("h4", {}, "Forslaget") : null,
-        r.fix ? el("p", {}, r.fix) : null,
+        r.fix ? el("p", { lang: fixLang(r) }, r.fix) : null,
         el(
           "div",
           { class: "acts" },
