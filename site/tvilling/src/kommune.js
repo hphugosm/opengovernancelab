@@ -44,6 +44,8 @@ const lockR = () => (store.lock ? KS.rows.find((r) => r.id === "k" + store.lock)
   };
 async function getKm(c) {
   KMD ||= await getF("km.json");
+  const low = KMD.o["fh-low-income-children"];
+  if (low) low[0] = LOW3;
   const k = c.slice(0, 2);
   KMX[k] ||= await getF("km-" + k + ".json");
   return KMX[k][c];

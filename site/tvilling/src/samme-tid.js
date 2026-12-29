@@ -159,7 +159,7 @@ async function buildMin(c) {
         temas: tm.length ? tm : ["Annet"],
         bill: b.bill,
         here: "Lovforslag, " + (BSTEP[b.bill.st] || b.bill.st).toLowerCase(),
-        per: b.due != null ? (BEV[b.bill.next[0]] || "Neste steg") + " " + say(b.due) : "Ingen dato satt",
+        per: b.due != null ? (EV[b.bill.next[0]] || "Neste steg") + " " + say(b.due) : "Ingen dato satt",
         by: "Stortinget",
         links: b.links,
         spec: b.spec,

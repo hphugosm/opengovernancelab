@@ -37,6 +37,22 @@ const PLACE = (i) => {
     return m;
   },
   COSTS = () => DATA.geo.fn.map((f) => "f" + f[0]);
+/* The ministry of an EU rule is a program's guess, and that of a law is not: the column has the mark only where a row with a guess is shown */
+const DEPG = {
+  h: "Departement",
+  pr: 1,
+  prIf: (r) => r.guess,
+  tip: "For EU-regler er departementet gjettet av et program, ut fra norske regler EU-regelen berører. Hører de til flere departementer, står det «Uten departement».",
+};
+/* A law or regulation that is adopted and not in force: its row in "coming", where the day may be missing */
+const notYet = (i) => DATA.coming.find((c) => c[1] === i && c[3].includes("starts") && (c[0] == null || c[0] > TODAY)),
+  // A newer law with the same name that is not in force: [document, day]. The data does not say that it replaces this one, so the page says "samme navn".
+  nextLaw = (i) => {
+    const d = DATA.docs[i];
+    if (d?.[1] !== 0) return null;
+    const j = DATA.docs.findIndex((o, k) => o[1] === 0 && o[0] === d[0] && o[4] > d[4] && notYet(k));
+    return j < 0 ? null : [j, notYet(j)[0]];
+  };
 function surfaces() {
   const D = DATA.docs,
     hits = D.map(() => []);
@@ -49,10 +65,15 @@ function surfaces() {
     up[a].push(b);
     down[b].push(a);
   });
+  const same = new Map();
+  D.forEach((d) => d[1] === 0 && same.set(d[0], (same.get(d[0]) || 0) + 1));
+  // Two laws with one name are told apart by the year
+  const nameOf = (d, i) =>
+    d[1] === 0 && same.get(d[0]) > 1 ? d[0] + " (" + d[4].slice(0, 4) + (notYet(i) ? ", ikke i kraft" : "") + ")" : d[0];
   const docRows = D.map((d, i) => ({
     id: "d" + i,
     i,
-    name: d[0],
+    name: nameOf(d, i),
     kind: d[1],
     ai: d[1] === 3,
     dep: d[2],
@@ -106,7 +127,7 @@ function surfaces() {
     const d = D[c[1]];
     return {
       id: "e" + k,
-      name: d[0],
+      name: docRows[c[1]].name,
       kind: d[1],
       dep: d[2],
       changed: c[0],
@@ -126,7 +147,8 @@ function surfaces() {
       id: "w" + k,
       name: e[0] + ": " + e[1],
       kind: 2,
-      dep: e[4].length ? D[e[4][0]][2] : -1,
+      dep: new Set(e[4].map((i) => D[i][2])).size === 1 ? D[e[4][0]][2] : -1,
+      guess: 1, // the ministry
       changed: null,
       adopted: e[2],
       hits: [],
@@ -375,11 +397,13 @@ function surfaces() {
       group: (r) => depName(r.dep),
       facts: (r) => [
         ["Type", KIND[r.kind][0]],
+        ...(nextLaw(r.i) ? [["Ny lov med samme navn", "Vedtatt, men ikke i kraft"]] : []),
         ["Departement", depName(r.dep)],
         ["Står under", nf(r.size) + " dokumenter"],
         ["Sist endret", r.changed == null ? "Ikke oppgitt" : say(r.changed)],
       ],
       lists: (r) => [
+        ["Ny lov med samme navn, ikke i kraft", [nextLaw(r.i)].filter(Boolean).map(([j]) => docRows[j])],
         ["Bygger på", up[r.i].map((j) => docRows[j])],
         ["Står under", down[r.i].map((j) => docRows[j])],
       ],
@@ -508,7 +532,7 @@ function surfaces() {
       cols: [
         { h: "Hva skjer", v: (r) => r.what },
         { h: "Type", v: (r) => (r.wait ? (r.kind === 2 ? "EU-regel" : "Lovforslag") : KIND[r.kind][0]) },
-        depCol,
+        { ...depCol, ...DEPG },
         { h: "Endringen kom fra", v: (r) => (r.origin == null ? "–" : FROM[r.origin]) },
         { h: "Dag", n: 1, v: (r) => r.changed, f: (r) => (r.changed == null ? "Venter" : say(r.changed)) },
         { h: "Endret av", off: 1, v: (r) => (r.act ? r.act.replace("law:", "lov ").replace("forskrift:", "forskrift ") : "–") },
@@ -532,7 +556,7 @@ function surfaces() {
       facts: (r) => [
         ["Hva skjer", r.what],
         ["Dag", r.wait ? (r.adopted ? "Vedtatt i EU " + say(r.adopted) : "Ikke vedtatt") : say(r.changed)],
-        ["Departement", depName(r.dep)],
+        ["Departement", depName(r.dep) + (r.guess && r.dep >= 0 ? " (gjettet av et program)" : "")],
         ["Kom fra", r.origin == null ? "Ikke lest" : FROM[r.origin]],
         ["Endret av", r.wait ? "Venter" : r.act ? r.act.replace("law:", "lov ").replace("forskrift:", "forskrift ") : "Ikke oppgitt"],
       ],

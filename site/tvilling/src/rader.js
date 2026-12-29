@@ -27,6 +27,7 @@ function addAlts() {
         links: o.links,
         places: o.places,
         ai: o.ai,
+        guess: o.guess,
         ...x,
       };
     r.spec = sp.t === "row" ? { ...sp, Z: s } : sp;
@@ -91,7 +92,7 @@ function addAlts() {
       put(o, "lovendringer", 8, {
         next: o.changed,
         say3: o.bill
-          ? o.what + (o.due != null ? ". " + (BEV[o.bill.next[0]] || "Neste steg") + " " + say(o.due) : "")
+          ? o.what + (o.due != null ? ". " + (EV[o.bill.next[0]] || "Neste steg") + " " + say(o.due) : "")
           : o.what + (o.changed != null ? " " + say(o.changed) : ""),
       });
   });
@@ -147,7 +148,7 @@ function addAlts() {
         },
         v: (r) => [...who(r).f].join(", ") || "–",
       },
-      { h: "Departement", g: "Hvem og hvor", star: 1, wd: 220, v: (r) => (r.dep >= 0 ? depName(r.dep) : "–") },
+      { h: "Departement", g: "Hvem og hvor", star: 1, wd: 220, v: (r) => (r.dep >= 0 ? depName(r.dep) : "–"), ...DEPG },
       {
         h: "Endres neste gang",
         g: "Lover",
@@ -550,12 +551,17 @@ function altChips(b) {
 }
 /* ---- Bills before Stortinget, among the changes. Each is a line from the day it was put forward to its next deadline. ---- */
 const BSTEP = { Lovforslag: "Lagt fram", Komitebehandling: "I komité", Stortinget: "Til debatt" },
-  BEV = {
+  // The dated events by Stortinget's codes, for every place that names them. One that is not here is called by its step.
+  EV = {
     FREMSATT: "Lagt fram",
+    FREMMET: "Lagt fram",
+    REFS: "Referert i Stortinget",
+    SENDT: "Sendt til komité",
     HOERFRIST: "Frist for å bli hørt",
-    HOER: "Høring",
-    AVGFRIST: "Komiteen ferdig",
+    HOER: "Høring i komiteen",
+    AVGFRIST: "Komiteen skal være ferdig",
     PLBEHS: "Behandles i salen",
+    VOTLOV1: "Avstemning i salen",
   },
   billN = (n) => {
     const k = n.replace(/\s+/g, " ").trim(),
@@ -580,12 +586,13 @@ function addBills() {
       t = " " + nz(r.name).toLowerCase() + " ";
     r.bill = o;
     r.spec = { t: "bill", k };
-    r.base = laws
+    const named = laws
       .filter(([, w]) => {
         const i = t.indexOf(w);
         return i > 0 && !/[a-zæøå-]/.test(t[i - 1]) && !/[a-zæøå]/.test(t[i + w.length] || " ");
       })
       .map((x) => x[0]);
+    r.base = [...new Set([...r.base, ...named])]; // the build knows some laws by other names
     r.dep = r.base.length ? DATA.docs[r.base[0]][2] : -1;
     r.what = "Lovforslag: " + (BSTEP[o.st] || o.st).toLowerCase();
     r.links = o.links;
@@ -595,7 +602,7 @@ function addBills() {
   }
   const G = "Lover",
     ev = (r) => r.bill?.next,
-    wh = (e) => BEV[e[0]] || e[2];
+    wh = (e) => EV[e[0]] || e[2];
   E.cols.push(
     { h: "Steg i Stortinget", g: G, off: 1, sv: 1, t: "cat", wd: 150, v: (r) => (r.bill ? BSTEP[r.bill.st] || r.bill.st : "–") },
     {
@@ -627,7 +634,7 @@ function addBills() {
       pr: 1,
       wd: 220,
       tip: "Lovene som er nevnt i tittelen på forslaget. Funnet av et program.",
-      v: (r) => (r.bill ? r.base.map((i) => lawN2(DATA.docs[i][0])).join(", ") || "Ny lov eller ikke nevnt" : "–"),
+      v: (r) => (r.bill ? r.base.map((i) => lawN2(DATA.docs[i][0])).join(", ") || "Ikke funnet av programmet" : "–"),
     },
     {
       h: "Kan angå kommuner",
@@ -757,7 +764,7 @@ function drawBills() {
     }
     const w =
       r.due != null
-        ? (o.ev.at(-1)[1] > r.due ? "Neste: " + (BEV[o.next[0]] || "").toLowerCase() : BEV[o.next[0]] || "") +
+        ? (o.ev.at(-1)[1] > r.due ? "Neste: " + (EV[o.next[0]] || "").toLowerCase() : EV[o.next[0]] || "") +
           " " +
           say(r.due)
             .replace(/ \d{4}$/, "")

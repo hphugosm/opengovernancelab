@@ -186,8 +186,14 @@ function suggest(one) {
             ? el(
                 "dl",
                 {},
-                el("dt", {}, "Fakta"),
-                el("dd", {}, a.fact(L), " ", a.src ? out(a.src[1], a.src[0]) : el("span", { class: "soft" }, "Talt i dataene på siden.")),
+                el("dt", {}, a.model ? "Modellens framskriving" : "Fakta"),
+                el(
+                  "dd",
+                  {},
+                  a.fact(L),
+                  " ",
+                  a.src ? out(a.src[1], a.src[0]) : a.model ? null : el("span", { class: "soft" }, "Talt i dataene på siden."),
+                ),
               )
             : null,
           el(
@@ -250,6 +256,9 @@ function suggest(one) {
 // The choices at left that would hide the rows are let go, and the period is made wide enough to hold them.
 function follow(list) {
   S.focus = new Set(list.map((a) => a.id));
+  const own = qOf()?.kinds;
+  // Without a suggestion the question's own kinds hold again
+  if (!list.length && own) S.kinds = new Set(own.map((n) => A.kinds.findIndex((k) => k[0] === n)).filter((i) => i >= 0));
   if (list.length) {
     S.kinds = new Set(A.kinds.map((_, i) => i));
     S.cf = {};
