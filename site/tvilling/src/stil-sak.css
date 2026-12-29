@@ -179,11 +179,6 @@
   fill: #5fe0b01f;
   transform-origin: 330px 235px;
 }
-#case .cw {
-  font-size: var(--t5);
-  font-weight: 700;
-  fill: #fff;
-}
 @media (prefers-reduced-motion: no-preference) {
   #case .core2 {
     animation: cpulse 2.8s ease-out infinite;

@@ -83,6 +83,8 @@ const CASEK = {
     forms: "Skjemaer",
     kom: "Kommuner",
   };
+/* Why a rule is in a case that has neither an error in it nor a service that stands on it */
+const DOCWHY = { lab: "Regelen forslaget endrer", ide: "En av reglene KI har pekt på" };
 function caseRows(r) {
   const V = surf("tjenester").rows,
     why = {
@@ -91,18 +93,19 @@ function caseRows(r) {
       deps: (o) => {
         const L = r.docs.filter((d) => DATA.docs[d][2] === o.dep).length,
           s = r.svc.filter((k) => V[k].dep === o.dep).length;
-        return [
-          "Har ansvaret for " +
-            [L ? times(L, "regel", "regler") : "", s ? times(s, "tjeneste", "tjenester") : ""].filter(Boolean).join(" og ") ||
-            "Har ansvaret",
-          L + s,
-        ];
+        const what = [L ? times(L, "regel", "regler") : "", s ? times(s, "tjeneste", "tjenester") : ""].filter(Boolean).join(" og ");
+        return [what ? "Har ansvaret for " + what : "Har ansvaret", L + s];
       },
       docs: (o) => {
-        const f = r.err.filter((k) => surf("feil").rows[k].doc === o).length;
+        const f = r.err.filter((k) => surf("feil").rows[k].doc === o).length,
+          d = r.docs.find((x) => surf("tvillingen").rows[x] === o),
+          s = r.svc.filter((k) => V[k].base.includes(d)).length;
         return [
-          (f ? times(f, "mulig feil", "mulige feil") : "Styrer en av tjenestene") +
-            (o.size ? ". " + nf(o.size) + " dokumenter bygger på den" : ""),
+          (f
+            ? times(f, "mulig feil", "mulige feil")
+            : s
+              ? "Styrer " + nf(s) + " av tjenestene"
+              : DOCWHY[r.imp] || "En av reglene det gjelder") + (o.size ? ". " + nf(o.size) + " dokumenter bygger på den" : ""),
           o.size,
         ];
       },
@@ -167,7 +170,7 @@ function caseSurface(r) {
       ].filter(Boolean),
     cols: [
       { h: "Hva", role: "kind", v: (x) => CASEK[x.g][0], wd: 150 },
-      { h: "Hvordan den henger sammen", t: "text", wd: 380, ki: 1, v: (x) => x.why },
+      { h: "Hvordan den henger sammen", t: "text", wd: 380, ki: 2, v: (x) => x.why },
       { h: "Departement", role: "dep", wd: 236, v: (x) => (x.dep >= 0 ? depName(x.dep) : "–") },
       {
         h: "Omfang",
@@ -691,8 +694,8 @@ function blast(r) {
     );
   }
   put("circle", { class: "core2", cx: X, cy: Y, r: 40 });
-  put("circle", { class: "core", cx: X, cy: Y, r: 30 });
-  put("text", { class: "cw", x: X, y: Y + 7, "text-anchor": "middle" }, nf(r.w));
+  // The improvement itself. AI's weight does not stand in it: everything else in the picture is counted
+  put("title", {}, r.name, put("circle", { class: "core", cx: X, cy: Y, r: 24 }));
   return s;
 }
 /* The people behind the figure: how many it is by age, and what SSB's projection says of the years to come */
