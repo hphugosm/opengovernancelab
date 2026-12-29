@@ -542,6 +542,14 @@ def test_the_power_across_the_border_has_the_years_and_the_day_of_the_file():
     assert 'l.now == null ? "Ikke målt"' in code and "if (kNow() && l.now == null) return null;" in code, "a figure that did not come is not a cable that stands still"
 
 
+def test_ai_text_in_lovlab_and_the_prototypes_says_where_it_stands_that_no_one_has_checked_it():
+    code = {name: _code(name) for name in ("strommer.js", "losninger.js", "tabell.js", "folk.js")}
+    assert '{ h: "Hva saken er", ki: 2, v:' in code["strommer.js"] and '" Ikke validert."' in code["strommer.js"]
+    assert 'o[4] === "demo" ? "Laget av KI. Ikke validert" : o[2]' in code["losninger.js"] and "by: who(o)" in code["losninger.js"] and "own: who(o)" in code["losninger.js"]
+    assert 'c.ki === 2' in code["tabell.js"] and '": " + kiWords(A.mark[2], A.mark[3])' in code["tabell.js"]
+    assert 'else if (!isX()) $("say").replaceChildren();' in code["folk.js"], "the heading of the picture before does not stand above Lovlab"
+
+
 def test_a_year_with_a_month_that_was_not_measured_says_which():
     if not (SRC / "om.js").is_file():
         pytest.skip("comes with a later part")

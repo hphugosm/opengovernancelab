@@ -327,7 +327,7 @@ function sixSurfaces() {
     },
     cols: [
       { h: "Hva slags", v: (r) => ["Må endres", "Kan stå", "Rettelse"][r.kind] },
-      { h: "Hva saken er", v: (r) => cut(r.eff, 120) },
+      { h: "Hva saken er", ki: 2, v: (r) => cut(r.eff, 120) + (/^(Kan stå\. )?KI mener/.test(r.eff) ? " Ikke validert." : "") },
       depCol2(),
       { h: "Bygger på regelen", n: 1, v: (r) => r.size },
       { h: "Ditt utkast", v: (r) => (store.lab?.[r.id] != null ? "Ja" : "–") },

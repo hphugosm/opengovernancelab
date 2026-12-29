@@ -657,10 +657,11 @@ function table() {
   );
   body3.querySelectorAll("tr").forEach((t) => (t.querySelector("input").checked = checked.has(t.dataset.id)));
   // The sign in a heading or a row has no room for words, so the words stand under the table, with the names of the columns.
-  const kis = I.map((i) => A.cols[i]).filter((c) => c.ki),
+  const kis = I.map((i) => A.cols[i]).filter((c) => c.ki === 1),
+    own = I.map((i) => A.cols[i]).filter((c) => c.ki === 2), // AI's own words on a surface that is AI's: with the model and the day of the surface
     prs = I.map((i) => A.cols[i]).filter((c) => c.pr),
     air = !A.mark && vis.some((r) => r.ai);
-  $("kin").hidden = !(kis.length || prs.length || air);
+  $("kin").hidden = !(kis.length || prs.length || air || own.length);
   $("kin").replaceChildren(
     ...(kis.length || air
       ? [
@@ -675,6 +676,7 @@ function table() {
             "). Ikke validert. ",
         ]
       : []),
+    ...(own.length ? [kim(), " " + own.map((c) => c.h).join(", ") + ": " + kiWords(A.mark[2], A.mark[3]) + ". "] : []),
     prs.length ? prs.map((c) => c.h).join(", ") + ": funnet av et program. Ikke validert." : "",
   );
   head2(all, some);
