@@ -192,7 +192,7 @@ console.log(JSON.stringify([headW(c, [law, eu]), headW(c, [law]), headW({ h: "En
 def test_show_all_again_keeps_to_the_kinds_the_question_is_about():
     """'Vis alt igjen' on the adopted changes brought in 435 EU rules and 21 bills that are not adopted."""
     got = _run("""
-const A = { kinds: [["Lov"], ["Forskrift"], ["Nye EU-regler"], ["Forslag i Stortinget"]] }, S = {}, rail = () => {}, bar = rail, apply = rail, ctx0 = rail, carry = rail;
+const A = { kinds: [["Lov"], ["Forskrift"], ["Nye EU-regler"], ["Forslag i Stortinget"]] }, S = {}, rail = () => {}, bar = rail, apply = rail, ctx0 = rail, carry = rail, playOut = rail, innerWidth = 1440;
 let q = { kinds: ["Lov", "Forskrift"] }, shown, playing, CTX;
 const qOf = () => q, say = [];
 %s

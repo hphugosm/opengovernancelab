@@ -435,9 +435,9 @@ function surfaces() {
         {
           id: "gamle",
           name: (L) => nf(L.length) + " forskrifter er ikke endret på 30 år",
-          rows: (r) => r.kind === 1 && r.changed != null && r.changed < OLD,
+          rows: (r) => r.kind === 1 && unchanged30(r),
           fact: (L) =>
-            nf(L.length) + " forskrifter som fortsatt ligger hos Lovdata, ble laget eller sist endret før " + iso(OLD).slice(0, 4) + ".",
+            nf(L.length) + " forskrifter som fortsatt ligger hos Lovdata, ble laget eller sist endret før " + iso(OLD).slice(0, 4) + NODAY,
           read: "Mange kan være fullført eller ute av bruk. Det gjør regelverket større enn det trenger å være.",
           ask: "Be departementet si hvilke som fortsatt trengs. Vi vet ikke om de er i bruk.",
         },

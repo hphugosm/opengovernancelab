@@ -194,7 +194,11 @@ function drawLines() {
       y1 = y + 56,
       y2 = y + ch - 16,
       Y = (v) => y2 - ((v - lo) / (hi - lo || 1)) * (y2 - y1),
-      v = toward("l" + k, f(path[yi]));
+      v = toward("l" + k, f(path[yi])),
+      gap = k === "gap",
+      say2 = (x) => (gap ? nf(Math.abs(x), d) + " % av økonomien " + gapWord(x) : nf(x, d)),
+      big = nf(gap ? Math.abs(v) : v, d),
+      unit = gap ? (sm ? "% " : "% av økonomien ") + (v > 0 ? "over" : "under") : u; // over or under must be read whole
     g.fillStyle = C.panel;
     g.globalAlpha = 0.75;
     g.beginPath();
@@ -203,9 +207,9 @@ function drawLines() {
     g.globalAlpha = 1;
     write(n, x + 4, y + 18, { b: 1, z: sm ? 12 : 13, halo: C.panel, w: w - 6 });
     g.save();
-    write(nf(v, d), x + 4, y + 40, { b: 1, z: 18, halo: C.panel });
-    const wv = g.measureText(nf(v, d)).width;
-    if (w - wv > 60) write(u, x + wv + 11, y + 40, { z: 12, soft: 1, halo: C.panel, w: w - wv - 14 });
+    write(big, x + 4, y + 40, { b: 1, z: 18, halo: C.panel });
+    const wv = g.measureText(big).width;
+    if (w - wv > 60) write(unit, x + wv + 11, y + 40, { z: 12, soft: 1, halo: C.panel, w: w - wv - 14 });
     g.restore();
     if (lo < 0) {
       g.fillStyle = C.line;
@@ -239,7 +243,7 @@ function drawLines() {
       {
         id: "x" + k,
         ghost: 1,
-        name: n + " i " + (simModel.START + yi) + ": " + nf(f(path[yi]), d) + (Math.abs(dd) > 1e-9 ? ". Dagens kurs: " + nf(b, d) : ""),
+        name: n + " i " + (simModel.START + yi) + ": " + say2(f(path[yi])) + (Math.abs(dd) > 1e-9 ? ". Dagens kurs: " + say2(b) : ""),
       },
     ]);
   });
@@ -343,11 +347,17 @@ function drawGoals() {
       {
         id: "z" + k,
         ghost: 1,
-        name: n + ": " + nf(goals[k]) + ". Dagens kurs: " + nf(bg[k]) + ". KI-planene: " + pl.map((p) => nf(p[1][k])).join(", "),
+        name:
+          n + ": " + nf(goals[k]) + ". Dagens kurs: " + nf(bg[k]) + ". KI-planene: " + pl.map((p) => p[0] + ": " + nf(p[1][k])).join("; "),
       },
     ]);
   });
-  write("Strek: dagens kurs.   Prikker: planer laget av KI.", sm ? 12 : lw, top + rh * 5 + 12, { z: 12, soft: 1 });
+  write(
+    "Strek: dagens kurs.   Prikker: planer laget av KI." + (sm ? "" : " Pek på en rad for å se hvilke."),
+    sm ? 12 : lw,
+    top + rh * 5 + 12,
+    { z: 12, soft: 1 },
+  );
 }
 /* ---- Lovlab: the words of today beside a draft the reader can change ---- */
 function drawLab() {

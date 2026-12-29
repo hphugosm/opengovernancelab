@@ -29,14 +29,15 @@ function sixSurfaces() {
     kpis: (rows, s) => {
       return [
         ...(() => {
-          const c = lawSum(rows, s),
+          const c = lawSum(rows.filter(begun(s.t)), s),
+            some = rows.length < rules.length ? "i utvalget " : "",
             i = Math.max(0, yearOf(s.t) - c.y0),
             d = nf(+iso(s.t).slice(8)) + ". " + say(s.t).split(" ").slice(1).join(" "),
             at = s.t >= TODAY - 1 ? "gjelder i dag" : "av dem fantes " + d,
             [l, f, w] = c.at(s.t);
           return [
-            [nf(l), "lover " + at, c.L[0], "law", i],
-            [nf(f), "forskrifter " + at, c.L[1], "reg", i],
+            [nf(l), "lover " + some + at, c.L[0], "law", i],
+            [nf(f), "forskrifter " + some + at, c.L[1], "reg", i],
             [
               nf(DATA.rund.filter((i) => S.dep === "" || DATA.docs[i][2] === +S.dep).length),
               "rundskriv om hvordan reglene skal brukes. Vi har ikke dato for dem",
@@ -53,7 +54,7 @@ function sixSurfaces() {
             ],
           ];
         })(),
-        [nf(rows.filter((r) => r.changed != null && r.changed < OLD).length), "er ikke endret på 30 år", null, "form"],
+        [nf(rows.filter(unchanged30).length), "er ikke endret på 30 år", null, "form"],
       ];
     },
     actions: T.actions.filter((a) => ["bredt", "gamle", "nyttar"].includes(a.id)).map((a) => ({ ...a, found: null })),
@@ -63,7 +64,9 @@ function sixSurfaces() {
       const E2 = b[2].map((e) => [e[0], num(e[1]), e[2]]).sort((a, c) => a[1] - c[1]),
         next = E2.find((e) => e[1] >= TODAY) || null,
         last = E2.filter((e) => e[1] < TODAY).pop() || E2[0],
-        st = last?.[2] || "Lovforslag",
+        // Voted on and no day ahead. Stortinget's own word for a case that is over is not in the data, so the page does not say how it went.
+        done = !next && E2.some((e) => e[0].startsWith("VOTLOV")),
+        st = done ? "Behandlet i salen" : last?.[0] === "AVGITT" ? "Innstilling avgitt" : last?.[2] || "Lovforslag",
         ki = /^Representantforslag/.test(b[0]) ? 1 : 0;
       return {
         id: "b" + k,
@@ -71,6 +74,7 @@ function sixSurfaces() {
         ref: b[1],
         kind: ki,
         st,
+        done,
         next,
         ev: E2,
         kom: b[3],
@@ -697,8 +701,8 @@ function sixSurfaces() {
         {
           id: "gamle",
           name: (L) => nf(L.length) + (L.length === 1 ? " forskrift" : " forskrifter") + " er ikke endret på 30 år",
-          rows: (r) => r.kind === 1 && r.changed != null && r.changed < OLD,
-          fact: (L) => nf(L.length) + " av " + nf(d.regs) + " forskrifter ble laget eller sist endret før " + iso(OLD).slice(0, 4) + ".",
+          rows: (r) => r.kind === 1 && unchanged30(r),
+          fact: (L) => nf(L.length) + " av " + nf(d.regs) + " forskrifter ble laget eller sist endret før " + iso(OLD).slice(0, 4) + NODAY,
           read: "Noen er trolig fullført eller ute av bruk.",
           ask: "Gå gjennom dem samlet, og opphev dem som ikke trengs.",
         },
@@ -774,7 +778,7 @@ const LEV2 = {
   ],
   MEA = [
     ["share", "Arbeid i helse og omsorg", "% av alt arbeid", (a) => a.share, 1],
-    ["gap", "Mangler i statsbudsjettet", "% av økonomien", (a) => a.gap, 1],
+    ["gap", "Statsbudsjettet mot handlingsregelen", "", (a) => a.gap, 1],
     ["fundpp", "Oljefondet per innbygger", "mill. kr", (a) => a.fundpp, 1],
     ["room", "Igjen etter skatt per innbygger", "tusen kr", (a) => a.room, 0],
     ["bal", "Kraft til overs", "TWh i et vanlig år", (a) => a.bal, 0],
@@ -797,6 +801,8 @@ const LEV2 = {
     ["trade_war", "Handelskrig"],
     ["warmer", "Varmere verden"],
   ];
+/* Above nought the state uses more than the rule for the oil fund allows, below it less. The words say which, so no minus sign is needed. */
+const gapWord = (v) => (v > 0 ? "over" : "under") + " det handlingsregelen tillater";
 const simSt = () => (store.sim ||= { plan: "base", world: "", event: "", mine: null });
 let simHeld = {};
 function simRun() {
@@ -829,13 +835,15 @@ function simName() {
 function simSet(k, v) {
   const { plan } = simRun(),
     next = plan.map((t) => ({ ...t }));
+  const own = SM.base(); // today's course may change on the way, so a choice put back to where it ends gives all of it again
   next.forEach((t, i) => {
     const [lo, hi] = SM.reach(next, i, k);
-    t[k] = clamp(v, lo, hi);
+    t[k] = v === own.at(-1)[k] ? own[i][k] : clamp(v, lo, hi);
   });
-  const s = simSt();
-  s.mine = SM.codeOf(next);
-  s.plan = "mine";
+  const s = simSt(),
+    code = SM.codeOf(next);
+  s.mine = code === SM.codeOf(own) ? null : code;
+  s.plan = s.mine ? "mine" : "base";
   simNew();
 }
 function simNew(quiet) {
@@ -860,6 +868,13 @@ const AS1 = {
   " ganger i dag": "Som i dag",
 };
 const levWord = (k, v) => (v === 1 && AS1[LEV2[k][2]]) || nf(v, LEV2[k][1]) + LEV2[k][2];
+/* What is chosen, and from which year it ends up as something else */
+const planWord = (k) => {
+  const L = simRun().plan.map((t) => t[k]),
+    z = L.at(-1),
+    i = L.findLastIndex((v) => v !== z) + 1;
+  return levWord(k, L[0]) + (L[0] === z ? "" : ", " + nf(z, LEV2[k][1]) + " fra " + simModel.TERMS[i]);
+};
 function simSurface() {
   const { START, END, YEARS } = simModel, // the first and the last year of the model
     ys = Array.from({ length: YEARS + 1 }, (_, i) => String(START + i)),
@@ -914,16 +929,28 @@ function simSurface() {
             c,
             i,
           ];
-        };
+        },
+        [v, b] = [path[i].gap, base[i].gap],
+        pc = (x) => nf(Math.abs(x), 1) + " %";
       return [
         one("share", "av alt arbeid går til helse og omsorg", "svc"),
-        one("gap", "av økonomien mangler i statsbudsjettet", "in"),
+        [
+          pc(v),
+          "av økonomien " +
+            gapWord(v) +
+            " i " +
+            (START + i) +
+            (Math.abs(v - b) > 1e-9 ? ". Dagens kurs: " + pc(b) + (b > 0 ? " over" : " under") : ""),
+          path.map((a) => a.gap),
+          "in",
+          i,
+        ],
         one("fundpp", "i oljefondet per innbygger", "law"),
       ];
     },
     cols: [
       { h: "Område", v: (r) => r.g },
-      { h: "Valgt nå", n: 1, wd: 230, v: (r) => simRun().plan.at(-1)[r.k], f: (r) => levWord(r.k, simRun().plan.at(-1)[r.k]) },
+      { h: "Valgt nå", n: 1, wd: 230, v: (r) => simRun().plan.at(-1)[r.k], f: (r) => planWord(r.k) },
       { h: "I dag", n: 1, wd: 230, v: (r) => SM.today[r.k], f: (r) => levWord(r.k, SM.today[r.k]) },
       { h: "Kan velges fra", n: 1, off: 1, v: (r) => SM.LEVERS[r.k].min, f: (r) => nf(SM.LEVERS[r.k].min, 1) },
       { h: "Kan velges til", n: 1, v: (r) => SM.LEVERS[r.k].max, f: (r) => nf(SM.LEVERS[r.k].max, 1) },
@@ -942,7 +969,7 @@ function simSurface() {
     over: ["oil", "hydro", "grid"],
     facts: (r) => [
       ["Område", r.g],
-      ["Valgt nå", levWord(r.k, simRun().plan.at(-1)[r.k])],
+      ["Valgt nå", planWord(r.k)],
       ["I dag", levWord(r.k, SM.today[r.k])],
       ["Endre", slider(r.k, "d")],
     ],
@@ -1004,7 +1031,7 @@ function simSurface() {
 function slider(k, p) {
   const L = SM.LEVERS[k],
     v = simRun().plan.at(-1)[k],
-    o = el("output", {}, levWord(k, v)),
+    o = el("output", {}, planWord(k)),
     q = el("input", {
       type: "range",
       id: p + "-" + k,

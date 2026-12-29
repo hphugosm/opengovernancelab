@@ -809,7 +809,7 @@ function drawIlls() {
     g.strokeStyle = C.line;
     g.lineWidth = 1;
     g.stroke();
-    const pill = o.from === null ? ["Løst", C.guide] : o.from <= yi + 1 ? ["Nå", C.dep] : ["Fra " + (y0 + o.from), C.form];
+    const pill = o.from === null ? ["Løst", C.guide] : o.from <= yi ? ["Nå", C.dep] : ["Fra " + (y0 + o.from), C.form];
     write(o.n, x + 16, y + (sm ? 20 : 26), { b: 1, z: sm ? 13 : 14, halo: C.panel, w: w - 110 });
     g.font = "600 12px system-ui,sans-serif";
     const pw = g.measureText(pill[0]).width + 20;
