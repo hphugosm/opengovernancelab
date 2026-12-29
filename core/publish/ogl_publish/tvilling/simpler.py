@@ -28,7 +28,7 @@ def write(files: Files, source: Source) -> bool:
                      f["sections"], [simple.GUARDS.index(g) for g in f["guards"]], f["used_by"], f["forms"], f["made"], f["changed"], f["signs"], [other(a) for a in f["also"] if a["document_id"] in number], facts])
     said = {s["sign"]: s for s in data["signs"]}
     signs = [[name, list(simple.LANES).index(simple.LANE_OF[name]), *((s["what"], s["pro"], s["con"]) if (s := said.get(name)) else (None, None, None)), [simple.SAMPLE[name][k] for k in ("read", "both_yes", "both_no", "split")] + [int(name in simple.REMADE)]] for name in simple.SIGNS]
-    proposals = [{**{k: p[k] for k in ("title", "fact", "purpose", "loses", "what", "pro", "con")}, "id": p["id"].removeprefix("simplification-proposal-"), "s": simple.SIGNS.index(p["sign"]), "l": list(simple.LANES).index(p["lane"]),
+    proposals = [{**{k: p[k] for k in ("title", "fact", "purpose", "loses", "what", "pro", "con")}, "id": p["id"].removeprefix("simplification-rule-proposal-"), "s": simple.SIGNS.index(p["sign"]), "l": list(simple.LANES).index(p["lane"]),
                   "q": [[number.get(q["document_id"], -1), tail(q["section_id"]), q["number"], q["words"]] for q in p["quotes"]], "src": [[s["title"], s["url"]] for s in p["sources"]],
                   "f": [place[i] for i in p["findings"]], "d": [number[d] for d in p["documents"] if d in number], "on": p["written_on"], "by": p["generated_by"]} for p in data["proposals"]]
     files.write(FILE, {"lanes": list(simple.LANES), "guards": list(simple.GUARDS), "signs": signs, "rows": rows, "proposals": proposals})

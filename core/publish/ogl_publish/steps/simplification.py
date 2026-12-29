@@ -3,7 +3,7 @@
 ``ogl_publish.simplification`` finds the signs. This step gives it the tables of the build, the headers of the files in Lovdata's packs (in force, last changed, basis, EEA references), and the
 repeals in Norsk Lovtidend. Every finding is a program's and unreviewed.
 
-Two kinds of line in the files given with ``--model-drafts`` go with them. ``simplification_sign`` says for each sign what can be done and what speaks for and against. ``simplification_proposal``
+Two kinds of line in the files given with ``--model-drafts`` go with them. ``simplification_sign`` says for each sign what can be done and what speaks for and against. ``simplification_rule_proposal``
 is a proposal for one case. **A proposal rests on findings**: ``rests_on`` names the sign and the documents, forms or words of the title. When one of them is no longer found, or a quoted section
 has other words, the proposal is left out and noted. Figures in it are written as ``{hours}`` and are put in from the findings here; any other figure must stand in a section it quotes.
 """
@@ -29,7 +29,7 @@ from .euacts import _members
 from .modeltext import INPUT, drafts_of, sources_of
 from .moreduties import _spaces
 
-SIGN_KIND, PROPOSAL_KIND = "simplification_sign", "simplification_proposal"
+SIGN_KIND, PROPOSAL_KIND = "simplification_sign", "simplification_rule_proposal"
 PACKS = ("laws_pack", "regulations_pack")
 FEWEST = 200  # a build of all current law finds far more; fewer means that a sign has stopped working
 MARKING = "simplification: every text by a model names the model, is unreviewed and says so"

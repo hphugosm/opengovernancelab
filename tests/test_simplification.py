@@ -222,7 +222,7 @@ MADE = {"written_on": "2026-12-29", "generated_by": {"model": "Prøvemodell", "v
 
 
 def proposal(sign: str, **change) -> dict:
-    return {"id": "simplification-proposal-x", "kind": step.PROPOSAL_KIND, "place": 1, "lane": "digital", "rests_on": {"sign": sign}, "quotes": [{"section_id": S1, "words": "Loven skal sikre prøving."}], "sources": [], "documents": [LAW],
+    return {"id": "simplification-rule-proposal-x", "kind": step.PROPOSAL_KIND, "place": 1, "lane": "digital", "rests_on": {"sign": sign}, "quotes": [{"section_id": S1, "words": "Loven skal sikre prøving."}], "sources": [], "documents": [LAW],
             "title": "Gjør det enklere", "fact": "Vi fant {n}.", "purpose": "Den sikrer prøving.", "loses": "Ingen vi vet om.", "what": "Spør.", "pro": "Raskere.", "con": "Noen vil ha papir.", **MADE, **change}
 
 
@@ -275,7 +275,7 @@ def test_a_repeal_of_a_rule_that_gives_a_right_is_only_ever_a_question(tmp_path,
 
 def test_a_proposal_whose_words_are_gone_is_left_out(tmp_path, sign_here):
     build = built(tmp_path, proposal(sign_here, quotes=[{"section_id": S1, "words": "Ord som ikke står der."}]))
-    assert failed(build) == [] and build.rows("simplification_proposal") == [] and build.notes["simplification"]["left_out"] == [{"id": "simplification-proposal-x", "reason": "words_not_there"}]
+    assert failed(build) == [] and build.rows("simplification_rule_proposal") == [] and build.notes["simplification"]["left_out"] == [{"id": "simplification-rule-proposal-x", "reason": "words_not_there"}]
 
 
 def test_signs_that_stopped_working_stop_the_build(tmp_path):

@@ -256,14 +256,16 @@ function bar() {
       ),
       el(
         "button",
-        { type: "button", class: "btn ib", title: "Last ned", id: "get", onclick: pack },
+        { type: "button", class: "btn ib", id: "get", "aria-describedby": "gett", onclick: () => pack() },
         ico("load", 16),
         el("span", { id: "getw" }),
+        el("span", { id: "getf" }),
       ),
       el("div", { id: "fl", role: "group", "aria-label": "Filtre som er på" }),
     ].filter(Boolean),
   );
   $("colb").onclick = () => (colAt = $("colb"));
+  fitTip($("get"));
   aspBar();
 }
 function pills() {
@@ -331,6 +333,7 @@ function count() {
         ]),
   );
   $("getw").textContent = checked.size ? "Last ned " + nf(checked.size) : "Last ned";
+  fitSoon();
 }
 /* ---- the table itself ---- */
 const WD0 = { num: 128, day: 138, cat: 176, text: 270 },
