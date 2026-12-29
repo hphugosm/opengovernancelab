@@ -9,8 +9,8 @@ Object.assign(ICO, {
 const EASY = "forenkling",
   /* by lane: name, colour, icon and what it means */
   LANE = {
-    clear: ["Rydd bort", "svc", "broom", "Regelen har gjort jobben sin, eller den kom aldri i bruk."],
-    settle: ["Rett eller avklar", "reg", "check", "Noe i regelen peker på det som ikke finnes lenger."],
+    clear: ["Rydd bort", "svc", "broom", "Regelen har gjort jobben sin."],
+    settle: ["Rett eller avklar", "reg", "check", "Noe i regelen er uavklart, eller peker på det som ikke finnes lenger."],
     merge: ["Slå sammen", "law", "merge", "Nesten samme regler står flere steder."],
     align: ["Samordne", "form", "scale", "Samme regel eller ord, men ulike tall eller forklaringer."],
     digital: ["Gjør digitalt", "guide", "pc", "Papir, brev og tunge skjemaer."],
@@ -18,7 +18,7 @@ const EASY = "forenkling",
     ask: ["Bare spør", "mute", "ask", "Regelen kunne vært ryddet, men den gir en rettighet eller bærer andre regler. Da spør vi bare."],
   },
   SIGNN = {
-    never_in_force: "Aldri satt helt i kraft",
+    never_in_force: "Ikke satt helt i kraft",
     expired: "Sluttdatoen er passert",
     year_over: "Gjelder et år som er over",
     temporary: "Midlertidig uten sluttdato",
@@ -599,7 +599,7 @@ function ezHow() {
       {},
       ezOwn()
         ? el("p", {}, "Dine vekter: " + Object.entries(LANE).map(([k, [name]]) => name.toLowerCase() + " " + ezWeight(k)).join(", ") + ". Typene med høyest vekt står først. De med 0 er ikke med. Ved lik vekt teller " + what + ".")
-        : el("p", {}, "Det er en ren telling. Alle typer teller likt til du bruker + og −. Hvor gammel regelen er, og hva KI-leserne mente, teller ikke."),
+        : el("p", {}, "Det er en ren telling, og ved likt antall følger listen regelens id. Alle typer teller likt til du bruker + og −. Hvor gammel regelen er, og hva KI-leserne mente, teller ikke."),
       el("b", {}, "Sett regler som gjelder dette, etter de andre"),
       el(
         "div",

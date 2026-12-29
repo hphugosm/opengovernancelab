@@ -1,8 +1,8 @@
 """Signs that a law or a regulation could be simpler, looked for by a program (issue #1267). Nothing here reads a file: the step gives it the tables and the headers.
 
 A sign is something that stands in the text, in the document's own header or in a register, and it leads to one kind of proposal. **Age is no sign.** The owner on 29 December 2026: rules that have
-stood unchanged for thirty years are often the ones that matter most. How long a rule has stood, or stood unchanged, never makes it a finding; a test holds that. Time counts only against what a rule
-says of itself: that it is temporary, that it ends on a day, that it is for one year, or that it has yet to come into force. A sign "no trace of use" was tried and is left out: it asked for twenty
+stood unchanged for thirty years are often the ones that matter most. How long a rule has stood, or stood unchanged, never makes it a finding; a test holds that. Only what a rule
+says of itself counts: that it is temporary, that it ended on a day, that it is for a year that is over, or that its day of commencement is not set. A sign "no trace of use" was tried and is left out: it asked for twenty
 years without a change, and was right in five of twelve.
 
 Guards say what a finding must never lead to. A rule that gives somebody a right, that forty others lean on, or that is part of the constitution, is never proposed cleared away: the finding becomes
@@ -21,8 +21,8 @@ from typing import Any
 METHOD, METHOD_VERSION = "signs_in_text_header_and_registers", 1
 # What a finding proposes, and the sign that leads to it.
 LANES: dict[str, tuple[str, ...]] = {
-    "clear": ("never_in_force", "expired", "year_over", "old_decision"),
-    "settle": ("temporary", "basis_repealed", "dead_references", "body_renamed"),
+    "clear": ("expired", "year_over", "old_decision"),
+    "settle": ("never_in_force", "temporary", "basis_repealed", "dead_references", "body_renamed"),
     "merge": ("near_copies", "many_small"),
     "align": ("same_rule_other_numbers", "same_word_other_meaning"),
     "digital": ("asks_for_paper", "heavy_form"),
@@ -50,7 +50,7 @@ SAMPLE: dict[str, dict[str, int]] = {
     "heavy_text": {"read": 12, "both_yes": 4, "both_no": 4, "split": 4},
 }
 # The signs whose own rule was changed after the sample was read. The page says so beside the sample.
-REMADE = frozenset({"year_over", "temporary", "heavy_text"})
+REMADE = frozenset({"never_in_force", "year_over", "temporary", "heavy_text"})
 GUARDS = ("constitution", "right", "penalty", "safety", "eea", "leaned_on")
 NEVER_CLEARED = frozenset({"constitution", "right", "leaned_on"})
 CONSTITUTION = frozenset({"law:1814-05-17-0", "law:1999-05-21-30", "law:1992-11-27-109"})  # the Constitution, the Human Rights Act, the EEA Act
@@ -62,7 +62,7 @@ FOUNDATIONS = frozenset("law:" + key for key in (
     "2023-06-09-30 1898-12-10-1 1921-05-13-2"
 ).split())
 
-YEARS_NOT_IN_FORCE, YEARS_OVER = 8, 4
+YEARS_OVER = 4
 FEWEST_DEAD, LEANED_ON_BY = 3, 40
 COPY_WORDS, COPY_LONGEST, COPY_LIKENESS = 45, 900, 0.72
 SMALL_WORDS, FEWEST_SMALL, MOST_SMALL = 700, 5, 40
@@ -271,13 +271,13 @@ Finder = Callable[[Corpus], Iterator[dict[str, Any]]]
 
 # ---- clear away --------------------------------------------------------------------------------------------------------------------------------------------------
 def never_in_force(c: Corpus) -> Iterator[dict[str, Any]]:
-    """The header still says that the King or the ministry decides the day."""
+    """The header still says that the King or the ministry decides the day. How long that has been so is not asked."""
     for r in c.rules.values():
-        if r.year > c.now - YEARS_NOT_IN_FORCE or (r.decision and r.kind != "law") or not re.search(r"(?:Kongen|departementet) (?:bestemmer|fastset)", r.in_force, _I):
+        if (r.decision and r.kind != "law") or not re.search(r"(?:Kongen|departementet) (?:bestemmer|fastset)", r.in_force, _I):
             continue
-        whole, years = not re.search(r"\d{4}", r.in_force), c.now - r.year
-        yield c.whole("never_in_force", r, f"Vedtatt i {r.year}. {'Loven' if r.kind == 'law' else 'Forskriften'} er {'ikke' if whole else 'bare delvis'} satt i kraft {years} år senere.",
-                      [f"I kraft fra: {r.in_force}"], {"whole": whole, "years": years})
+        whole = not re.search(r"\d{4}", r.in_force)
+        yield c.whole("never_in_force", r, f"{'Loven' if r.kind == 'law' else 'Forskriften'} er {'ikke' if whole else 'bare delvis'} satt i kraft, ifølge dokumentet selv. Datoen for {'den' if whole else 'resten'} er ikke bestemt.",
+                      [f"I kraft fra: {r.in_force}"], {"whole": whole})
 
 
 _UNTIL = re.compile(r"\b(gjelder|gjeld|gjelde|varer|opphører(?: å gjelde)?|oppheves|blir oppheva|faller bort)\b (?:bare |kun |likevel )?(?:(?:fram |frem )?til (?:og med )?|den |fra )?(?:den )?(\d{1,2}\. ?\w+ \d{4})(?=[.\n, ]|$)")

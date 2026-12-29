@@ -133,6 +133,9 @@ def proposal_made_wrong(line: Mapping[str, Any]) -> list[str]:
     ) if wrong]
 
 
+_REPEALS = re.compile(r"\b(?:opphev|fjern|slett|rydd|avvikl)", re.I)
+
+
 def rests_on(line: Mapping[str, Any], findings: list[dict[str, Any]], title: Mapping[str, str]) -> list[dict[str, Any]]:
     """The findings a proposal rests on. Empty when one it names is no longer there. A proposal to clear away never rests on a finding a guard has turned into a question."""
     rests = line["rests_on"]
@@ -209,6 +212,10 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
                      "quotes": [{**q, "document_id": current[q["section_id"]]["document_id"], "number": current[q["section_id"]]["number"]} for q in line["quotes"]]})
     lane = {f["id"]: f["lane"] for f in findings}
     build.check_none("simplification: no proposal to clear away rests on a finding a guard has made a question", [(r["id"], i) for r in rows if r["lane"] == "clear" for i in r["findings"] if lane[i] == "ask"])
+    guards = {f["id"]: simple.NEVER_CLEARED & set(f["guards"]) for f in findings}
+    build.check_none("simplification: what asks for a repeal is a question where a rule gives a right, is part of the constitution or is leaned on",
+                     [r["id"] for r in rows if r["lane"] != "ask" and _REPEALS.search(r["what"]) and any(guards[i] for i in r["findings"])]
+                     + [s["id"] for s in signs if simple.LANE_OF[s["sign"]] != "clear" and _REPEALS.search(s["what"])])
     build.check_none("simplification: a figure in a proposal is counted by the build or stands in a section it quotes", loose)
     build.add(replace(SIGN, sources=sources_of(build, SIGN, SIGN_KIND)), [{k: v for k, v in s.items() if k != "kind"} | {"lane": simple.LANE_OF[s["sign"]], "findings": count[s["sign"]], "sample": {**simple.SAMPLE[s["sign"]], "remade": s["sign"] in simple.REMADE}, "mark": mark(s)} for s in signs])
     build.add(replace(PROPOSAL, sources=sources_of(build, PROPOSAL, PROPOSAL_KIND)), rows)

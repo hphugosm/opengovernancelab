@@ -85,6 +85,15 @@ def test_a_temporary_rule_is_found_whatever_year_it_was_made():
         assert [(r["sign"], r["lane"], r["why"]) for r in found(rule(key, "Midlertidig forskrift om prøving"))] == [("temporary", "settle", "Kalles midlertidig, men vi finner ikke at den sier når den slutter.")], year
 
 
+@pytest.mark.parametrize("header, whole", [("Kongen bestemmer", True), ("01.01.2020, Kongen bestemmer", False)])
+def test_a_rule_that_waits_for_its_day_is_found_whatever_year_it_was_made(header, whole):
+    said = []
+    for year in ("1970", "2018", "2019", "2026"):
+        [row] = found(rule(f"law:{year}-06-05-35", "Lov om prøving", in_force=header))
+        said.append((row["sign"], row["lane"], row["why"], row["facts"]))
+    assert said == [said[0]] * 4 and said[0][:2] == ("never_in_force", "settle") and said[0][3] == {"whole": whole}
+
+
 def test_a_finding_carries_how_many_signs_the_rule_has():
     key = "forskrift:2020-03-03-3"
     rows = found(rule(key, "Forskrift om prøving i 2019"), sections=(section(key, "1", "Søknaden sendes i tre eksemplarer."),))
@@ -253,6 +262,16 @@ def test_a_figure_the_build_has_not_counted_stops_it(tmp_path, sign_here):
     assert failed(built(tmp_path / "b", proposal(sign_here, fact="Vi fant 900."))) == ["simplification: a figure in a proposal is counted by the build or stands in a section it quotes"]
 
 
+def test_a_repeal_of_a_rule_that_gives_a_right_is_only_ever_a_question(tmp_path, sign_here, monkeypatch):
+    """Whatever kind the proposal says it is."""
+    name = "simplification: what asks for a repeal is a question where a rule gives a right, is part of the constitution or is leaned on"
+    monkeypatch.setattr(simple.Corpus, "guards", lambda *_: ["right"])
+    assert failed(built(tmp_path / "a", proposal(sign_here, what="Opphev begge."))) == [name]
+    assert failed(built(tmp_path / "b", proposal(sign_here, what="Opphev begge.", lane="ask"))) == failed(built(tmp_path / "c", proposal(sign_here))) == []
+    line = {"id": "simplification-sign-x", "kind": step.SIGN_KIND, "sign": "basis_repealed", "what": "Skriv det inn, eller opphev den.", "pro": "Kort.", "con": "Stille.", **MADE}
+    assert failed(built(tmp_path / "d", line)) == [name]
+
+
 def test_a_proposal_whose_words_are_gone_is_left_out(tmp_path, sign_here):
     build = built(tmp_path, proposal(sign_here, quotes=[{"section_id": S1, "words": "Ord som ikke står der."}]))
     assert failed(build) == [] and build.rows("simplification_proposal") == [] and build.notes["simplification"]["left_out"] == [{"id": "simplification-proposal-x", "reason": "words_not_there"}]
@@ -329,12 +348,23 @@ def test_the_order_on_the_page_is_a_plain_count_until_the_reader_changes_it():
     assert "Rekkefølgen er satt av deg" in page and '"Sortert etter " + what' in page and "Dine vekter: " in page
     if not shutil.which("node"):
         pytest.skip("no node")
-    program = ("const STATE = {w: {}, low: []}, ez = () => STATE, EVEN = 3, ezWeight = (l) => STATE.w[l] ?? EVEN;\n" + order + """
-const L = [{id: "b", lane: "clear", count: 1, guards: []}, {id: "a", lane: "plain", count: 1, guards: ["right"]}, {id: "c", lane: "digital", count: 3, guards: ["eea"]}], now = () => [...L].sort(ezOrder).map((x) => x.id).join("");
-const out = [now()]; STATE.low = ["right", "eea"]; out.push(now()); STATE.low = []; STATE.w = {plain: 5}; out.push(now()); console.log(JSON.stringify(out));""")
+    own = page[page.index("const ez = () =>"):page.index("const ezDoc =")]   # the page's own start weights, not a copy
+    lanes = page[page.index("  LANE = {"):page.index("  SIGNN = {")].strip().rstrip(",")
+    program = f"const store = {{}}, {lanes};\n" + own + """
+const L = [{id: "b", lane: "clear", count: 3, guards: []}, {id: "a", lane: "digital", count: 2, guards: ["right"]}, {id: "d", lane: "merge", count: 2, guards: ["eea"]}, {id: "c", lane: "ask", count: 4, guards: ["right"]}, {id: "e", lane: "plain", count: 1, guards: []}];
+const now = () => [...L].sort(ezOrder).map((x) => x.id).join(""), out = [now(), ezOwn(), new Set(Object.keys(LANE).map(ezWeight)).size];
+ez().low = ["right"]; out.push(now(), ezOwn()); ez().low = []; ez().w = {plain: 5}; out.push(now(), ezOwn()); console.log(JSON.stringify(out));"""
     done = run_node(program, timeout=30)
     assert done.returncode == 0, done.stderr[-800:]
-    assert json.loads(done.stdout) == ["cab", "bca", "acb"]
+    assert json.loads(done.stdout) == ["cbade", False, 1, "bdeca", True, "ecbad", True]
+
+
+def test_the_table_starts_with_the_same_plain_count():
+    page = (ROOT / "site/tvilling/src/forenkling.js").read_text("utf-8")
+    cols = page[page.index("    cols: [\n"):page.index("    views: [")]
+    each = re.findall(r"^      (cat\(.*|\{ h: .*|SOURCE,)$", cols, re.M)
+    default = int(re.search(r"^    sort: (\d+),$", cols, re.M)[1])
+    assert '"Tegn på samme regel"' in each[default] and "v: (r) => r.count" in each[default]
 
 
 def test_two_texts_side_by_side_have_only_their_own_words_marked():
