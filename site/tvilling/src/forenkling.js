@@ -15,7 +15,7 @@ const EASY = "forenkling",
     align: ["Samordne", "form", "scale", 3, "Samme regel eller ord, men ulike tall eller forklaringer."],
     digital: ["Gjør digitalt", "guide", "pc", 4, "Papir, brev og tunge skjemaer."],
     plain: ["Skriv enklere", "sol", "pen", 2, "Lange setninger med mange forbehold."],
-    ask: ["Bare spør", "mute", "ask", 1, "Vi vet for lite til å foreslå noe. Et vern kan også ha stoppet et forslag om å rydde."],
+    ask: ["Bare spør", "mute", "ask", 1, "Regelen kunne vært ryddet, men den gir en rettighet eller bærer andre regler. Da spør vi bare."],
   },
   SIGNN = {
     never_in_force: "Aldri satt helt i kraft",
@@ -33,7 +33,6 @@ const EASY = "forenkling",
     asks_for_paper: "Krever papir",
     heavy_form: "Tungt skjema",
     heavy_text: "Tung tekst",
-    no_trace_of_use: "Ingen spor av bruk",
   },
   /* by guard: name, what a finding with it is multiplied by, and why it calls for care */
   GUARD = {
@@ -183,7 +182,7 @@ function easySurface(F) {
       cat("Krever varsomhet", (r) => r.guards.map((g) => GUARD[g][0]).join(", ") || "–", { pr: 1, wd: 190, t: "text", tip: "Grunner til å være forsiktig, funnet av et program i teksten." }),
       { h: "Regler som viser hit", n: 1, t: "num", v: (r) => r.usedBy },
       { h: "Timer i året", n: 1, t: "num", tip: "Oppgaveregisterets anslag for skjemaet. Det er ikke spart tid.", v: (r) => r.x.h || null, f: (r) => (r.x.h ? nf(r.x.h) : "–") },
-      { h: "Poeng", n: 1, t: "num", tip: "Din vekt, hvor ofte tegnet har rett, omfang og varsomhet ganget sammen. Bare til å sortere listen.", v: (r) => Math.round(r.score * 10), f: (r) => nf(r.score * 10) },
+      { h: "Rekkefølge", n: 1, t: "num", ki: 1, tip: "KIs poeng for å sortere listen, ikke et målt tall. Vekten du velger, hvor ofte tegnet har rett, omfang og varsomhet ganget sammen.", v: (r) => Math.round(r.score * 10), f: (r) => nf(r.score * 10) },
       cat("Ditt svar", (r) => VERD.find((v) => v[0] === ezAnswer(r.id))?.[1] || "–"),
       { h: "Sist endret", n: 1, t: "num", off: 1, tip: "Året. Det teller ikke i listen.", v: (r) => r.last, f: (r) => String(r.last) },
       SOURCE,
@@ -202,6 +201,7 @@ function easySurface(F) {
       ["Ansvarlig", depName(r.dep)],
     ],
     lists: (r) => (r.doc ? [["Regelen", [r.doc]]] : []),
+    by: madeBy("forenkling.json proposals", "29. desember 2026", "Claude Opus 5.6"), // who chose the order, said under the table
     mark: [
       "KI har skrevet forslagene",
       "Et program har funnet tegnene. KI har skrevet hva som kan gjøres, og hva som taler for og imot.",
@@ -210,6 +210,7 @@ function easySurface(F) {
     actions: [
       {
         id: "tid",
+        when: "29. desember 2026",
         name: (L) => nf(L.length) + " skjemaer på papir",
         rows: (r) => r.sign === "heavy_form" && !!r.x.p,
         fact: (L) => nf(L.length) + " skjemaer finnes bare på papir, ifølge Oppgaveregisteret.",
@@ -218,6 +219,7 @@ function easySurface(F) {
       },
       {
         id: "vedtak",
+        when: "29. desember 2026",
         name: (L) => nf(L.length) + " vedtak etter lover som er opphevet",
         rows: (r) => r.sign === "old_decision",
         fact: (L) => nf(L.length) + " vedtak bygger på lover eller forskrifter som er vedtatt opphevet.",
@@ -226,6 +228,7 @@ function easySurface(F) {
       },
       {
         id: "tall",
+        when: "29. desember 2026",
         name: (L) => nf(L.length) + " regler er like, men har ulike tall",
         rows: (r) => r.sign === "same_rule_other_numbers",
         fact: (L) => nf(L.length) + " steder står nesten samme regel i flere regelverk, med ulike frister eller grenser.",
@@ -301,12 +304,15 @@ const ezLink = (d, at, n) =>
       el("span", {}, "To KI-lesere var enige om at tegnet hadde rett i " + y + " av " + n + " prøver" + (sp ? ", og uenige om " + sp : "") + (no && !sp ? ", og tok feil i " + no : "") + ". Ingen jurist har lest dem."),
     );
   };
-function ezCare(r) {
-  return r.guards.length
+function ezCare(L) {
+  const G = Object.keys(GUARD)
+    .map((g) => [g, L.filter((r) => r.guards.includes(g)).length])
+    .filter((x) => x[1]);
+  return G.length
     ? el(
         "ul",
         { class: "ezg" },
-        r.guards.map((g) => el("li", {}, el("b", {}, GUARD[g][0] + ". "), GUARD[g][2])),
+        G.map(([g, n]) => el("li", {}, el("b", {}, GUARD[g][0] + (L.length > 1 ? " (" + nf(n) + " av " + nf(L.length) + " funn)" : "") + ". "), GUARD[g][2])),
       )
     : el("p", { class: "soft" }, "Programmet fant ingen av grunnene vi leter etter. Det kan finnes andre.");
 }
@@ -357,7 +363,7 @@ function ezFacts(r) {
       ["Ansvarlig", depName(r.dep)],
       ["Regler som viser hit", nf(r.usedBy)],
       r.x.s && ["Sendes inn", nf(r.x.s) + " ganger i året"],
-      ["Laget og sist endret", r.made + (r.last !== r.made ? " og " + r.last : "") + ". Alderen teller ikke."],
+      ["Laget og sist endret", r.made + (r.last !== r.made ? " og " + r.last : "") + ". Hvor gammel den er, teller ikke."],
     ]),
   ];
 }
@@ -426,7 +432,7 @@ function ezCase(c) {
         el("div", {}, el("b", {}, "Taler imot"), el("p", {}, p ? p.con : s.con)),
       ),
     ),
-    el("section", { class: "ezv" }, el("h4", {}, "Vær varsom"), ezCare(p ? { guards: [...new Set(p.rows.flatMap((x) => (p.rows.length > 5 ? [] : x.guards)))] } : r), ezSample(s)),
+    el("section", { class: "ezv" }, el("h4", {}, "Vær varsom"), ezCare(p ? p.rows : [r]), ezSample(s)),
     !p && r.prop
       ? el("p", { class: "ezn" }, "Funnet er med i et forslag KI har skrevet ut: ", el("button", { type: "button", class: "lnk", onclick: () => ezOpen(r.prop) }, r.prop.title))
       : null,
@@ -617,15 +623,17 @@ function ezHow() {
   return el(
     "details",
     { class: "ezhow", open: ez().how ? "" : null, ontoggle: (e) => (ez().how = e.currentTarget.open) },
-    el("summary", {}, "Slik er listen sortert"),
+    el("summary", {}, "KI har foreslått rekkefølgen. Endre den"),
     el(
       "div",
       {},
       el(
         "p",
         {},
-        "Din vekt × hvor ofte tegnet har rett × hvor mye som henger på regelen × varsomhet. Svarene dine endrer hvor sikkert hvert tegn regnes. Mange like funn på samme sted rykker nedover. Alderen på regelen teller ikke.",
+        "Vekt × hvor ofte tegnet har rett × hvor mye som henger på regelen × varsomhet. Mange like funn på samme sted rykker nedover. Hvor gammel regelen er, teller ikke.",
       ),
+      el("div", { class: "aih" }, kib("KI har valgt vektene listen starter med, og hvor mye varsomhet trekker ned. Du kan endre dem.", ...madeBy("forenkling.json proposals", "29. desember 2026", "Claude Opus 5.6"))),
+      el("p", {}, "Rekkefølgen er KIs forslag, ikke et målt tall. KI har valgt vektene du starter med, og to KI-lesere har sagt hvor ofte hvert tegn har rett. Vektene og svarene dine endrer den."),
       el("b", {}, "Sett ned regler som gjelder dette"),
       el(
         "div",
@@ -836,8 +844,3 @@ function easyDraw() {
   if (now && was === now.id) B.querySelector(".ezcase").scrollTop = casePos;
 }
 Object.assign(PARTI, { [EASY]: ["Forenkle", "broom"] });
-PART[EASY] = "Forenkle";
-{
-  const L = NAV.find((n) => n[0] === "Lovverk")[1];
-  L.splice(L.indexOf("lovlab"), 0, EASY);
-}

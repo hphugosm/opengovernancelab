@@ -27,7 +27,7 @@ READINGS = [json.loads(line) for line in (ROOT / "docs/lab/results/simplificatio
 # The names the signs had when the samples were read.
 READ_AS = {"never_in_force": "aldri_i_kraft", "expired": "utlopt", "year_over": "aret_er_over", "temporary": "midlertidig", "old_decision": "gammelt_vedtak", "basis_repealed": "uten_hjemmel", "dead_references": "dode_henvisninger",
            "body_renamed": "borte_organ", "near_copies": "samme_regel", "many_small": "mange_sma", "same_rule_other_numbers": "ulike_tall", "same_word_other_meaning": "ulike_begrep", "asks_for_paper": "papirkrav", "heavy_form": "tungt_skjema",
-           "heavy_text": "tung_tekst", "no_trace_of_use": "stille"}
+           "heavy_text": "tung_tekst"}
 
 
 def rule(key: str, title: str, **header) -> tuple[dict, dict]:
@@ -65,6 +65,20 @@ def test_the_year_only_stands_on_a_finding_as_a_fact():
     papers = [next(r for r in rows if r["sign"] == "asks_for_paper") for rows in (old, new)]
     assert [p["made"] for p in papers] == [1950, 2024]
     assert len({(p["lane"], p["size"], p["why"], str(p["guards"])) for p in papers}) == 1
+
+
+def test_how_long_a_rule_has_stood_unchanged_decides_nothing():
+    """A rule nothing points to, last changed in 2006 or in 2020, gives the same answer. Time counts only against what a rule says of itself."""
+    key, said = "forskrift:1998-02-02-9", []
+    for changed in ("", "01.01.2006", "01.01.2020", "01.01.2026"):
+        for text in ("Kommunen fører et register.", "Søknaden sendes i tre eksemplarer."):
+            rows = found(rule(key, "Forskrift om prøving", changed_on=changed), sections=(section(key, "1", text),))
+            said.append((text, [(r["sign"], r["lane"], r["size"], r["why"]) for r in rows]))
+    assert len({str(x) for x in said}) == 2 and all(bool(rows) == ("tre" in text) for text, rows in said)
+
+
+def test_the_guards_the_page_tells_of_are_the_ones_that_were_chosen():
+    assert simple.LEANED_ON_BY == 40 and simple.NEVER_CLEARED == {"constitution", "right", "leaned_on"}
 
 
 @pytest.mark.parametrize("text, lane", [("Kommunen fører et register.", "clear"), ("Alle har rett til prøving.", "ask")])
@@ -148,6 +162,34 @@ def test_the_drafts_are_whole_and_marked():
 def test_a_proposal_without_its_marks_or_what_speaks_against_is_refused(change):
     line = next(d for d in DRAFTS if d["kind"] == step.PROPOSAL_KIND)
     assert not step.proposal_made_wrong(line) and step.proposal_made_wrong({**line, **change})
+
+
+@pytest.mark.parametrize("change", [{"review_status": "reviewed"}, {"review_status": None}, {"generated_by": {"version": "1"}}, {"generated_by": None}, {"written_on": "i går"}])
+def test_what_is_said_of_a_sign_is_refused_without_its_marks(change):
+    line = next(d for d in DRAFTS if d["kind"] == step.SIGN_KIND)
+    assert not step.sign_made_wrong(line) and step.sign_made_wrong({**line, **change})
+
+
+def test_the_mark_names_the_model_the_day_and_that_nobody_has_checked():
+    line = next(d for d in DRAFTS if d["kind"] == step.PROPOSAL_KIND)
+    assert step.mark(line) == "Skrevet av KI (Claude Opus 5.6, 29.12.2026). Ikke validert."
+
+
+def test_a_finding_that_says_it_is_checked_is_a_fault():
+    key = "forskrift:2020-03-03-3"
+    row = found(rule(key, "Forskrift om prøving"), sections=(section(key, "1", "Søknaden sendes i tre eksemplarer."),))[0]
+    assert not simple.faults(row) and simple.faults({**row, "review_status": "reviewed"})
+
+
+def test_a_proposal_to_clear_away_leaves_out_what_a_guard_made_a_question():
+    a, b = "forskrift:2020-03-03-3", "forskrift:2020-03-03-4"
+    rows = [r for r in found(rule(a, "Midlertidig forskrift om prøving"), rule(b, "Midlertidig forskrift om lek"), sections=(section(a, "1", "Kommunen fører et register."), section(b, "1", "Alle har rett til prøving."))) if r["sign"] == "temporary"]
+    title = {a: "Midlertidig forskrift om prøving", b: "Midlertidig forskrift om lek"}
+    assert {r["document_id"]: r["lane"] for r in rows} == {a: "clear", b: "ask"}
+    for rests in ({"sign": "temporary"}, {"sign": "temporary", "title_words": ["midlertidig"]}):
+        assert [f["document_id"] for f in step.rests_on({"lane": "clear", "rests_on": rests}, rows, title)] == [a]
+        assert len(step.rests_on({"lane": "settle", "rests_on": rests}, rows, title)) == 2
+    assert step.rests_on({"lane": "clear", "rests_on": {"sign": "temporary", "documents": [b]}}, rows, title) == []
 
 
 # --- the build, the route and the files ----------------------------------------------------------------------------
@@ -281,3 +323,39 @@ def test_two_texts_side_by_side_have_only_their_own_words_marked():
     done = run_node(program, timeout=30)
     assert done.returncode == 0, done.stderr[-800:]
     assert json.loads(done.stdout) == ["Klage innen [tre] uker [her]", "Klage innen [seks] uker"]
+
+
+def test_every_word_from_ai_has_its_mark_on_the_page_and_in_the_text_a_reader_takes_away():
+    page = (ROOT / "site/tvilling/src/forenkling.js").read_text("utf-8")
+    case = page[page.index("function ezCase("):page.index("const ezChip =")]
+    assert "sign = (w) => kib(w, ...when);" in case
+    assert 'ezPart("pro", "Forslag fra KI", sign(' in case and re.search(r'"ana",\s+"Analyse fra KI",\s+sign\(', case)
+    how = page[page.index("function ezHow("):page.index("let ezShown")]
+    assert "KI har foreslått rekkefølgen." in how and re.search(r'kib\("KI har valgt vektene[^"]+", \.\.\.madeBy\(', how) and "ikke et målt tall" in how
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    program = """const S = {t: {what: "Spør.", pro: "Kort.", con: "Stille."}}, ez = () => ({a: {p: {}, r: {}}}), ezAnswer = () => "ja", depName = (d) => d, ezOwner = () => "Dep", ezLov = () => "https://lovdata.no/x",
+  madeBy = () => ["29. desember 2026", "Claude Opus 5.6"], ROW = {id: "r", sign: "t", name: "Regel", dep: "Dep", why: "Papir.", links: [1, "https://lovdata.no/x"]},
+  EZ = {signs: S, rows: [ROW], props: [{id: "p", title: "Forslag", rows: [ROW], fact: "Fakta.", what: "Gjør.", pro: "For.", con: "Mot.", loses: "Noe.", d: [1], q: [], src: []}]};
+""" + page[page.index("function ezText("):page.index("function ezTake(")] + "console.log(ezText());"
+    done = run_node(program, timeout=30)
+    assert done.returncode == 0, done.stderr[-800:]
+    text = done.stdout
+    assert "KI (Claude Opus 5.6, 29. desember 2026) har skrevet forslagene. Ingen jurist har kontrollert dem." in text
+    for mark in ("Funnet i kilden (av et program, ikke validert): ", "Forslag fra KI (ikke validert): ", "Taler for, skrevet av KI: ", "Taler imot, skrevet av KI: "):
+        assert text.count("- " + mark) == 2, mark
+    assert "Hva kan gå tapt, skrevet av KI: Noe." in text
+
+
+def test_a_proposal_shows_the_guards_of_everything_it_rests_on():
+    """However many findings it has, it never says that no reason for care was found when one was."""
+    page = (ROOT / "site/tvilling/src/forenkling.js").read_text("utf-8")
+    assert "ezCare(p ? p.rows : [r])" in page
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    program = ("const el = (tag, _, ...kids) => kids.flat().join(''), nf = String, GUARD = {right: ['Gir rettigheter', 1, 'A'], eea: ['EØS', 1, 'B']};\n" + page[page.index("function ezCare("):page.index("/* The same rule in two places")]
+               + "const L = Array.from({length: 9}, (_, i) => ({guards: i < 2 ? ['right'] : []})); console.log(JSON.stringify([ezCare(L), ezCare([L[0]]), ezCare([L[8]])]))")
+    done = run_node(program, timeout=30)
+    assert done.returncode == 0, done.stderr[-800:]
+    many, one, none = json.loads(done.stdout)
+    assert many == "Gir rettigheter (2 av 9 funn). A" and one == "Gir rettigheter. A" and none.startswith("Programmet fant ingen")

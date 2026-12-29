@@ -34,7 +34,7 @@ Old regulations are repealed less often. Not having been changed does not raise 
 
 ## The logic
 
-A signal is something written in the text or in a register. Each signal leads to one kind of proposal. Age has no weight. Guards (gives a right, many rules rest on it, punishment, safety, EEA) turn "clear away" into a question or lower the score. Version 0.3 gives 1,748 findings in 6,162 laws and regulations.
+A signal is something written in the text or in a register. Each signal leads to one kind of proposal. Age has no weight, with one exception that was later taken out: "no trace of use" asked for twenty years without a change (see Files). Guards (gives a right, many rules rest on it, punishment, safety, EEA) turn "clear away" into a question or lower the score. Version 0.3 gives 1,748 findings in 6,162 laws and regulations.
 
 | Proposal | Signals | Findings |
 |---|---|---|
@@ -83,6 +83,6 @@ The samples are small. Two models that agree are not proof.
 
 ## Files
 
-The logic is now part of the build: [`simplification.py`](../../core/publish/ogl_publish/simplification.py) finds the signs, [`steps/simplification.py`](../../core/publish/ogl_publish/steps/simplification.py) makes the tables, and the 17 proposals written by AI (unreviewed) are lines in `core/publish/drafts/model_drafts.jsonl`. The page is "Forenkle" under Lovverk. The sign "repeats a general law" was left out, since it was right in 1 of 12. The 41 laws of the control are now never proposed cleared away.
+The logic is now part of the build: [`simplification.py`](../../core/publish/ogl_publish/simplification.py) finds the signs, [`steps/simplification.py`](../../core/publish/ogl_publish/steps/simplification.py) makes the tables, and the 17 proposals written by AI (unreviewed) are lines in `core/publish/drafts/model_drafts.jsonl`. The page is "Forenkle" under Lovverk. Two signs were left out: "repeats a general law", right in 1 of 12, and "no trace of use", right in 5 of 12, which only took rules unchanged for twenty years and so counted age after all (QA on PR #1275). The 41 laws of the control are now never proposed cleared away.
 
 In [`results/simplification`](results/simplification/): `readings.jsonl` (the 319 readings; a test counts them), and three research scripts that are not part of the build and expect their inputs in the working folder: `lti.py`, `surv.py` (age and repeal) and `control.py`.

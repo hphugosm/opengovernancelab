@@ -134,9 +134,9 @@ def proposal_made_wrong(line: Mapping[str, Any]) -> list[str]:
 
 
 def rests_on(line: Mapping[str, Any], findings: list[dict[str, Any]], title: Mapping[str, str]) -> list[dict[str, Any]]:
-    """The findings a proposal rests on. Empty when one it names is no longer there."""
+    """The findings a proposal rests on. Empty when one it names is no longer there. A proposal to clear away never rests on a finding a guard has turned into a question."""
     rests = line["rests_on"]
-    mine = [f for f in findings if f["sign"] == rests["sign"]]
+    mine = [f for f in findings if f["sign"] == rests["sign"] and not (line["lane"] == "clear" and f["lane"] == "ask")]
     if "documents" in rests:
         by = {f["document_id"]: f for f in mine}
         # A pair of rules stands under one of them, so the others may be among those the finding names besides.
@@ -174,9 +174,8 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
     head = headers(build)
     findings = simple.find(simple.Sources(
         today=max(d["in_force_as_of"] for d in documents if d["in_force_as_of"]), documents=documents, sections=[s for s in sections if s["status"] == "in_force"], references=build.rows("reference"), headers=head,
-        repeals=outdatedreferences._lines(Path(build.input(outdatedreferences.INPUT).path)), dead=has("outdated_reference"), forms=has("form"), form_links=has("form_link"),
-        in_court=(r["document_id"] for r in has("court_decision_section"))))
-    build.add(replace(FINDING, sources=(*FINDING.sources, *(("forms", "form_links") if "form" in build.tables else ()), *(["court_decisions"] if "court_decision_section" in build.tables and any(i.name == "court_decisions" for i in build.inputs) else []))), findings)
+        repeals=outdatedreferences._lines(Path(build.input(outdatedreferences.INPUT).path)), dead=has("outdated_reference"), forms=has("form"), form_links=has("form_link")))
+    build.add(replace(FINDING, sources=(*FINDING.sources, *(("forms", "form_links") if "form" in build.tables else ()))), findings)
     build.check_none("simplification: every finding has a known sign, a reason and no guard against what it leads to, and is unreviewed", [(f["id"], x) for f in findings if (x := simple.faults(f))])
     build.check("simplification: the headers of the packs were read", len(head) >= .95 * len(documents), f"{len(head)} of {len(documents)}")
     fewest = options.get("fewest_simplifications", FEWEST)
@@ -208,6 +207,8 @@ def run(build: Build, options: Mapping[str, Any]) -> None:
             said[name] = re.sub(r"\{(\w+)\}", lambda m: known.get(m[1], m[0]), line[name])
         rows.append({k: v for k, v in line.items() if k not in ("kind", "rests_on")} | said | {"sign": line["rests_on"]["sign"], "findings": [f["id"] for f in found], "mark": mark(line),
                      "quotes": [{**q, "document_id": current[q["section_id"]]["document_id"], "number": current[q["section_id"]]["number"]} for q in line["quotes"]]})
+    lane = {f["id"]: f["lane"] for f in findings}
+    build.check_none("simplification: no proposal to clear away rests on a finding a guard has made a question", [(r["id"], i) for r in rows if r["lane"] == "clear" for i in r["findings"] if lane[i] == "ask"])
     build.check_none("simplification: a figure in a proposal is counted by the build or stands in a section it quotes", loose)
     build.add(replace(SIGN, sources=sources_of(build, SIGN, SIGN_KIND)), [{k: v for k, v in s.items() if k != "kind"} | {"lane": simple.LANE_OF[s["sign"]], "findings": count[s["sign"]], "sample": simple.SAMPLE[s["sign"]], "mark": mark(s)} for s in signs])
     build.add(replace(PROPOSAL, sources=sources_of(build, PROPOSAL, PROPOSAL_KIND)), rows)

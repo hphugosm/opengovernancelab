@@ -1,7 +1,9 @@
 """Signs that a law or a regulation could be simpler, looked for by a program (issue #1267). Nothing here reads a file: the step gives it the tables and the headers.
 
 A sign is something that stands in the text, in the document's own header or in a register, and it leads to one kind of proposal. **Age is no sign.** The owner on 29 December 2026: rules that have
-stood unchanged for thirty years are often the ones that matter most. How old a rule is stands on the row as a fact and is read by no rule here; a test holds that.
+stood unchanged for thirty years are often the ones that matter most. How long a rule has stood, or stood unchanged, never makes it a finding; a test holds that. Time counts only against what a rule
+says of itself: that it is temporary, that it ends on a day, that it is for one year, or that it has yet to come into force. A sign "no trace of use" was tried and is left out: it asked for twenty
+years without a change, and was right in five of twelve.
 
 Guards say what a finding must never lead to. A rule that gives somebody a right, that forty others lean on, or that is part of the constitution, is never proposed cleared away: the finding becomes
 a question to the ministry. How often each sign is right was measured by two AI readers on small samples (``docs/lab/2026-12-29-simplification-signals.md``); no lawyer has read them.
@@ -25,7 +27,7 @@ LANES: dict[str, tuple[str, ...]] = {
     "align": ("same_rule_other_numbers", "same_word_other_meaning"),
     "digital": ("asks_for_paper", "heavy_form"),
     "plain": ("heavy_text",),
-    "ask": ("no_trace_of_use",),
+    "ask": (),  # a question: what would be cleared away if no guard spoke against it
 }
 LANE_OF = {sign: lane for lane, signs in LANES.items() for sign in signs}
 SIGNS = tuple(LANE_OF)
@@ -46,7 +48,6 @@ SAMPLE: dict[str, dict[str, int]] = {
     "asks_for_paper": {"read": 12, "both_yes": 5, "both_no": 4, "split": 3},
     "heavy_form": {"read": 12, "both_yes": 10, "both_no": 1, "split": 1},
     "heavy_text": {"read": 12, "both_yes": 4, "both_no": 4, "split": 4},
-    "no_trace_of_use": {"read": 12, "both_yes": 5, "both_no": 3, "split": 4},
 }
 GUARDS = ("constitution", "right", "penalty", "safety", "eea", "leaned_on")
 NEVER_CLEARED = frozenset({"constitution", "right", "leaned_on"})
@@ -59,7 +60,7 @@ FOUNDATIONS = frozenset("law:" + key for key in (
     "2023-06-09-30 1898-12-10-1 1921-05-13-2"
 ).split())
 
-YEARS_NOT_IN_FORCE, YEARS_TEMPORARY, YEARS_OVER, YEARS_STILL = 8, 4, 4, 20
+YEARS_NOT_IN_FORCE, YEARS_TEMPORARY, YEARS_OVER = 8, 4, 4
 FEWEST_DEAD, LEANED_ON_BY = 3, 40
 COPY_WORDS, COPY_LONGEST, COPY_LIKENESS = 45, 900, 0.72
 SMALL_WORDS, FEWEST_SMALL, MOST_SMALL = 700, 5, 40
@@ -110,7 +111,6 @@ class Rule:
     sections: list[Mapping[str, Any]] = field(default_factory=list)
     used_by: set[str] = field(default_factory=set)
     forms: int = 0
-    in_court: bool = False
 
     @property
     def name(self) -> str:
@@ -134,7 +134,6 @@ class Sources:
     dead: Iterable[Mapping[str, Any]] = ()
     forms: Iterable[Mapping[str, Any]] = ()
     form_links: Iterable[Mapping[str, Any]] = ()
-    in_court: Iterable[str] = ()
 
 
 def document_of(address: str) -> str | None:
@@ -226,9 +225,6 @@ class Corpus:
         for ties in self.links.values():
             for document in {d for d, _ in ties}:
                 self.rules[document].forms += 1
-        for document in sources.in_court:
-            if document in self.rules:
-                self.rules[document].in_court = True
         self.repealed: dict[str, dict[str, Any]] = {}
         for r in sources.repeals:
             said = re.search(r"\d{4}", r.get("date_in_force_raw") or "") or re.search(r"\d{4}", r["act"])
@@ -662,18 +658,7 @@ def heavy_text(c: Corpus) -> Iterator[dict[str, Any]]:
 
 
 # ---- only a question ---------------------------------------------------------------------------------------------------------------------------------------------
-_QUIET_BY_NATURE = re.compile(r"betegnelse|fredning|\bvern\b|ferdsel|våpen|våben|flagg|segl|ordensreg|statutt|medalje|arbeidsmiljø|menneskerett|krigsskade", _I)
-
-
-def no_trace_of_use(c: Corpus) -> Iterator[dict[str, Any]]:
-    """No other rule points here, no form builds on it, no court decision we hold names it. It is a question and never a proposal: a ban may be quiet because it works."""
-    for r in c.plain():
-        if r.spent or r.changed > c.now - YEARS_STILL or r.used_by or r.forms or r.in_court or _QUIET_BY_NATURE.search(r.title) or "right" in c.guards(r, r.sections):
-            continue
-        yield c.whole("no_trace_of_use", r, "Vi finner ingen spor av bruk: ingen andre regler viser hit, og ingen skjemaer vi kjenner bygger på den.", [_start(r.sections[0]["text"], 300)] if r.sections else [])
-
-
-FINDERS: tuple[Finder, ...] = (never_in_force, expired, year_over, temporary, basis_gone, body_renamed, dead_references, _copies, many_small, same_word_other_meaning, asks_for_paper, heavy_form, heavy_text, no_trace_of_use)
+FINDERS: tuple[Finder, ...] = (never_in_force, expired, year_over, temporary, basis_gone, body_renamed, dead_references, _copies, many_small, same_word_other_meaning, asks_for_paper, heavy_form, heavy_text)
 
 
 def say_day(day: str) -> str:

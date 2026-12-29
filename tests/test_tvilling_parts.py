@@ -73,7 +73,7 @@ def test_what_ai_made_says_so_in_words_with_the_model_and_the_date():
     assert 'kiWords = (when = "28. desember 2026", model = OPUS) => "Laget av KI (" + model + ", " + when + "). Ikke validert"' in marks
     kib = 'kib = (what, when, model) => el("span", { class: "kig" }, kiSign(what, when, model), el("small", { class: "kiw" }, kiWords(when, model))),'
     assert marks.count(kib) == 1
-    assert 'el("div", { class: "aih" }, kib(), el("h2", {}, on ? "Hva nå? KI foreslår" : "KI-hypoteser"))' in marks, "the suggestions begin with the mark"
+    assert 'el("div", { class: "aih" }, kib(null, L[0]?.when), el("h2", {}, on ? "Hva nå? KI foreslår" : "KI-hypoteser"))' in marks, "the suggestions begin with the mark"
     assert sum(text.count("kiSign") for text in code.values()) == 2, "kiSign is defined once and used once, in kib"
     # The drawing itself: in kiSign, and in the table in a heading, in a row and in the words under it.
     drawn = {name: len(re.findall(r"\bkim\(", text)) for name, text in code.items() if re.search(r"\bkim\(", text)}
@@ -83,7 +83,7 @@ def test_what_ai_made_says_so_in_words_with_the_model_and_the_date():
     assert "c?.ki ? kim() : null" in table and "r.ai && !A.mark ? kim() : " in table
     assert "kis = I.map((i) => A.cols[i]).filter((c) => c.ki)" in table and "air = !A.mark && vis.some((r) => r.ai);" in table
     assert table.count('$("kin").hidden') == 1 and '$("kin").hidden = !(kis.length || prs.length || air);' in table
-    assert '". Laget eller koblet av KI (" + MIXED + ", " + WHEN + "). Ikke validert. "' in table
+    assert '". Laget eller koblet av KI (" + (A.by || [WHEN, MIXED]).slice().reverse().join(", ") + "). Ikke validert. "' in table
     assert '": funnet av et program. Ikke validert."' in table
     assert not [name for name, text in code.items() if name != "tabell.js" and '"kin"' in text]
 
