@@ -59,6 +59,23 @@ const ASP = ["Tjenester", "Lover", "Økonomi", "Demografi", "Annet"],
   };
 let KOM = null,
   KLINK = null;
+/* Which lists of possible duties KOM.duty holds (issue #1264). The build sends the totals in kom.json as dl: [first list, second list, of the second found by AI].
+   No section is on both lists, so the build adds them; the second is null when the build did not have it. */
+const dutyWho = () => (KOM?.dl?.[2] ? "et program eller KI" : "et program"),
+  dutyLists = () => {
+    const [a, b, ki] = KOM?.dl || [],
+      n = (x) => nf(x).replace(/ /g, "\u00a0"); // a number is not broken across two lines
+    if (a == null) return "";
+    return b == null
+      ? "Tallet teller bare den første listen over mulige plikter, " + n(a) + " paragrafer. Den andre listen var ikke med da tallene ble laget."
+      : "Tallet teller begge listene over mulige plikter: " +
+          n(a) +
+          " paragrafer fra den første og " +
+          n(b) +
+          " fra den andre" +
+          (ki ? ", der KI har funnet " + n(ki) + " av dem" : "") +
+          ". Ingen paragraf står på begge listene, så ingen er talt to ganger.";
+  };
 const aspOf = (c) => c.g || (c.g = ASP.find((a) => GMAP[a]?.includes(c.h)) || "Annet");
 function addAspects() {
   if (!KOM) return;
@@ -116,7 +133,7 @@ function addAspects() {
       wd: 140,
       pr: 1,
       star: 1,
-      tip: "Paragrafer der et program har funnet at en kommune skal gjøre noe. Ikke komplett, og ikke kontrollert av noen.",
+      tip: "Paragrafer der " + dutyWho() + " har funnet at en kommune skal gjøre noe. " + dutyLists() + " Ikke komplett, og ikke kontrollert av noen.",
     }),
     num1(
       "Kommuner som bruker den",
@@ -300,7 +317,8 @@ function addAspects() {
         star: 1,
         pr: 1,
         wd: 140,
-        tip: "Paragrafer i lover og forskrifter departementet eier, der et program har funnet at en kommune skal gjøre noe. Ikke komplett, og ikke kontrollert.",
+        tip:
+          "Paragrafer i lover og forskrifter departementet eier, der " + dutyWho() + " har funnet at en kommune skal gjøre noe. " + dutyLists() + " Ikke komplett, og ikke kontrollert.",
       },
     ),
     num1("EU-regler som venter", "Lover", euD, 0, { star: 1, off: 0, wd: 140 }),

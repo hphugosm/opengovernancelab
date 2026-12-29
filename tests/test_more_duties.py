@@ -73,7 +73,7 @@ def graph() -> dict:
     return made
 
 
-def build_with(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *lines: dict) -> Build:
+def build_with(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *lines: dict, made: dict | None = None) -> Build:
     """The small build, with the lines in a second file of drafts, as in the live build. The first has the texts the service types name."""
     tmp_path.mkdir(parents=True, exist_ok=True)
     real = moreduties.run
@@ -89,7 +89,7 @@ def build_with(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *lines: dict) ->
         modeltext.guard(build, options)
 
     monkeypatch.setattr(moreduties, "run", run)
-    return make_build(tmp_path, graph())
+    return make_build(tmp_path, made or graph())
 
 
 def rows_of(build: Build) -> dict[str, dict]:
@@ -121,6 +121,16 @@ def test_a_find_by_a_model_is_marked_and_kept_apart_from_what_the_rules_found(tm
 def test_a_find_whose_words_are_not_in_the_section_now_is_left_out_and_counted(tmp_path: Path, monkeypatch, change: dict, why: str):
     build = build_with(tmp_path, monkeypatch, {**FIND, **change})
     assert S4 not in rows_of(build) and not failed(build) and build.notes["more_duties"]["lines_left_out"] == {why: 1}
+
+
+def test_a_find_on_a_section_of_the_first_list_is_left_out_so_the_two_lists_can_be_added(tmp_path: Path, monkeypatch):
+    """/tvilling/ adds the two lists by document (issue #1264). That counts no section twice only while no section is on both."""
+    made, words = graph(), "Kommunen og fylkeskommunen skal sørge for prøving."
+    made["nodes"].append({"id": f"paragraph:{S2}:1", "type": "paragraph", "section_id": S2, "ordinal": 1, "text": words})
+    build = build_with(tmp_path, monkeypatch, {**FIND, "section_id": S2, "quote": words}, made=made)
+    assert S2 in {r["section_id"] for r in build.rows("duty_candidate")}
+    assert S2 not in rows_of(build) and not failed(build) and build.notes["more_duties"]["lines_left_out"] == {"the first reader marks the section": 1}
+    assert not {r["section_id"] for r in build.rows("more_duty")} & {r["section_id"] for r in build.rows("duty_candidate")}
 
 
 @pytest.mark.parametrize("change", [{"review_status": "approved"}, {"generated_by": {"model": "Claude Opus"}}, {"confirmed_by": None}, {"confirmed_by": FIND["generated_by"]},

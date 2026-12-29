@@ -287,7 +287,7 @@ async function buildMin(c) {
         ...off,
         pr: 1,
         wd: 120,
-        tip: "Mulige plikter for kommuner som et program har funnet. Ikke kontrollert.",
+        tip: "Mulige plikter for kommuner som " + dutyWho() + " har funnet. " + dutyLists() + " Ikke kontrollert.",
       }),
       {
         h: "KI spør",
