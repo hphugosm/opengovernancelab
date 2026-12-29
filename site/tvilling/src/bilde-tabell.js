@@ -83,6 +83,7 @@ function pkFrom(r) {
   if (v) return graph().then(() => pkSet(v.n, rowsOfUse(v)));
   const x = rowOf(r.win || (r.ghost ? null : r));
   if (x) seeRow(x, 1);
+  else if (pkNow()?.ids) pkOff(); // it has no row here, and the rows of what was pressed before are not its own
 }
 /* The journey: where one stands is found in the table */
 let PKN = null;
