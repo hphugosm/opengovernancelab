@@ -30,10 +30,12 @@ const fullSet = (o, t) => {
     if (t) FS.log.unshift(t);
     protoDraw();
   },
+  /* What a body has got: when the one it happens to has said yes, and the statement is sent or not needed */
+  fullHas = (k) => (FS.sent || FP.unasked.includes(k)) && FS.share[k],
   /* Where a service stands for the one it is for */
   fullStat = (r) => {
     if (r.fit === "nei") return "nei";
-    if (!FS.sent && !FP.unasked.includes(r.body)) return "lege";
+    if (!FS.sent && !fullHas(r.body)) return "lege";
     if (r.body in FS.share && !FS.share[r.body]) return "dele";
     return FS.dec[r.id] || (r.fit === "vurder" && FP.waits?.(r.id, FS)) || r.fit;
   },
@@ -251,7 +253,14 @@ function fullCase(R) {
                           onclick: () =>
                             fullSet(
                               { dec: { ...FS.dec, [r.id]: FS.dec[r.id] === v ? undefined : v } },
-                              b + (v === "innvilget" ? " innvilget: " : " ga avslag på: ") + DATA.services[RG.slug.get(r.slug)][0] + ".",
+                              b +
+                                (FS.dec[r.id] === v
+                                  ? " trakk tilbake vedtaket: "
+                                  : v === "innvilget"
+                                    ? " innvilget: "
+                                    : " ga avslag på: ") +
+                                DATA.services[RG.slug.get(r.slug)][0] +
+                                ".",
                             ),
                         },
                         v === "innvilget" ? "Innvilg" : "Avslå",
@@ -290,9 +299,9 @@ function fullBack(R) {
       Object.keys(FP.sees).map((k, n) =>
         el(
           "li",
-          { class: FS.sent && FS.share[k] ? "on" : FS.sent ? "half" : "", style: "--k:" + n },
+          { class: fullHas(k) ? "on" : FS.sent ? "half" : "", style: "--k:" + n },
           el("b", {}, k),
-          el("span", {}, FS.sent && FS.share[k] ? FP.sees[k].map((w) => el("em", {}, w)) : el("small", {}, FS.sent ? FP.yes : FP.wait)),
+          el("span", {}, fullHas(k) ? FP.sees[k].map((w) => el("em", {}, w)) : el("small", {}, FS.sent ? FP.yes : FP.wait)),
         ),
       ),
     ),

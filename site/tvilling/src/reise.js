@@ -348,7 +348,12 @@ async function ties(id, deep = true) {
     if (d[2] >= 0) depTie(d[2], "har ansvaret");
     KOM.law.forEach((R2, i) => {
       const q = R2.find((x) => x[0] === n);
-      if (q) add("k" + komCode(i), times(q[1], "tjeneste bygger på loven", "tjenester bygger på loven"), q[1] + (isMine(i) ? 1e4 : 0), 1);
+      if (q)
+        add(
+          "k" + komCode(i),
+          times(q[1], "lokal forskrift bygger på loven", "lokale forskrifter bygger på loven"),
+          q[1] + (isMine(i) ? 1e4 : 0),
+        );
     });
   }
   function depTie(d, why) {
@@ -423,7 +428,7 @@ async function ties(id, deep = true) {
   if (id[0] === "k") {
     const i = DATA.kom.rows.findIndex((_, z) => "k" + komCode(z) === id);
     for (const [k, L2] of G2.svcKom) if (L2.includes(i)) add("s" + k, "på nettsidene til kommunen", L2.length);
-    for (const [d, c] of KOM.law[i] || []) doc(d, times(c, "tjeneste bygger på den", "tjenester bygger på den"), c);
+    for (const [d, c] of KOM.law[i] || []) doc(d, times(c, "lokal forskrift bygger på den", "lokale forskrifter bygger på den"), c);
     if (G2.post0.has("outkommuner")) add("ooutkommuner", "penger fra staten", 1);
     const me = KS.rows.find((r) => r.id === id);
     for (const r of G2.kom0) if (r !== me && r.fylke === me.fylke) add(r.id, "samme fylke", r.people);
@@ -584,6 +589,13 @@ function tiles(i, F) {
     ),
   );
 }
+/* The first day a change applies from. Some are adopted before the day is set. */
+const firstDay = (K) => {
+  const d = K.map((k) => k[0])
+    .filter(Boolean)
+    .sort()[0];
+  return d ? "Den første fra " + say(num(d)) + "." : "Dagen er ikke fastsatt.";
+};
 async function tell(id, lev) {
   const t = nodeT(id),
     n = +id.slice(1),
@@ -599,7 +611,7 @@ async function tell(id, lev) {
       dn = (G2.down.get(n) || []).length,
       f = fact([
         ["paragrafer", F ? nf(F.s.length) : null],
-        ["regler under", d[1] === 0 && dn ? nf(dn) : null],
+        ["dokumenter under", d[1] === 0 && dn ? nf(dn) : null],
         ["regler viser hit", F?.r.length ? nf(F.r.length) : null],
         ["tjenester", G2.svc.get(n) ? nf(G2.svc.get(n).length) : null],
         ["skjemaer", G2.form.get(n) ? nf(G2.form.get(n).length) : null],
@@ -619,7 +631,8 @@ async function tell(id, lev) {
               "p",
               { class: "rl" },
               el("b", {}, times(F.k.length, "endring er vedtatt", "endringer er vedtatt")),
-              " og gjelder senere. Den første fra " + say(num(F.k[0][0])) + ".",
+              " og gjelder senere. ",
+              firstDay(F.k),
             )
           : null,
       ];

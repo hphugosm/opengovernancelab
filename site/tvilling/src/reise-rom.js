@@ -1135,7 +1135,7 @@ function around() {
               type: "button",
               class: "rdr",
               style: "--c:" + RCOL[d.t] + ";left:" + d.sx + "px;top:" + d.y + "px",
-              title: "Vis flere",
+              title: wayN(d.t) + ". Vis flere",
               onclick: () => {
                 (RV.tpage ||= {})[d.t] = (RV.tpage[d.t] || 0) + 1;
                 if (RV.tpage[d.t] * d.dn >= d.all) RV.tpage[d.t] = 0;
@@ -1201,6 +1201,12 @@ function rsay() {
 /* Who chose the events. It stands in the picture on every screen, also where there is no room for the rest of the words. */
 const WHOSE = () =>
   "Digdir arbeider med " + nf(LIV.filter((e) => e.d).length) + " av hendelsene. De merket KI har KI valgt, og de er ikke validert";
+/* What a way leads to. From a law it is more than what is made under the law: also what only refers to it. */
+const wayN = (t) =>
+  RT[t][1] +
+  (RV.id?.[0] === "d" && DATA.docs[+RV.id.slice(1)][1] === 0 && ["law", "reg", "guide"].includes(t)
+    ? ": bygger på loven eller viser til den"
+    : "");
 /* The types as switches. With all on, a press on one leaves only that one. */
 function rtypes() {
   const n = new Map(RTK.map((t) => [t, 0]));
@@ -1216,7 +1222,7 @@ function rtypes() {
           "aria-pressed": !all && RV.on.has(t),
           style: "--c:" + RCOL[t],
           class: n.get(t) ? "" : "far",
-          title: RT[t][1] + (n.get(t) ? "" : ": ingen rett herfra. Trykk for å hoppe forbi det som er imellom."),
+          title: n.get(t) ? wayN(t) : RT[t][1] + ": ingen rett herfra. Trykk for å hoppe forbi det som er imellom.",
           onclick: () => {
             const o = new Set(all ? [] : RV.on);
             o.has(t) ? o.delete(t) : o.add(t);
@@ -1257,7 +1263,7 @@ function rtrail() {
     ...RLEV.map((w, i) =>
       el(
         "button",
-        { type: "button", "aria-pressed": RV.lev === i, disabled: i > 0 && !RV.id && !RV.nb.length, onclick: () => setLev(i) },
+        { type: "button", "aria-pressed": RV.lev === i, disabled: i > 0 && !RV.id && !RV.nb.length, onclick: () => levGo(i) },
         el("span", {}, w),
       ),
     ),
@@ -1319,7 +1325,7 @@ async function load(stay) {
   rsay();
 }
 /* Go to a node */
-function ride(id, from, back) {
+function ride(id, from, back, lev = 2) {
   const old = RV.id;
   if (id === old) return;
   if (old && !back) RV.trail.push(old);
@@ -1328,7 +1334,7 @@ function ride(id, from, back) {
   RV.page = 0;
   RV.tpage = {};
   RV.lev = Math.max(1, Math.min(RV.lev || 2, nodeT(id) === "par" ? 4 : 3));
-  if (!old) RV.lev = 2;
+  if (!old) RV.lev = lev;
   RV.acc = 0;
   RV.grow = calm ? 1 : 0.02;
   const s = from?.sx != null ? Math.sign(from.sx - rW / 2) : 0;
@@ -1374,6 +1380,11 @@ function setLev(v) {
   around();
   rtrail();
 }
+/* A step by its name. From the outside it goes straight to the one that is named. */
+const levGo = (i) => {
+  const x = RV.nb[RV.hot];
+  RV.id || !i || !x ? setLev(i) : ride(x.id, x, 0, i);
+};
 /* One step in or out. Past the text of a paragraph there is nothing more; out of a paragraph that was gone into from its law, is the law. */
 function step(dir, at) {
   const go = dir > 0 && RV.lev >= 3 && at?.closest?.("[data-go]");

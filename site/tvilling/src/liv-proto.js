@@ -186,12 +186,14 @@ function protoDraw() {
           ),
         ),
         later.length ? el("p", {}, el("b", {}, "Venter til du trenger det: "), later.map(name2).join(", ") + ".") : null,
-        f.err.length || f.kl.length
+        f.err.length ? el("p", {}, el("b", {}, times(f.err.length, "mulig feil", "mulige feil") + " i reglene bør avklares først.")) : null,
+        // Service by service: who decides the appeal of one is not who decides it for another
+        on.length ? el("h4", {}, "Klagen går til") : null,
+        on.length
           ? el(
-              "p",
-              {},
-              f.err.length ? el("b", {}, times(f.err.length, "mulig feil", "mulige feil") + " i reglene bør avklares først. ") : null,
-              f.kl.length ? "Klagen går til: " + f.kl.join(", ") + "." : "",
+              "ul",
+              { class: "snx" },
+              on.map((s) => el("li", {}, name2(s) + ": " + (appealOf(RG.slug.get(s)).join(", ") || "Vet ikke"))),
             )
           : null,
         chainB(i, "w"),

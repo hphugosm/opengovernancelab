@@ -189,10 +189,7 @@ function fixTies(id, add) {
         (r, s) => (r.sol.v === DATA.services[k][4] || r.sol.n === DATA.services[k][4]) && add("l" + s, "en løsning som finnes", 50, 1),
       );
     }
-    bodiesOf(f).forEach(([w, K]) => {
-      const o = ORG.o.findIndex((x) => x[0] === w);
-      if (o >= 0) add("n" + o, "deler opplysninger om " + times(K.length, "tjeneste", "tjenester"), K.length, 1);
-    });
+    for (const [o, K] of orgsOf(f)) add("n" + o, "deler opplysninger om " + times(K.size, "tjeneste", "tjenester"), K.size, 1);
     if (id[0] === "a") for (const x of f.err.slice(0, 40)) add("e" + x, "bør avklares først", RG.err0[x].size, 1);
   }
   if (id[0] === "s") LIV.forEach((q, i) => q.s.includes(DATA.services[n][4]) && add("a" + i, "tar med tjenesten", 500, 1));
