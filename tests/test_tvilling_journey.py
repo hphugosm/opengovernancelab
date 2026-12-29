@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -113,3 +114,33 @@ console.log(JSON.stringify([sharesOf([332, 630, 277, 1494, 1935, 675, 285], 25),
     assert sum(few) == 1 and none == [0, 2]
     house = (SRC / "reise-hus.js").read_text("utf-8")
     assert 'figuresAt(yNow(), "", FIGURE)' in house and 'about(segN(k, yNow(), ""))' in house
+
+
+def test_every_service_of_a_life_says_what_it_asks_and_every_event_has_a_way_out():
+    """The proposals and the prototype are made from two lists. A service that is not read, or an answer that starts something outside the event, would be a hole nobody sees."""
+    told = _run((SRC / "liv-data.js").read_text("utf-8") + (SRC / "liv-krav.js").read_text("utf-8") + "\nconsole.log(JSON.stringify([LIV, ASKS, FIX, Object.keys(KNOWN), [...MOST]]));")
+    events, asks, fix, known, most = told
+    services = {s for e in events for s in e["s"]}
+    assert services == set(asks) and set(fix) == {e["id"] for e in events}
+    assert set(most) <= services and all(asks[s][0] == "s" for s in most) and all(set(e["s"]) & set(most) for e in events)
+    for slug, code in asks.items():
+        assert re.fullmatch(r"[satk]\d?[" + "".join(known) + "]*", code), slug
+        assert (code[0] == "s") == bool(re.search("[A-Z]", code)), f"{slug}: only what is sent in asks for something"
+    for e in events:
+        name, what, questions = fix[e["id"]]
+        assert name and what.endswith(".") and 1 <= len(questions) <= 3
+        for question, answers in questions:
+            assert question.endswith("?") and len(answers) > 1 and {s for _, starts in answers for s in starts} <= set(e["s"]), e["id"]
+
+
+def test_the_burden_counts_what_is_instead_of_each_other_once():
+    """Two forms that are instead of each other are one. What is said again and what is checked twice is counted from what the services ask for."""
+    program = "const SIX = {skjema: [[0, 0, 0, 0, 10], [0, 0, 0, 0, 30], [0, 0, 0, 0, 20], [0, 0, 0, 0, null]]}, nf = String, KNOWN = {P: 1, I: 1}, ASKS = {a: 's1PI', b: 's1P', c: 'sP', d: 'sPI', e: 't', f: 'k'};\n" + _part(
+        "liv-byrde.js", "const BURD = ", "  hostOf = ").rstrip().rstrip(",") + """;
+const at = {a: 'Nav', b: 'Nav', c: 'Kommunen', d: 'Nav'};
+console.log(JSON.stringify([formMin(), loadOf(['a', 'b', 'c', 'd', 'e', 'f'], (s) => at[s])]));"""
+    middle, load = _run(program)
+    assert middle == 20
+    assert load == {"forms": 3, "again": 3, "twice": 1, "know": ["P", "I"]}
+    code = (SRC / "liv-byrde.js").read_text("utf-8")
+    assert "Ingen har målt det." in code and "som gjelder bedrifter" in code and '"Målet"' in code

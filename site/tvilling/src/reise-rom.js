@@ -16,6 +16,8 @@ const RSTYLE = [
     svc: "#ff9a62",
     use: "#ffbd8f",
     seg: "#9be7ff",
+    fix: "#7df5c4",
+    pro: "#c9b6ff",
     evt: "#fff3c4",
     per: "#ffb3d1",
     org: "#c3cede",
@@ -1055,6 +1057,8 @@ const rspec = (id) => {
     case "g":
     case "u":
     case "h":
+    case "a":
+    case "w":
     case "q":
       return null;
     case "n":
@@ -1413,7 +1417,18 @@ function rbuild() {
     el("div", { id: "rpo", role: "group", "aria-label": "Slag av koblinger" }),
     el("div", { id: "rpp", role: "group", "aria-label": "Menneskene", hidden: true }),
     el("div", { id: "rper", role: "group", "aria-label": "Sju tenkte mennesker", hidden: true }),
-    el("section", { id: "rlean", "aria-label": "Livsreisen som flyt", hidden: true }),
+    el("section", {
+      id: "rlean",
+      "aria-label": "Livsreisen som flyt",
+      hidden: true,
+      onkeydown: (e) => (e.stopPropagation(), e.key === "Escape" && ((RV.lean = 0), leanBoard(), R0().focus())),
+    }),
+    el("section", {
+      id: "rpro",
+      "aria-label": "Prototype",
+      hidden: true,
+      onkeydown: (e) => (e.stopPropagation(), e.key === "Escape" && protoShut()),
+    }),
     el("div", { id: "rwk", role: "group", "aria-label": "Følg ett menneske", hidden: true }),
     el("button", { type: "button", id: "rlb", hidden: true, onclick: () => ((RV.lean = 1), leanBoard()) }, "Livsreisen som flyt"),
     el("div", { id: "rnb", role: "group", "aria-label": "Veier videre" }),
@@ -1476,7 +1491,7 @@ function rbuild() {
   B.addEventListener(
     "wheel",
     (e) => {
-      if (e.target.closest("#rty,#rtr,#rpp,#rlean,#rwk")) return;
+      if (e.target.closest("#rty,#rtr,#rpp,#rlean,#rwk,#rpro")) return;
       const box = e.target.closest(".rbd"),
         d = e.deltaMode ? e.deltaY * 30 : e.deltaY,
         now = performance.now();

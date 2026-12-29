@@ -1,0 +1,199 @@
+/* ---- The prototype: one event, solved for the one it happens to. To the left what the person sees, a few plain questions. To the right what the bodies do behind it, and how much
+   of the burden is gone. It is made from the same list for every event (FIX), sends nothing and asks for nothing about anyone. ---- */
+const PRO = { i: null, step: 0, ans: [], back: null };
+function protoOpen(i) {
+  PRO.back = document.activeElement;
+  Object.assign(PRO, { i, step: 0, ans: [] });
+  roomy();
+  protoDraw();
+  $("rpro").querySelector("h2")?.focus();
+}
+function protoShut() {
+  PRO.i = null;
+  protoDraw();
+  PRO.back?.isConnected ? PRO.back.focus() : R0().focus();
+}
+/* The services an answer starts, and those that start by themselves */
+const protoOn = () => {
+  const e = LIV[PRO.i],
+    Q = fixAt(PRO.i)[2],
+    asked = new Set(Q.flatMap(([, O]) => O.flatMap((o) => o[1]))),
+    yes = new Set(PRO.ans.flatMap((a, q) => (a == null ? [] : Q[q][1][a][1]))),
+    /* What nobody is asked about starts when most need it, and of those that are instead of each other the first */
+    once = new Set(),
+    now = e.s.filter((s) => {
+      const a = asks(s);
+      if (asked.has(s)) return yes.has(s);
+      if (a.how !== "a" && !MOST.has(s)) return false;
+      if (a.alt && once.has(a.alt)) return false;
+      once.add(a.alt);
+      return true;
+    });
+  return {
+    now,
+    later: e.s.filter((s) => !asked.has(s) && !now.includes(s) && asks(s).how !== "k" && !(asks(s).alt && once.has(asks(s).alt))),
+  };
+};
+function protoDraw() {
+  const B = $("rpro");
+  B.hidden = PRO.i == null;
+  if (B.hidden) return B.replaceChildren();
+  const i = PRO.i,
+    e = LIV[i],
+    [name, what, Q] = fixAt(i),
+    b = burden(i),
+    last = Q.length + 3,
+    st = PRO.step,
+    { now: on, later } = protoOn(),
+    name2 = (s) => DATA.services[RG.slug.get(s)][0],
+    go = (n) => () => ((PRO.step = n), protoDraw(), $("rpro").querySelector(".pph h3")?.focus()),
+    q = st - 2,
+    said = st < 2 ? 0 : Math.min(st - 2, Q.length),
+    page = () => {
+      if (st === 0)
+        return [
+          el("div", { class: "ppi" }, nsign("h" + i, 64)),
+          el("h3", { tabindex: "-1" }, e.w),
+          el("p", {}, what),
+          el("button", { type: "button", class: "ppg", onclick: go(1) }, "Start"),
+        ];
+      if (st === 1)
+        return [
+          el("h3", { tabindex: "-1" }, "Dette vet vi alt"),
+          el("p", {}, "Du slipper å skrive det. Se over, og si fra hvis noe er feil."),
+          el(
+            "ul",
+            { class: "ppk" },
+            b.know.map((c) =>
+              el("li", {}, el("i", { "aria-hidden": "true" }, "✓"), el("span", {}, el("b", {}, KNOWN[c][0]), el("small", {}, KNOWN[c][1]))),
+            ),
+          ),
+          el("button", { type: "button", class: "ppg", onclick: go(2) }, "Det stemmer"),
+        ];
+      if (q < Q.length)
+        return [
+          el("small", {}, "Spørsmål " + (q + 1) + " av " + Q.length),
+          el("h3", { tabindex: "-1" }, Q[q][0]),
+          el(
+            "div",
+            { class: "ppo" },
+            Q[q][1].map(([w], k) =>
+              el(
+                "button",
+                {
+                  type: "button",
+                  "aria-pressed": PRO.ans[q] === k,
+                  onclick: () => ((PRO.ans[q] = k), (PRO.step = st + 1), protoDraw(), $("rpro").querySelector(".pph h3")?.focus()),
+                },
+                w,
+              ),
+            ),
+          ),
+        ];
+      if (st < last)
+        return [
+          el("h3", { tabindex: "-1" }, "Dette skjer når du sier ja"),
+          el(
+            "ul",
+            { class: "ppk" },
+            on.map((s) =>
+              el("li", {}, el("i", { "aria-hidden": "true" }, "→"), el("span", {}, el("b", {}, name2(s)), el("small", {}, hostOf(s)))),
+            ),
+          ),
+          el("button", { type: "button", class: "ppg", onclick: go(last) }, "Ja, sett i gang"),
+        ];
+      return [
+        el("div", { class: "ppi ok" }, "✓"),
+        el("h3", { tabindex: "-1" }, "Ferdig"),
+        el("p", {}, "Du er ferdig. " + times(on.length, "tjeneste", "tjenester") + " er i gang, og du får beskjed ett sted."),
+        el("p", { class: "soft" }, "Er du uenig i et svar, kan du klage. Knappen står ved svaret."),
+        el("button", { type: "button", class: "ppg", onclick: go(0) }, "Prøv en gang til"),
+      ];
+    },
+    who = new Map();
+  for (const s of on) who.has(hostOf(s)) ? who.get(hostOf(s)).push(s) : who.set(hostOf(s), [s]);
+  const done = st >= last,
+    gone = [
+      ["Skjemaer", b.forms, 1],
+      ["Koordineringer for deg", b.co, 0],
+      ["Oppgis på nytt", b.again, 0],
+      ["Sjekkes dobbelt", b.twice, 0],
+    ],
+    f = evFlow(i);
+  B.replaceChildren(
+    el(
+      "header",
+      {},
+      el("div", {}, el("small", {}, "Prototype"), el("h2", { tabindex: "-1" }, name)),
+      el("button", { type: "button", onclick: protoShut }, "Lukk"),
+    ),
+    el(
+      "div",
+      { class: "ppb" },
+      el(
+        "section",
+        { class: "ppf", "aria-label": "Det du ser" },
+        el(
+          "div",
+          { class: "ppt", "aria-hidden": "true" },
+          Array.from({ length: last + 1 }, (_, k) => el("i", { class: k <= st ? "on" : "" })),
+        ),
+        el("div", { class: "pph", "aria-live": "polite" }, page()),
+        st ? el("button", { type: "button", class: "ppr", onclick: go(st - 1) }, "Tilbake") : null,
+      ),
+      el(
+        "section",
+        { class: "ppw", "aria-label": "Det som skjer bak" },
+        el("h3", {}, "Det som skjer bak"),
+        el(
+          "div",
+          { class: "ppn" },
+          gone.map(([w, a, z]) => el("div", {}, el("b", {}, nf(a), el("i", {}, " → "), el("em", {}, nf(z))), el("small", {}, w))),
+          el(
+            "div",
+            { class: "wide" },
+            el("b", {}, hm(b.forms * formMid()), el("i", {}, " → "), el("em", {}, hm(formMid()))),
+            el("small", {}, "Tid med skjemaer"),
+          ),
+        ),
+        el("h4", {}, st < 1 ? "Opplysningene som blir hentet" : "Hentet én gang, brukt av alle"),
+        el(
+          "div",
+          { class: "ppd" },
+          b.know.map((c) => el("span", { class: st >= 1 ? "on" : "" }, el("b", {}, KNOWN[c][0]), el("small", {}, KNOWN[c][1]))),
+        ),
+        el("h4", {}, done ? "Organene er i gang" : "Organene som står klare"),
+        el(
+          "ol",
+          { class: "ppl" },
+          [...who].map(([w, L], k) =>
+            el(
+              "li",
+              { class: done ? "on" : said ? "half" : "", style: "--k:" + k },
+              el("b", {}, w || "Vet ikke"),
+              el(
+                "span",
+                {},
+                L.map((s) => el("button", { type: "button", onclick: () => (protoShut(), ride("s" + RG.slug.get(s))) }, name2(s))),
+              ),
+            ),
+          ),
+        ),
+        later.length ? el("p", {}, el("b", {}, "Venter til du trenger det: "), later.map(name2).join(", ") + ".") : null,
+        f.err.length || f.kl.length
+          ? el(
+              "p",
+              {},
+              f.err.length ? el("b", {}, times(f.err.length, "mulig feil", "mulige feil") + " i reglene bør avklares først. ") : null,
+              f.kl.length ? "Klagen går til: " + f.kl.join(", ") + "." : "",
+            )
+          : null,
+        chainB(i, "w"),
+        kib(
+          "KI har laget prototypen, forslaget og tellingen. Den sender ikke noe, og den bruker ingen personopplysninger. Loven må tillate at de deler.",
+          LDAY,
+        ),
+      ),
+    ),
+  );
+}

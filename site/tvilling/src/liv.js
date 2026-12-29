@@ -326,7 +326,7 @@ function tellLiv(id, lev) {
         { class: "rne" },
         e.b.map((w) => el("li", {}, w)),
       );
-    if (lev === 1) return [el("small", {}, "Det jeg trenger"), need, evFacts(n), kib(HOWE)];
+    if (lev === 1) return [el("small", {}, "Det jeg trenger"), need, chainB(n, "h"), burdenFacts(n), kib(HOWB, LDAY)];
     if (lev === 2)
       return [
         e.d
@@ -339,6 +339,7 @@ function tellLiv(id, lev) {
           : null,
         el("small", {}, "Det jeg trenger"),
         need,
+        chainB(n, "h"),
         evFacts(n, 1),
         el("small", {}, "Dem jeg møter"),
         lanes(n, 5),
@@ -351,9 +352,11 @@ function tellLiv(id, lev) {
             )
           : null,
         el("p", { class: "big" }, e.q),
-        kib(HOWE),
+        kib(HOWE, LDAY),
       ];
     return [
+      el("h4", {}, "Det det krever"),
+      burdenFacts(n),
       ...f.who.map(([w, K]) =>
         el(
           "div",
@@ -383,7 +386,7 @@ function tellLiv(id, lev) {
             f.err.length > 6 ? " og " + (f.err.length - 6) + " til." : ".",
           )
         : null,
-      kib(HOWE),
+      kib(HOWE, LDAY),
     ];
   }
   const [name, a, txt] = PERS[n],
@@ -404,9 +407,16 @@ function tellLiv(id, lev) {
       el("button", { type: "button", class: "rgo2", onclick: () => walkStart(n, 0) }, "Følg livet fra fødselen"),
       el("button", { type: "button", onclick: () => walkStart(n, a) }, "Gå videre fra " + a + " år"),
     );
-  if (lev === 1) return [el("p", { class: "big" }, txt), facts, walkB, kib(HOWP)];
+  if (lev === 1) return [el("p", { class: "big" }, txt), facts, walkB, kib(HOWP, LDAY)];
   if (lev === 2)
-    return [el("p", { class: "big" }, txt), facts, walkB, el("small", {}, "Hva man får og gir gjennom livet"), lifeCurve(a), kib(HOWP)];
+    return [
+      el("p", { class: "big" }, txt),
+      facts,
+      walkB,
+      el("small", {}, "Hva man får og gir gjennom livet"),
+      lifeCurve(a),
+      kib(HOWP, LDAY),
+    ];
   const yrs = (k) => lifeSum((x) => atAge(FOLK.s.find((v) => v.id === k).rate, x));
   return [
     el("h4", {}, "Et helt liv i snitt"),
@@ -425,7 +435,7 @@ function tellLiv(id, lev) {
     ]),
     el("p", { class: "rl" }, "Avgifter, som moms, er ikke med i det man betaler. Forsvar, vei og mye annet er ikke med i det man får."),
     lifeCurve(a),
-    kib(HOWL),
+    kib(HOWL, LDAY),
   ];
 }
 function livTies(id, add) {
@@ -648,7 +658,7 @@ function rwalk() {
   );
 }
 /* ---- The board: the whole life as one line of flow, read as one reads a production line. Where many come, where many hands take part, and where it grows. ---- */
-const LEAN = { by: "a", up: 1 };
+const LEAN = { tab: "byrde", by: "a", up: 1 };
 function leanRows() {
   return LIV.map((e, i) => {
     const f = evFlow(i);
@@ -673,6 +683,21 @@ function leanBoard() {
   const B = $("rlean");
   B.hidden = !RV.lean;
   if (!RV.lean) return;
+  const head = el(
+    "header",
+    {},
+    el("h2", {}, "Livsreisen som flyt"),
+    el(
+      "span",
+      { class: "seg2", role: "group", "aria-label": "Hva tavlen viser" },
+      [
+        ["byrde", "Administrativ byrde"],
+        ["flyt", "Flyt og vekst"],
+      ].map(([k, w]) => el("button", { type: "button", "aria-pressed": LEAN.tab === k, onclick: () => ((LEAN.tab = k), leanBoard()) }, w)),
+    ),
+    el("button", { type: "button", class: "shut", onclick: () => ((RV.lean = 0), leanBoard()) }, "Lukk"),
+  );
+  if (LEAN.tab === "byrde") return B.replaceChildren(head, ...burdenBoard());
   const R2 = leanRows(),
     C2 = [
       ["a", "Alder", (r) => nf(r.a)],
@@ -696,12 +721,7 @@ function leanBoard() {
     hands = handsGrow(),
     many = R2.filter((r) => r.n).toSorted((a, b) => b.n * b.org - a.n * a.org)[0];
   B.replaceChildren(
-    el(
-      "header",
-      {},
-      el("h2", {}, "Livsreisen som flyt"),
-      el("button", { type: "button", onclick: () => ((RV.lean = 0), leanBoard()) }, "Lukk"),
-    ),
+    head,
     el(
       "div",
       { class: "rfi" },

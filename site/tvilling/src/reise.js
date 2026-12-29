@@ -14,6 +14,8 @@ const RT = {
     use: ["Velferdstjeneste", "Velferd", 3],
     form: ["Skjema", "Skjemaer", 3],
     sol: ["Løsning", "Løsninger", 3],
+    fix: ["Forenklingsforslag", "Forslag", 2],
+    pro: ["Prototype", "Prototyper", 3],
     evt: ["Livshendelse", "Hendelser", 4],
     per: ["Person", "Personer", 4],
     seg: ["Mennesker", "Mennesker", 4],
@@ -46,6 +48,10 @@ RSIGN.use =
 RSIGN.evt = '<path d="M22 3h4v42h-4zM26 7h17l-6 7 6 7H26zM22 24H6l5 6-5 6h16z"/>';
 RSIGN.per = '<circle cx="24" cy="14" r="10"/><path d="M6 45c0-13 8-19 18-19s18 6 18 19z"/>';
 RSIGN.org = '<path d="M8 5h22v39H8zM32 17h9v27h-9z"/><path class="k" d="M14 13h4M21 13h4M14 21h4M21 21h4M14 29h4M21 29h4M16 44v-8h6v8"/>';
+RSIGN.fix =
+  '<path d="M27 2l3.4 8.6L39 14l-8.6 3.4L27 26l-3.4-8.6L15 14l8.6-3.4zM11 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM36 27l2.4 6.6L45 36l-6.6 2.4L36 45l-2.4-6.6L27 36l6.6-2.4z"/>';
+RSIGN.pro =
+  '<path fill-rule="evenodd" d="M14 2h20a4 4 0 0 1 4 4v36a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4zm0 6v28h20V8z"/><path d="M20 14l11 8-11 8z"/>';
 RSIGN.reg = RSIGN.par = RSIGN.law;
 const rsign = (t, s = 48) => {
     const e = el("span", { class: "rsg r-" + t, "aria-hidden": "true" });
@@ -132,6 +138,8 @@ function nodeT(id) {
     default:
       return {
         h: "evt",
+        a: "fix",
+        w: "pro",
         q: "per",
         n: "org",
         g: "seg",
@@ -161,6 +169,10 @@ function nodeN(id) {
     }
     case "h":
       return LIV[+n].w;
+    case "a":
+      return fixAt(+n)[0];
+    case "w":
+      return "Prøv: " + fixAt(+n)[0];
     case "q":
       return PERS[+n][0] + ", " + PERS[+n][1] + " år";
     case "n":
@@ -426,6 +438,7 @@ async function ties(id, deep = true) {
   }
   folkTies(id, add);
   livTies(id, add);
+  fixTies(id, add);
   return uniq(L.sort((a, b) => b.w - a.w)).filter((x) => x.id !== id);
 }
 const isMine = (i) => (store.lock || S.place) && String(komCode(i)) === String(store.lock || S.place);
@@ -565,6 +578,7 @@ async function tell(id, lev) {
     G2 = await graph();
   if (id[0] === "g" || id[0] === "u") return tellFolk(id, lev);
   if (id[0] === "h" || id[0] === "q") return tellLiv(id, lev);
+  if (id[0] === "a" || id[0] === "w") return tellFix(id, lev);
   if (id[0] === "n") return tellOrg(id, lev);
   if (id[0] === "d") {
     const r = docRow(n),
