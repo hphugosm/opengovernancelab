@@ -119,7 +119,6 @@ SOURCE_PAGES = [
 ]
 DIBK_LISTS = "https://sjekkliste-bygg.ft.dibk.no/"
 # The places in page.html that hold the way in. Only an export fills them; the page served beside the API has no plain pages.
-# The main area is matched empty: the page's script takes anything in it, a comment too, for a view that is already drawn.
 # The portal puts one of these pages before the # in its own address (share.js ``plainInAddress``), so that a copied address also works for an
 # assistant. In a browser this script, the pages' only one, sends such an address on to the portal. VIEWS are the views with a list for a page:
 # the names in share.js PLAIN_LISTS, which a test holds alike and apart from the pages' own anchors.
@@ -127,7 +126,7 @@ VIEWS = ("catalogue", "changed-sections", "changes", "departementer", "duties", 
          "lover", "mulige-feil", "om-dataene", "om-prosjektet", "outdated-references", "produksjon", "service-areas", "service-types", "slik-er-det-bygget")
 TO_THE_PORTAL = ('"use strict";\n// Sends a browser from an ordinary page to the portal\'s view of it, when the address names one after #.\n'
                  f'if (/^#([a-z-]+\\/.|({"|".join(VIEWS)})$)/.test(location.hash)) location.replace(new URL("../", document.currentScript.src) + location.hash);\n')
-HEAD_MARK, MAIN_MARK = "<!-- plain pages: head -->", '<main id="view" class="wrap" tabindex="-1"></main>'
+HEAD_MARK, BODY_MARK = "<!-- plain pages: head -->", "<body>\n"  # the plain intro comes first in <body> (issue #1330)
 STYLE = ("body{font:1rem/1.6 system-ui,sans-serif;max-width:60rem;margin:0 auto;padding:1rem;color-scheme:light dark}table{border-collapse:collapse}"
          "th,td{border:1px solid;padding:.25rem .5rem;text-align:left;vertical-align:top}.wide{overflow-x:auto}a,p,li,h1,h2,h3{overflow-wrap:anywhere}"
          '@media screen{a[target="_blank"]::after{content:"\\00a0↗";content:"\\00a0↗" / " (åpnes i nytt vindu)"}}')
@@ -311,13 +310,20 @@ class _Pages:
         text = "\n".join([
             "<!doctype html>", '<html lang="nb">', "<head>", '<meta charset="utf-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">',
             f'<script src="{"../" * here.count("/")}portal.js"></script>',
-            f'<link rel="icon" href="{"../" * (here.count("/") + 1)}favicon.svg" type="image/svg+xml">', f"<title>{escape(title)} – Forvaltningstvilling Norge</title>", f"<style>{STYLE}</style>", "</head>", "<body>",
+            f'<link rel="icon" href="{"../" * (here.count("/") + 1)}favicon.svg" type="image/svg+xml">', f"<title>{escape(title)} – Forvaltningstvilling Norge</title>", f"<style>{STYLE}</style>", "</head>", "<body>", self.intro(here),
             "<nav>" + a(top, "Forvaltningstvilling Norge") + " · " + self.to(here, "index.html", "Innholdet som vanlige sider") + "</nav>",
             "<main>", f"<h1>{escape(title)}</h1>", *(b for b in body if b), "</main>", "<footer>", *foot, "</footer>", "</body>", "</html>", ""])
         self.anchors[here] = set(re.findall(r' id="([^"]+)"', text))
         path = self.root / here
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(outward(text), "utf-8")
+
+    def intro(self, here: str) -> str:
+        """The plain intro of these pages, in one line (issue #1330). The footer says the rest."""
+        top = "../" * (here.count("/") + 1)
+        return p("Forvaltningstvilling Norge er en åpen kunnskapsgraf over norske lover og forskrifter. Et privat initiativ, ikke en offentlig tjeneste. ",
+                 self.to(here, "index.html", "Alle de vanlige sidene"), ". For KI-assistenter og verktøy: ", a(f"{top}llms.txt", "llms.txt"),
+                 ". Dataene: ", a(f"{top}data/build.json", "data/build.json"), ".")
 
     def check(self) -> None:
         lost = sorted({f"{here} -> {there}" for here, there in self.links
@@ -1816,18 +1822,67 @@ def _built(pages: _Pages) -> None:
         ul([a(f"{docs}/architecture.md", "Teknisk beskrivelse, med testen av databasene") + " (på engelsk)", a("https://github.com/yazzamanz/opengovernancelab", "Koden på GitHub")])], (), "slik-er-det-bygget")
 
 
+# The plain intro (issue #1330): the first thing in <body>, so that a tool that reads only the first few thousand bytes of a page learns what the
+# site is and where its plain pages and data are. Hidden from the first moment where scripts run, so that a reader in a browser never sees it
+# flash by, and shown again only if the page's style never comes (ogl_publish.portal GUARD), with the line "lost".
+INTRO_HEAD = '<script>document.documentElement.classList.add("js")</script><style>.js #plain-front { display: none }</style>'
+INTRO = {
+    "nb": {"what": "Forvaltningstvilling Norge er en åpen kunnskapsgraf over norske lover og sentrale forskrifter, med kommunenes tjenester, kostnad og brukere. "
+                   "Et privat initiativ, ikke en offentlig tjeneste.",
+           "plain": "Innholdet som vanlige sider, som kan leses uten JavaScript", "tools": "For KI-assistenter og verktøy", "data": "Dataene",
+           "build": "kildene, lisensene og datoene", "and": "og", "documents": "alle lover og forskrifter", "rest": "llms.txt nevner resten av filene.",
+           "lost": "Siden fikk ikke hentet utseendet sitt. Last siden på nytt, eller les innholdet på de vanlige sidene."},
+    "en": {"what": "Forvaltningstvilling Norge is an open knowledge graph over Norwegian laws and central regulations, with the services of the kommuner, their cost and their users. "
+                   "A private initiative, not a public service.",
+           "plain": "The content as plain pages that need no JavaScript, in Norwegian", "tools": "For AI assistants and tools", "data": "The data",
+           "build": "the sources, licences and dates", "and": "and", "documents": "every law and regulation", "rest": "llms.txt names the other files.",
+           "lost": "The page could not fetch its style. Reload the page, or read the content on the plain pages."},
+}
+
+
+def intro(top: str = "", language: str = "nb") -> list[str]:
+    """The intro's lines, for a page ``top`` away from the root ("" or "../"): what the site is, and the links to the plain pages, llms.txt and the data."""
+    said = INTRO[language]
+    return [p(escape(said["what"])), f'<p class="if-bare" role="alert">{escape(said["lost"])}</p>',
+            p(escape(said["plain"]), ": ", a(f"{top}{FOLDER}/index.html", f"{FOLDER}/index.html"), ". ", escape(said["tools"]), ": ", a(f"{top}llms.txt", "llms.txt"), ". ",
+              escape(said["data"]), ": ", a(f"{top}data/build.json", "data/build.json"), f" ({escape(said['build'])}) {said['and']} ",
+              a(f"{top}data/documents.json", "data/documents.json"), f" ({escape(said['documents'])}). ", escape(said["rest"]))]
+
+
 def front(page: str) -> str:
-    """The portal page with the way to the plain pages in its own markup, where a tool that runs no script finds it."""
-    head = (f'<link rel="alternate" type="text/html" href="{FOLDER}/index.html" title="Innholdet som vanlige sider" id="plain-pages">\n'
-            # Hidden from the first moment where scripts run, so that a reader in a browser never sees it flash by; core.js takes it away.
-            '<script>document.documentElement.classList.add("js")</script><style>.js #plain-front { display: none }</style>')
-    main = "\n".join(['<div id="plain-front">', "<h1>Forvaltningstvilling Norge</h1>",
-                      p("En åpen kunnskapsgraf over norske lover og sentrale forskrifter, kommunenes tjenester, kostnad og brukere. Et privat initiativ, ikke en offentlig tjeneste."),
-                      p("Menyen over trenger JavaScript. Hovedinnholdet står også på vanlige sider som kan leses uten:"),
+    """The portal page with the way to the plain pages in its own markup, first in <body>, where a tool that runs no script finds it."""
+    head = f'<link rel="alternate" type="text/html" href="{FOLDER}/index.html" title="Innholdet som vanlige sider" id="plain-pages">\n' + INTRO_HEAD
+    main = "\n".join(['<div id="plain-front" class="wrap">', "<h1>Forvaltningstvilling Norge</h1>", *intro(),
+                      p("Menyen trenger JavaScript. Hovedinnholdet står også på vanlige sider som kan leses uten:"),
                       ul(a(f"{FOLDER}/{file}", name) + f": {what}" for file, name, what in WAYS_IN),
-                      p(a(f"{FOLDER}/index.html", "Alle sidene, hva som ikke er med, og hvordan en adresse med # finnes igjen"), ". For KI-assistenter og verktøy: ", a("llms.txt", "llms.txt"), "."),
+                      p(a(f"{FOLDER}/index.html", "Alle sidene, hva som ikke er med, og hvordan en adresse med # finnes igjen"), "."),
                       p("Fikk du en adresse med # og kom hit? Da står innholdet på en av de vanlige sidene. " + LEADS_TO), "</div>"])
-    return page.replace(HEAD_MARK, head).replace(MAIN_MARK, MAIN_MARK.replace("></main>", f">{main}</main>"))
+    if HEAD_MARK not in page:  # a site of one page of its own, made for a test, has no place for it
+        return page
+    if page.count(HEAD_MARK) != 1 or page.count(BODY_MARK) != 1:
+        raise PlainPageError("the portal page has no single place for the plain intro")
+    return page.replace(HEAD_MARK, head).replace(BODY_MARK, BODY_MARK + main + "\n")
+
+
+def front_of_twin(page: str, language: str = "nb") -> str:
+    """A page of /tvilling/ with the plain intro first in <body> (issue #1330). Without scripts its app cannot start, so it and its line "Henter dataene" are hidden then,
+    and the intro, which says what the line in the app says, is not seen beside it."""
+    if page.count("</title>") != 1 or page.count("<body>\n") != 1:
+        raise PlainPageError("a page of /tvilling/ has no single place for the plain intro")
+    # The page's own style takes every margin away, so the intro gets room of its own to be read in.
+    head = INTRO_HEAD.replace("</style>", " html:not(.js) :is(#app, #load) { display: none } #plain-front { max-width: 60rem; padding: 1rem } #plain-front p { margin: 0 0 .75rem }</style>")
+    main = "\n".join(['<div id="plain-front">', "<h1>Forvaltningstvilling Norge</h1>", *intro("../", language), "</div>"])
+    return page.replace("</title>", "</title>\n" + head, 1).replace("<body>\n", "<body>\n" + main + "\n", 1)
+
+
+def add_to_sitemap(out: Path, paths: Iterable[str]) -> None:
+    """Addresses written after the plain pages, such as ``llms.txt`` and ``tvilling/`` (issue #1330), put at the end of ``sitemap.xml``. Without one, nothing is done."""
+    path = out / "sitemap.xml"
+    if not path.is_file():
+        return
+    text = path.read_text("utf-8")
+    base = re.search(r"<loc>([^<]*/)</loc>", text)[1]  # the first address is the root
+    path.write_text(text.replace("</urlset>\n", "".join(f"<url><loc>{escape(base + x)}</loc></url>\n" for x in paths) + "</urlset>\n"), "utf-8")
 
 
 def not_found() -> str:

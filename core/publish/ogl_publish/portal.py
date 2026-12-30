@@ -10,6 +10,12 @@ Some parts are large and few readers open them: the Twin, SIM Norge, the bench i
 ``<!-- later: NAME -->`` and ``<!-- later ends -->`` in ``page.html`` (issue #1072). ``split`` gives the page without them and each as a
 file under ``parts/``, which the page fetches when it is opened (``fetchPart`` in ``core.js``); this is what is served and published.
 ``join`` and ``page`` give the page whole, in one file that needs no other but ``reader.js``.
+
+The page's own style, what stands in its ``<style>`` block when the parts that come later are out, is a file of its own too (issue #1330): ``parts/page-<mark>.css``,
+named by what is in it, so that a page never gets the style of another. Then the first readable words come early, for a tool that reads the first few
+thousand bytes and stops. A small guard (``GUARD``) keeps the page from being seen without its style: where scripts run, the page stays hidden until
+the file has come (its last line shows it), the file is asked for once more if it does not come, and if it still does not, the plain intro
+(``plain-front``, written by ``plainpages``) is all that is shown, with a line that says why.
 """
 
 from __future__ import annotations
@@ -26,6 +32,16 @@ LATER = re.compile(r"^<!-- later: ([a-z]+) -->\n(.*?)^<!-- later ends -->\n", re
 LATER_MARK = re.compile(r"^<!-- later(?:: [a-z]+| ends) -->\n", re.M)
 Change = Callable[[str, str], str]  # (the name of a part, its text) -> its text, for a page in another language
 LATER_LIST = "const LATER = {};\n"  # in core.js: where the page keeps the names of the files
+OWN_STYLE = re.compile(r"^<style>\n(.*?)^</style>\n", re.M | re.S)  # the first block of style on lines of their own: the page's own
+OWN = "page"  # the name of the file of the page's own style, beside the parts that come later
+SHOWN = "\n.styling body { visibility: visible }\n"  # the file's last line: the page is shown when the style is there
+# Hidden until the style has come, where scripts run; without scripts the browser itself waits for the style in the head. A file that is not
+# answered is asked for once more, as fetchPart does for the parts; then the page shows only its plain intro, #plain-front, and says why ("bare").
+GUARD = ('<script>document.documentElement.classList.add("styling")</script>\n'
+         "<style>.styling body{visibility:hidden}.bare body{visibility:visible;font:1rem/1.5 system-ui,sans-serif;padding:0 1rem}.bare body>:not(#plain-front){display:none}html.bare #plain-front{display:block}"
+         ".if-bare{display:none}html.bare .if-bare{display:block}</style>\n"
+         '<link rel="stylesheet" href="HREF" onerror="var l=this;l.remove();if(l.dataset.again)document.documentElement.classList.add(\'bare\');'
+         'else setTimeout(function(){var n=l.cloneNode();n.dataset.again=1;document.head.append(n)},400)">\n')
 
 
 def join(src: Path, change: Change | None = None) -> str:
@@ -50,7 +66,13 @@ def split(src: Path, change: Change | None = None) -> tuple[str, dict[str, str]]
     page = LATER.sub("", joined)
     if LATER_MARK.search(page):
         raise ValueError("a line that says what comes later is without its other half in page.html")
-    if files:
+    own = OWN_STYLE.search(page)
+    if own and own[1].strip():
+        text = own[1] + SHOWN
+        path = f"{PARTS}/{OWN}-{hashlib.sha256(text.encode()).hexdigest()[:10]}.css"
+        files[path] = text
+        page = page[:own.start()] + GUARD.replace("HREF", path) + page[own.end():]
+    if names:  # the parts that come later; the page's own style is asked for in its head
         if page.count(LATER_LIST) != 1:
             raise ValueError("the page has no single place for the names of the parts that come later")
         page = page.replace(LATER_LIST, LATER_LIST.replace("{}", json.dumps(names)))
