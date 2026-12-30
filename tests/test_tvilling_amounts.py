@@ -107,7 +107,7 @@ def test_what_has_no_date_is_not_given_one():
     if (SRC / "pyramide.js").is_file():
         code = _code("pyramide.js")
         assert "sessionOf()" not in code and "const L = D2.filter((d) => d != null).sort((p, z) => p - z); return { name, L, none: D2.length - L.length," in code
-        assert "r.bill?.ev[0]?.[1] ?? null)" in code and "return m ? num(m[1]) : null;" in code and 'if (q.none) write(nf(q.none) + " uten dato"' in code
+        assert "r.bill?.ev[0]?.[1] ?? null)" in code and "return m ? num(m[1]) : null;" in code and 'if (isE && q.none) write(nf(q.none) + " uten dato"' in code
         assert "map((r) => r.adopted ?? null)" in code
     if (SRC / "lovstabel.js").is_file():
         code = _code("lovstabel.js")
