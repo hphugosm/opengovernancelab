@@ -462,10 +462,11 @@ def test_the_page_links_a_suggestion_to_its_own_first_source_and_not_to_the_newe
     m = {"a": [["Den nyeste rapporten", "https://www.stortinget.no/nyeste", "Funn."]]}
     own = ["Riksrevisjonen", "Riksrevisjonen: Dokument 3:16", "https://www.stortinget.no/egen"]
     cases = [own, ["SSB", "Tabell 07459: Innbyggere", "https://www.ssb.no/statbank/table/07459"]]
-    program = f"const m = {json.dumps(m)};\nconsole.log(JSON.stringify([{json.dumps([[c] for c in cases] + [[]])}].flat().map((s) => ((q) => ({expression}))([0, 0, 0, 0, s]))));"
+    program = (f"const m = {json.dumps(m)};\nconsole.log(JSON.stringify([{json.dumps([[c] for c in cases] + [[]])}].flat().map((s) => ((q) => ({expression}))([0, 0, 0, 0, s]))"
+               f".concat([((q) => ({expression}))([0, 0, 0, 0])])));")   # data from before #1348: a decision with four items
     done = run_node(program, timeout=30)
     assert done.returncode == 0, done.stderr[-800:]
-    assert json.loads(done.stdout) == [["Riksrevisjonen: Dokument 3:16", "https://www.stortinget.no/egen"], ["SSB: Tabell 07459: Innbyggere", "https://www.ssb.no/statbank/table/07459"], None]
+    assert json.loads(done.stdout) == [["Riksrevisjonen: Dokument 3:16", "https://www.stortinget.no/egen"], ["SSB: Tabell 07459: Innbyggere", "https://www.ssb.no/statbank/table/07459"], None, None]
 
 # --- the view ----------------------------------------------------------------------------------------------------
 

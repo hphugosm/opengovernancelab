@@ -844,12 +844,14 @@ def test_an_old_rule_without_a_day_of_change_is_counted_and_one_that_waits_is_no
     docs = [["", 1, 0, None, "1982-04-23-777"], ["", 1, 0, None, "2020-01-01-1"], ["", 0, 0, None, "2025-06-20-81"]]
     begins = _upto("roller.js", "const bornOf =", "  longW =").rstrip().rstrip(",")
     said = _run(f"const DATA = {{ docs: {json.dumps(docs)}, coming: [[null, 2, '', ['starts']], [50, 1, '', ['starts']], [null, 0, '', ['change']]] }},\n"
-                 "  num = (x) => Date.parse(x) / 864e5, OLD = num('1997-01-01');\n" + begins + ";\n"
+                 "  num = (x) => Date.parse(x) / 864e5, OLD = num('1997-01-01'), TODAY = 30;\n" + begins + ";\n"
                  "console.log(JSON.stringify([[{ i: 0, changed: null }, { i: 0, changed: OLD + 9 }, { i: 1, changed: null }, { changed: null }].map(unchanged30),"
                  " [0, 1, 2].map((i) => begun(40)({ i })), begun(60)({ i: 1 })]))")
     assert said == [[True, False, False, False], [True, False, False], True]
-    for name, times in (("flater.js", 1), ("rader.js", 1), ("strommer.js", 2)):
-        assert _code(name).count("unchanged30") == times and "< OLD" not in _code(name), name
+    # One shared rule in every place, and no own "< OLD": since #1307 the hypotheses go by isOld and oldNone in flater.js, built on unchanged30
+    assert _code("flater.js").count("unchanged30") == 2
+    for name in ("flater.js", "rader.js", "strommer.js"):
+        assert "< OLD" not in _code(name) and ("unchanged30" in _code(name) or "isOld" in _code(name)), name
 
 
 def test_the_choices_in_sim_norge_say_when_they_change_and_can_be_put_back():
