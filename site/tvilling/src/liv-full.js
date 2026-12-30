@@ -49,13 +49,13 @@ const fullSet = (o, t) => {
     nei: "Passer ikke nå",
   },
   fullWord = (st) => (st === "lege" ? FP.wait : FP.words?.[st] || SWORD[st]);
+/* The paragraph opens in the window over the prototype, which stays as it was: the answers are still there when the window is shut (issue #1398) */
 async function toLaw(l, p) {
   const i = docOf(l);
   if (i == null) return;
   const F = await readLaw(i),
     j = F ? secAt(i, p) : -1;
-  protoShut();
-  ride(j >= 0 ? "p" + i + "." + j : "d" + i);
+  return bigWin({ t: "law", k: l, at: j >= 0 ? F.s[j][3] : undefined });
 }
 const parB = (c) =>
     !c.l
