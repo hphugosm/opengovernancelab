@@ -86,7 +86,7 @@ const A = { id: "tvillingen", kinds: [["Lov", "law"], ["Forskrift", "reg"]] }, S
 const vis = [0, 0, 1].map((kind, i) => ({ id: "r" + i, kind, hits: [5], size: 1, name: "n" })), nf = String, bY = (w) => w, el = () => ({}), $ = () => ({ replaceChildren() {} }), rgba = () => "", moneyOnly = () => false,
   lit = (r) => r.hits.some((h) => h <= S.t), squares = (L) => L.map((o, i) => ({ o, x: i * 300, y: 64, w: 300, h: 300 })), toward = (k, v) => v, write = (w) => drawn.add(w), growth = () => 0, clamp = (v) => v, lines2 = (w) => [w];
 let tiles = [], labels = [], hitsX = [];
-""" + code[code.index("function drawTree() {"): code.index("\n}\n") + 3] + """
+""" + code[code.index("const cutTo = "): code.index("\n}\n") + 3] + """
 drawTree();
 console.log(JSON.stringify([...drawn]));""")
     assert done.returncode == 0, done.stderr[-700:]

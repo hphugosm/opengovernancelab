@@ -238,6 +238,7 @@ function addSolutions() {
     ...solTab(),
     {
       h: "Milliarder kroner",
+      hw: () => "Milliarder kroner i " + DATA.money.years[A.riverAt(S.t)],
       n: 1,
       off: 1,
       mo: 1,
@@ -246,6 +247,7 @@ function addSolutions() {
     },
     {
       h: "Året før",
+      hw: () => (A.riverAt(S.t) ? "Milliarder kroner i " + DATA.money.years[A.riverAt(S.t) - 1] : "Året før"),
       n: 1,
       off: 1,
       mo: 1,
