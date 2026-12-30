@@ -82,7 +82,8 @@ const popA = (y) => {
     return at(i) / at(0);
   },
   /* Where the deaths of a later year come from, in words */
-  deadFrom = () => (LIFE.dodf ? "SSBs framskriving av dødsfall, tabell 14742" : "KIs utregning fra SSBs folketall"),
+  deadFrom = () =>
+    LIFE.dodf ? "SSBs framskriving av dødsfall, tabell 14742" + (LIFE.src?.dodf?.[2] ? ", " + LIFE.src.dodf[2] : "") : "KIs utregning fra SSBs folketall",
   /* How many it happens to in a year. In a later year: as often at each age as today, with SSB's people of that year. Null when nobody has counted it. */
   evN = (e, y = LIFE.y) => {
     const D = distOf(e);
