@@ -4,6 +4,10 @@
 "generated_on": "2026-12-29",
 "review_status": "unreviewed",
 "text": {
+"Endrer andre lover eller forskrifter": "Changes other laws or regulations",
+"Flere deler begynner å gjelde": "More parts take effect",
+"Ny overskrift": "New heading",
+"Nytt legges til": "Something new is added",
 "Tittel på endringen": "Title of the amending act",
 "Ikke i dataene våre: endringen er ikke i Lovdatas åpne filer vi leser": "Not in our data: the amending act is not in the Lovdata open files we read",
 "Ingen paragraf er nevnt": "No section is named",
@@ -4161,6 +4165,7 @@
 "Vedtatt budsjett": "Adopted budget",
 "Vedtatt budsjett for alle årene, ikke det som faktisk ble brukt. Ikke justert for prisstigning.": "Adopted budget for all the years, not what was actually spent. Not adjusted for inflation.",
 "Vedtatt endring": "Adopted change",
+"Vedtatt endring, noe oppheves": "Adopted change, something is repealed",
 "Vedtatt i": "Adopted in",
 "Vedtatt i EU": "Adopted in the EU",
 "Vedtatt i EU ": "Adopted in the EU ",
