@@ -162,6 +162,8 @@ const WT2 = {
       requestAnimationFrame(() => {
         const e = box.querySelector('[data-t="' + t + '"]');
         if (e) {
+          // The search stays at the top, and on a phone it takes three lines: the heading of the section comes to rest under it
+          e.style.scrollMarginTop = (e.closest("section[data-w]")?.querySelector(".tools")?.offsetHeight || 44) + 8 + "px";
           e.scrollIntoView({ block: "start" });
           e.classList.add("hit");
           setTimeout(() => e.classList.remove("hit"), 2600);
@@ -712,13 +714,13 @@ const WT2 = {
       name: r.name,
       src: [r.links[1], "Åpne saken i Stortinget"],
       facts: Z.facts(r)
-        .slice(0, 2)
+        .slice(0, 3)
         .concat([
           ["Hvor det er", r.st],
           ["Det neste", r.next ? Z.cols[2].v(r) + ", " + say(r.next[1]) : "Ikke fastsatt"],
         ]),
       go: [["Se det blant forslagene", "stortinget", r]],
-      raw: { forslag: { navn: r.name, nummer: r.ref, steg: r.ev, dokumenter: b[0], lover: b[1] } },
+      raw: { forslag: { navn: r.name, nummer: r.ref, komite: r.komite, steg: r.ev, dokumenter: b[0], lover: b[1] } },
       tabs: [
         [
           "gang",

@@ -475,6 +475,8 @@ function surfaces() {
           wd: 156,
           mo: 1,
           ki: 1,
+          u: "mrd. kr",
+          uw: ["Inn eller ut", (r) => (r.a ? (r.side === "in" ? "inn" : "ut") : r.pay[0][1] ? "ut" : "inn")],
           v: (r) => kr(r) || null,
           f: (r) =>
             kr(r) ? nf(kr(r), kr(r) < 10 ? 1 : 0) + " mrd. " + (r.a ? (r.side === "in" ? "inn" : "ut") : r.pay[0][1] ? "ut" : "inn") : "–",
@@ -484,6 +486,7 @@ function surfaces() {
           n: 1,
           wd: 112,
           mo: 1,
+          u: "%",
           v: (r) => (kr(r) && kr0(r) ? (kr(r) / kr0(r) - 1) * 100 : null),
           f: (r) => (kr(r) && kr0(r) ? (kr(r) >= kr0(r) ? "+" : "−") + nf(Math.abs(kr(r) / kr0(r) - 1) * 100, 1) + " %" : "–"),
         },
@@ -922,6 +925,8 @@ function surfaces() {
         {
           h: "Endring siden 2023",
           n: 1,
+          u: "%",
+          us: 100,
           v: (r) => (r.years["2023"] && r.years["2023"][0] ? oc(r, S.t) / r.years["2023"][0] - 1 : -9),
           f: (r) => (r.years["2023"] && r.years["2023"][0] ? change(r.years["2023"][0], oc(r, S.t)) : "–"),
         },
