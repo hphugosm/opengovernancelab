@@ -4,6 +4,9 @@
 "generated_on": "2026-12-29",
 "review_status": "unreviewed",
 "text": {
+"Endres ved": "Changed by",
+"Ikke oppgitt i Lovdatas notat": "Not given in Lovdata's note",
+"Lovdatas notat nevner ingen paragraf": "Lovdata's note names no section",
 "\n\n## Alle lenker\n\n": "\n\n## All links\n\n",
 "\n\n## Folk og tjenester i bildet: ": "\n\n## People and services in the picture: ",
 "\n\n## Kilder og forbehold\n": "\n\n## Sources and reservations\n",
@@ -4626,6 +4629,7 @@
 " millioner": " million"
 },
 "shown": {
+"Paragrafer": "Sections",
 "18-årsbrevet": "The 18th birthday letter",
 "60 dager": "60 days",
 "80+ i 2026": "80+ in 2026",

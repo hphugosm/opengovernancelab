@@ -66,8 +66,23 @@ def changes(source: Source, texts: Documents) -> list[list[Any]]:
 
 
 def coming(source: Source) -> list[list[Any]]:
-    return [[day(row["date"]) if row["date"] else None, source.number[row["document_id"]], row["act_id"] or "", sorted({part["change"] for part in row["parts"]}), row["date"]]
+    """``[day, document, act, kinds of change, date, title of the act, parts]``. The title of the amending act is Lovdata's, "" when the note names none
+    (issue #1365). ``parts`` is ``[part, title of the section]`` for each part the act changes, in the document's order and once each, as Lovdata names
+    them ("§ 7-5 a", a chapter's heading, "Tittelen"); the title is null when the part is no section or the section has no title of its own. A header that
+    only says when the document begins or ends names no part, and the list is then empty: no part is guessed."""
+    return [[day(row["date"]) if row["date"] else None, source.number[row["document_id"]], row["act_id"] or "", sorted({part["change"] for part in row["parts"]}), row["date"],
+             row.get("act_title") or "", _parts(row["parts"])]
             for row in source.read("coming_changes.json")["rows"] if row["document_id"] in source.number]
+
+
+def _parts(parts: list[dict[str, Any]]) -> list[list[str | None]]:
+    out: dict[str, str | None] = {}
+    for part in parts:
+        name = (part.get("part") or "").strip()
+        if name and name not in out:
+            title = part.get("section_title") if part.get("stands_under") == "section" else None
+            out[name] = title if title and title.strip() != name else None
+    return [[name, title] for name, title in out.items()]
 
 
 def services(source: Source) -> list[list[Any]]:

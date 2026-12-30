@@ -292,6 +292,7 @@ const QS = {
       sort: "Dag",
       cols: [
         "Hva skjer",
+        "Paragrafer",
         "Endret av",
         "Departement",
         "Type",
