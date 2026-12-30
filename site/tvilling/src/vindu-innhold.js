@@ -171,6 +171,8 @@ const WT2 = {
       requestAnimationFrame(() => {
         const e = box.querySelector('[data-t="' + t + '"]');
         if (e) {
+          // The search stays at the top, and on a phone it takes three lines: the heading of the section comes to rest under it
+          e.style.scrollMarginTop = (e.closest("section[data-w]")?.querySelector(".tools")?.offsetHeight || 44) + 8 + "px";
           e.scrollIntoView({ block: "start" });
           e.classList.add("hit");
           setTimeout(() => e.classList.remove("hit"), 2600);

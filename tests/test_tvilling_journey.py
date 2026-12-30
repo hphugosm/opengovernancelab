@@ -242,7 +242,7 @@ def test_the_journey_comes_when_it_is_opened_and_not_before():
     assert "function lifeSurface()" in code and "function lifeSurface()" not in front and "#reise {" not in front + style
     own = set(re.findall(r"^(?:async )?function (\w+)", code, re.M)) - {"step", "load", "reach"}   # names the front has inside functions of its own
     used = {name for name in own if re.search(rf"(?<![\w.$]){name}\(", front)}
-    assert used == {"readLife", "lifeSurface", "lifeGo", "protoOpen", "reiseDraw", "lifeTick", "lkvDraw", "lkSide", "lkWin", "nodeN", "evFlow", "nodeId"}, "what the front uses of it is used only when it is here"
+    assert used == {"readLife", "lifeSurface", "lifeGo", "protoOpen", "protoShut", "reiseDraw", "lifeTick", "lkvDraw", "lkSide", "lkWin", "nodeN", "evFlow", "nodeId"}, "what the front uses of it is used only when it is here"
     wait = (SRC / "senere.js").read_text("utf-8")
     assert "jAsked = null;" in wait and '"Bildet kom ikke fram. Last siden på nytt."' in wait
 
@@ -459,3 +459,32 @@ const WD = {tj: [{law: [], ro: {u: ['Nav'], kn: ['Statsforvalteren']}}, {law: []
 """ + _part("liv.js", "const EVB", "  /* From one body to the next").rstrip().rstrip(",") + ";\nconst f = evFlow(0);\nconsole.log(JSON.stringify([[...orgsOf(f)].map(([o, K]) => [o, [...K]]), klSay(f), appealOf(1)]));"
     assert _run(code) == [[[0, [0]], [1, [1]]], "Statsforvalteren. Vi har ikke funnet hvem det er for 1 av 2 tjenester.", []]
     assert 'appealOf(RG.slug.get(s)).join(", ") || "Vet ikke"' in (SRC / "liv-proto.js").read_text("utf-8")
+
+
+def test_a_paragraph_opens_over_the_prototype_and_no_answer_is_lost():
+    """Issue #1398: a press on a section shut the prototype, and all that was answered was gone."""
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    full, steps, short = ((SRC / name).read_text("utf-8") for name in ("liv-full.js", "liv-byrde.js", "liv-proto.js"))
+    to_law = full[full.index("async function toLaw("): full.index("const parB = ")]
+    chain = steps[steps.index("const chainB = "): steps.index("const burdenFacts = ")]
+    done = run_node("""const said = [], PRO = { i: 2, step: 3, ans: [1] }, LIV = [{}, {}, { w: "Hendelsen" }, { w: "En annen" }];
+const el = (t, a, ...k) => ({ t, a, k: k.flat() }), fixAt = () => ["Forslag"], docOf = (l) => (l === "lov/ukjent" ? null : 7), readLaw = async () => ({ s: [["9-9", "", "", "a"], ["9-10", "", "", "b"]] }),
+  secAt = (i, p) => ["9-9", "9-10"].indexOf(p), bigWin = (x) => said.push(["window", x]), ride = (id) => said.push(["ride", id]), protoOpen = (i) => said.push(["open", i]), protoShut = () => { said.push(["shut"]); PRO.i = null; };
+""" + to_law + chain + """
+(async () => {
+  await toLaw("lov/1997-02-28-19", "9-10"); await toLaw("lov/1997-02-28-19", "99"); await toLaw("lov/ukjent", "1");
+  const press = (i, n) => { const s = said.length; chainB(i, "w").k[n].a.onclick(); return said.slice(s); };
+  const law = said.slice(), own = press(2, 2), other = press(3, 2), out = press(2, 0), again = press(2, 0);
+  console.log(JSON.stringify([law, own, other, out, again]));
+})();""", timeout=30)
+    assert done.returncode == 0, done.stderr[-800:]
+    law, own, other, out, again = json.loads(done.stdout)
+    assert law == [["window", {"t": "law", "k": "lov/1997-02-28-19", "at": "b"}], ["window", {"t": "law", "k": "lov/1997-02-28-19"}]], "over the prototype, at the section, and nothing is shut"
+    assert own == [] and other == [["open", 3]], "the stone one stands on does not start the prototype again"
+    assert out == [["shut"], ["ride", "h2"]] and again == [["ride", "h2"]]
+    assert "bigWin({ t: \"svc\", k: RG.slug.get(s) })" in short and "protoShut(), ride(" not in short, "a service opens in the window too"
+    frame = (SRC / "vindu-ramme.js").read_text("utf-8")
+    assert 'if ($("rpro")?.hidden === false) protoShut();' in frame[frame.index("function toSurf("):], "whoever goes on to another surface leaves the prototype"
+    law = (SRC / "vindu-innhold.js").read_text("utf-8")
+    assert law.index("e.style.scrollMarginTop = ") < law.index("e.scrollIntoView({ block"), "the heading is not left behind the search"

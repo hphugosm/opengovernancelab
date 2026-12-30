@@ -202,7 +202,7 @@ function protoDraw() {
               el(
                 "span",
                 {},
-                L.map((s) => el("button", { type: "button", onclick: () => (protoShut(), ride("s" + RG.slug.get(s))) }, name2(s))),
+                L.map((s) => el("button", { type: "button", onclick: () => bigWin({ t: "svc", k: RG.slug.get(s) }) }, name2(s))),
               ),
             ),
           ),
