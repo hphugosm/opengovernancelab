@@ -567,10 +567,11 @@ function sixSurfaces() {
       [nf(rows.reduce((n, r) => n + r.laws + r.regs, 0)), "lover og forskrifter", null, "reg"],
     ],
     cols: [
-      { h: bY("Budsjett {Y}"), n: 1, v: (r) => r.m.w, f: (r) => bn2(r.m.w) },
+      { h: bY("Budsjett {Y}"), n: 1, u: "kr", v: (r) => r.m.w, f: (r) => bn2(r.m.w) },
       {
         h: bY("Endring fra {Y-1}"),
         n: 1,
+        u: "%",
         v: (r) => (r.m.b ? growth(r.m.b, r.m.w) : null),
         f: (r) => (r.m.b ? grewBy(r.m.b, r.m.w, 1) : "Nytt"),
       },
@@ -690,10 +691,11 @@ function sixSurfaces() {
       group: (r) => (r.chap ? "Budsjettkapittel" : KIND[r.kind][0]),
       cols: [
         { h: "Type", v: (r) => (r.chap ? "Budsjettkapittel" : KIND[r.kind][0]) },
-        { h: bY("Kroner i {Y}"), n: 1, v: (r) => (r.chap ? r.w : null), f: (r) => (r.chap ? bn2(r.w) : "–") },
+        { h: bY("Kroner i {Y}"), n: 1, u: "kr", v: (r) => (r.chap ? r.w : null), f: (r) => (r.chap ? bn2(r.w) : "–") },
         {
           h: bY("Endring fra {Y-1}"),
           n: 1,
+          u: "%",
           v: (r) => (r.chap ? growth(r.b, r.w) : null),
           f: (r) => (r.chap ? (r.b ? sg(growth(r.b, r.w), 1) + " %" : "Nytt") : "–"),
         },
@@ -993,8 +995,8 @@ function simSurface() {
     },
     cols: [
       { h: "Område", v: (r) => r.g },
-      { h: "Valgt nå", n: 1, wd: 230, v: (r) => simRun().plan.at(-1)[r.k], f: (r) => planWord(r.k) },
-      { h: "I dag", n: 1, wd: 230, v: (r) => SM.today[r.k], f: (r) => levWord(r.k, SM.today[r.k]) },
+      { h: "Valgt nå", n: 1, wd: 230, uw: ["Valgt nå i ord", (r) => planWord(r.k)], v: (r) => simRun().plan.at(-1)[r.k], f: (r) => planWord(r.k) },
+      { h: "I dag", n: 1, wd: 230, uw: ["I dag i ord", (r) => levWord(r.k, SM.today[r.k])], v: (r) => SM.today[r.k], f: (r) => levWord(r.k, SM.today[r.k]) },
       { h: "Kan velges fra", n: 1, off: 1, v: (r) => SM.LEVERS[r.k].min, f: (r) => nf(SM.LEVERS[r.k].min, 1) },
       { h: "Kan velges til", n: 1, v: (r) => SM.LEVERS[r.k].max, f: (r) => nf(SM.LEVERS[r.k].max, 1) },
     ],
