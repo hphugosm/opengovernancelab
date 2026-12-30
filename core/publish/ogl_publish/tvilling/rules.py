@@ -38,6 +38,19 @@ def documents(source: Source, texts: Documents) -> list[list[Any]]:
     return out
 
 
+def not_in_force(source: Source) -> list[int]:
+    """The laws and regulations that are passed and have not begun to apply, by Lovdata's own field in the pack (``in_force_state``). The page counts them apart
+    from those that apply and marks their rows (issue #1308)."""
+    return [i for i, node in enumerate(source.nodes) if KINDS[node["t"]] <= REGULATION and node.get("in_force_state") == "not_in_force"]
+
+
+def acting_on_others(source: Source) -> list[int]:
+    """The laws whose names say they only change, repeal or start other laws, by the rule the stack of laws leaves them out by (``steps/lawstack.py``)."""
+    from ..steps.lawstack import acts_on_others  # here, since the build's steps import this package through ``privacy``
+
+    return [i for i, node in enumerate(source.nodes) if node["t"] == "law" and acts_on_others(node["name"])]
+
+
 def changes(source: Source, texts: Documents) -> list[list[Any]]:
     """``[day, document, act, where the act came from, how the day was read]``. From 2014 as the build counts them. Before that only the notes under
     the sections are read, and the day is the day the act was passed."""
@@ -149,5 +162,5 @@ def notes(source: Source, texts: Documents) -> list[tuple[int, int]]:
 
 def parts(source: Source, texts: Documents) -> dict[str, Any]:
     assert DAY_ZERO.year == 2014  # the page's own first day
-    return {"dep": short_ministries(source), "docs": documents(source, texts), "links": source.pyramid["links"], "changes": changes(source, texts), "coming": coming(source),
+    return {"dep": short_ministries(source), "docs": documents(source, texts), "links": source.pyramid["links"], "changes": changes(source, texts), "coming": coming(source), "nif": not_in_force(source), "chg": acting_on_others(source),
             "services": services(source), "stack": stack(source), **eu_waiting(source), "euin": eu_by_year(source), "bills": bills(source), "rund": circulars(source), "wc": words(source, texts), "nc": notes(source, texts)}

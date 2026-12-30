@@ -800,7 +800,7 @@ def test_an_old_rule_without_a_day_of_change_is_counted_and_one_that_waits_is_no
     docs = [["", 1, 0, None, "1982-04-23-777"], ["", 1, 0, None, "2020-01-01-1"], ["", 0, 0, None, "2025-06-20-81"]]
     begins = _upto("roller.js", "const bornOf =", "  longW =").rstrip().rstrip(",")
     said = _run(f"const DATA = {{ docs: {json.dumps(docs)}, coming: [[null, 2, '', ['starts']], [50, 1, '', ['starts']], [null, 0, '', ['change']]] }},\n"
-                 "  num = (x) => Date.parse(x) / 864e5, OLD = num('1997-01-01');\n" + begins + ";\n"
+                 "  num = (x) => Date.parse(x) / 864e5, OLD = num('1997-01-01'), TODAY = 30;\n" + begins + ";\n"
                  "console.log(JSON.stringify([[{ i: 0, changed: null }, { i: 0, changed: OLD + 9 }, { i: 1, changed: null }, { changed: null }].map(unchanged30),"
                  " [0, 1, 2].map((i) => begun(40)({ i })), begun(60)({ i: 1 })]))")
     assert said == [[True, False, False, False], [True, False, False], True]

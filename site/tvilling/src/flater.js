@@ -113,7 +113,9 @@ const changedNY = (r) =>
     .map((j) => docRow(j).name)
     .join(", ");
 /* A law or regulation that is adopted and not in force: its row in "coming", where the day may be missing */
-const notYet = (i) => DATA.coming.find((c) => c[1] === i && c[3].includes("starts") && (c[0] == null || c[0] > TODAY)),
+const notYet = (i) =>
+    DATA.coming.find((c) => c[1] === i && c[3].includes("starts") && (c[0] == null || c[0] > TODAY)) ||
+    ((DATA.nif || []).includes(i) ? [null, i, "", ["starts"], null] : undefined),
   // A newer law with the same name that is not in force: [document, day]. The data does not say that it replaces this one, so the page says "samme navn".
   nextLaw = (i) => {
     const d = DATA.docs[i];
@@ -136,8 +138,14 @@ function surfaces() {
   const same = new Map();
   D.forEach((d) => d[1] === 0 && same.set(d[0], (same.get(d[0]) || 0) + 1));
   // Two laws with one name are told apart by the year
-  const nameOf = (d, i) =>
-    d[1] === 0 && same.get(d[0]) > 1 ? d[0] + " (" + d[4].slice(0, 4) + (notYet(i) ? ", ikke i kraft" : "") + ")" : d[0];
+  // A law or regulation that is passed and has not begun to apply says so in its row (issue #1308)
+  const nif = new Set(DATA.nif || []),
+    nameOf = (d, i) =>
+      d[1] === 0 && same.get(d[0]) > 1
+        ? d[0] + " (" + d[4].slice(0, 4) + (notYet(i) ? ", vedtatt, ikke i kraft" : "") + ")"
+        : nif.has(i)
+          ? d[0] + " (vedtatt, ikke i kraft)"
+          : d[0];
   const docRows = D.map((d, i) => ({
     id: "d" + i,
     i,
@@ -468,6 +476,7 @@ function surfaces() {
       group: (r) => depName(r.dep),
       facts: (r) => [
         ["Type", KIND[r.kind][0]],
+        ...(r.i != null && nif.has(r.i) ? [["Gjelder", "Vedtatt, ikke i kraft"]] : []),
         ...(nextLaw(r.i) ? [["Ny lov med samme navn", "Vedtatt, men ikke i kraft"]] : []),
         ["Departement", depName(r.dep)],
         ["Står under", nf(r.size) + " dokumenter"],
@@ -597,7 +606,7 @@ function surfaces() {
         const q = Math.min(A.length - 1, k + 1);
         return [
           [nf(rows.filter((r) => inP(r, s)).length), "endringer siden " + say(s.from), py, "reg", Math.min(py.length - 1, k)],
-          [nf(ok(q)), "lover gjaldt ved slutten av " + (y0 + q) + ", " + change(ok(0), ok(q)) + " siden " + y0, A.map(ok), "law", q],
+          [nf(ok(q)), "lover gjaldt ved slutten av " + (y0 + q) + ", " + change(ok(0), ok(q)) + " siden " + y0 + ". Lover som bare endrer andre lover, midlertidige lover og lover som ikke gjelder ennå, er ikke med", A.map(ok), "law", q],
           ["minst " + nf(sec(q)), "paragrafer, i lover vi har teksten til", A.map(sec), "guide", q],
         ];
       },
