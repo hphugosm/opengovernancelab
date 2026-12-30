@@ -68,17 +68,26 @@ const popA = (y) => {
             : e.by
               ? LIFE[e.by].filter(([c]) => c !== "999A" && c !== "18-67").map(([c, n]) => [...ageSpan(c), n])
               : null,
-  /* Those who are born and those who die are in SSB's own projection: the children of the first year of age, and those of an age who are not there a year older the
-     year after. From 60 nearly nobody moves in or out. As a share of the first year. */
+  /* Those who are born are the children of the first year of age in SSB's projection of people. Those who die are SSB's own projection of deaths (14742, dodf), when
+     the pack has it. Without it they are worked out from those of an age from 60 who are not there a year older the year after, which is KI's count and some 6 % too
+     high in 2056 (#1393). As a share of the first year. */
   projOf = (by, y) => {
     const at = (i) =>
-        by === "birth" ? LIFE.pop[i + 1][0] : LIFE.pop[i].slice(60, 105).reduce((n, v, k) => n + v - LIFE.pop[i + 1][61 + k], 0),
+        by === "birth"
+          ? LIFE.pop[i + 1][0]
+          : LIFE.dodf
+            ? LIFE.dodf[i]
+            : LIFE.pop[i].slice(60, 105).reduce((n, v, k) => n + v - LIFE.pop[i + 1][61 + k], 0),
       i = clamp(Math.round(y - LIFE.y), 0, LIFE.pop.length - 2);
     return at(i) / at(0);
   },
+  /* Where the deaths of a later year come from, in words */
+  deadFrom = () => (LIFE.dodf ? "SSBs framskriving av dødsfall, tabell 14742" : "KIs utregning fra SSBs folketall"),
   /* How many it happens to in a year. In a later year: as often at each age as today, with SSB's people of that year. Null when nobody has counted it. */
   evN = (e, y = LIFE.y) => {
     const D = distOf(e);
+    // A later year's deaths are SSB's own figure; this year's is the count
+    if (e.by === "dead" && LIFE.dodf && y !== LIFE.y) return LIFE.dodf[clamp(Math.round(y - LIFE.y), 0, LIFE.dodf.length - 1)];
     if (e.by === "birth" || e.by === "dead") return LIFE.n[e.n] * projOf(e.by, y);
     if (D) {
       const p0 = LIFE.pop[0],
@@ -113,6 +122,7 @@ const popA = (y) => {
     evIn(e) && evN(e) && ["kindergarten", "school", "upper_secondary", "university"].includes(e.use) ? evIn(e) / evN(e) : null,
   inTime = () => LIFE.y + 30,
   evGrow = (e, y = inTime()) => {
+    if (e.by === "dead" && LIFE.dodf) return (projOf("dead", y) - 1) * 100; // SSB's own growth, from this year's projection to that one's
     const f = distOf(e) ? evN : useV(e) ? evIn : null;
     return f ? (f(e, y) / f(e, LIFE.y) - 1) * 100 : null;
   },

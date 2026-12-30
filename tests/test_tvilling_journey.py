@@ -136,6 +136,24 @@ console.log(JSON.stringify([E.map((e) => evN(e)), E.map((e) => evN(e, 2027)), ev
     assert stay == 9 and beat == "én hvert 9. minutt"
 
 
+def test_the_deaths_of_a_later_year_are_ssbs_own_and_without_them_the_page_says_it_is_kis_count():
+    """Issue #1393: SSB 14742, the whole population, main alternative: 45 546 deaths in 2026 and 63 468 in 2056, +39 %. The page said 67 100 and +49 %."""
+    program = """
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), nf = String, FOLK = {s: []}, useN = () => 90, WD = {}, ORG = {};
+const year = (old) => Array.from({length: 106}, (_, a) => a < 60 ? 100 : a === 60 ? old : 0);
+const LIFE = {y: 2026, pop: Array.from({length: 35}, (_, i) => year(1000 + 50 * i)), n: {dod: 45040}, birth: [], dead: [], move: [],
+  dodf: Array.from({length: 35}, (_, i) => i === 30 ? 63468 : 45546 + i * 597)};
+""" + _part("liv.js", "/* ---- How many ---- */", "/* ---- Who one meets ---- */").replace("handsGrow = ", "handsGrow0 = ") + """
+const dod = {by: "dead", n: "dod"}, was = [evN(dod), evN(dod, 2056), evGrow(dod, 2056), deadFrom()];
+delete LIFE.dodf;
+console.log(JSON.stringify([was, [evN(dod), evN(dod, 2056), deadFrom()]]));"""
+    (today, later, grow, said), (today0, later0, said0) = _run(program)
+    assert today == 45040, "this year's is the count"
+    assert abs(later / 63468 - 1) < 0.01 and round(grow) == 39 and said == "SSBs framskriving av dødsfall, tabell 14742"
+    assert today0 == 45040 and later0 != 63468 and said0 == "KIs utregning fra SSBs folketall"
+    assert 'Dødsfall: " + deadFrom()' in (SRC / "borger.js").read_text("utf-8")
+
+
 def test_a_life_is_marked_as_thought_up_and_a_later_year_never_borrows_todays_count():
     code = (SRC / "liv.js").read_text("utf-8")
     assert "KI har diktet opp personen." in code and "Et tenkt menneske: " in (SRC / "liv-elv.js").read_text("utf-8")

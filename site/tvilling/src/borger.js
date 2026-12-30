@@ -135,7 +135,7 @@ function lifeSurface() {
       {
         ...num("Om 30 år", "Demografi", (r) => evGrow(r.e)),
         f: (r) => (evGrow(r.e) == null ? "–" : sg(evGrow(r.e)) + " %"),
-        tip: "SSBs framskriving av folketallet, med samme bruk på hver alder som i dag.",
+        tip: "SSBs framskriving av folketallet, med samme bruk på hver alder som i dag. Dødsfall: " + deadFrom() + ".",
         wd: 112,
       },
       {
