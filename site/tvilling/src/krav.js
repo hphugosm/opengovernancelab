@@ -16,10 +16,10 @@ const KRK = [
     fee: "Kan dekkes av gebyr",
     within_budget: "Skal tas av dagens budsjett",
     small_cost: "Staten sier det koster lite",
-    extra_cost: "Koster mer, ikke dekket",
+    extra_cost: "Koster mer, ikke sagt hvem som betaler",
     silent: "Staten sier ikke noe",
   },
-  // Without money: the state says there is a cost, or that it must be found in today's budget, or nothing at all
+  // What a kommune may have to pay for itself: the state says there is a cost, or that it must be found in today's budget, or nothing at all. Money can still come through the general grant.
   KRBARE = [KRM.extra_cost, KRM.within_budget, KRM.silent],
   KRH = { all: "Alle kommuner", some: "Kommuner som har slike saker", opt_in: "Kommuner som velger ordningen", one: "Én bestemt kommune" },
   KRW = {
@@ -235,7 +235,7 @@ function kravSurface() {
     actions: [
       {
         id: "bare",
-        name: (L) => nf(L.length) + " nye krav kom uten penger",
+        name: (L) => nf(L.length) + " nye krav kan kommunene måtte betale selv",
         rows: (r) => KRNEW.includes(r.ef) && KRBARE.includes(r.money),
         fact: (L) => "I lovforslagene til " + nf(L.length) + " av kravene står det at de koster mer eller skal tas av dagens budsjett, eller det står ikke noe om penger.",
         read: "Kostnaden kan havne i kommunens eget budsjett uten at noen har bestemt det lokalt.",
@@ -277,7 +277,7 @@ QS.krav = [
   {
     id: "penger",
     n: "Pengene",
-    t: "Hvilke nye krav kom uten penger?",
+    t: "Hvilke nye krav kan dere måtte betale selv?",
     who: "Kommunalledelse og økonomi",
     a: "Tabellen viser nye krav der staten sier at de koster mer, at de skal dekkes av dagens budsjett, eller ikke sier noe. Bruk den når budsjettet lages.",
     view: "Oversikt",
@@ -565,7 +565,7 @@ function kravDraw(B) {
         "div",
         { class: "krws" },
         way(
-          "Ta de " + nf(bare) + " kravene uten penger inn i budsjettet",
+          "Se på de " + nf(bare) + " kravene dere kan måtte betale selv, før budsjettet lages",
           "Gå gjennom kravene der staten sier at de koster mer, skal dekkes av dagens budsjett, eller ikke sier noe.",
           "Dere ser kostnaden før den kommer, og kan ta den opp med KS før neste statsbudsjett.",
           "Beløpet per krav er sjelden kjent. Dere må anslå det selv.",
@@ -603,7 +603,7 @@ function kravCard() {
     el(
       "p",
       {},
-      nf(up.length) + " nye eller strengere krav og " + nf(down.length) + " lettere eller fjernet siden " + from + ". " + nf(bare) + " av de nye kom uten penger. Kravene er de samme i hele landet.",
+      nf(up.length) + " nye eller strengere krav og " + nf(down.length) + " lettere eller fjernet siden " + from + ". " + nf(bare) + " av de nye kan kommunene måtte betale selv. Kravene er de samme i hele landet.",
     ),
     kib("KI har lest lovene og talt kravene. Ingen har kontrollert det.", ...krMark("d")),
     el("button", { type: "button", class: "btn", onclick: () => kravPick("sum") }, "Se kravene"),

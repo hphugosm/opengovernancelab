@@ -10,7 +10,7 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
-from test_publish import get, make_build
+from test_publish import LAW, get, make_build
 
 from ogl_publish.api import STATE_DEMANDS_ARE, Api
 from ogl_publish.build import PUBLIC_STATEMENTS, Input
@@ -44,7 +44,7 @@ def test_every_committed_line_is_whole_marked_and_there_once():
     assert all(r["money"]["quote"] is None for r in COMMITTED if r["money"]["says"] == "silent")
 
 
-@pytest.mark.parametrize(("change", "says"), [({"effect": "worse"}, "effect"), ({"document_id": "LOV-2025-06-20-81"}, "document_id"), ({"quote": " "}, "words"), ({"force": {"state": "dated", "from": None}}, "force"),
+@pytest.mark.parametrize(("change", "says"), [({"effect": "worse"}, "effect"), ({"document_id": "LOV-2025-06-20-81"}, "document_id"), ({"quote": " "}, "words"), ({"section": "§ 7"}, "section"), ({"section": "10-4 first para"}, "section"), ({"section": "tidligere § 5"}, "section"), ({"force": {"state": "dated", "from": None}}, "force"),
                                               ({"money": {"says": "paid", "quote": None, "source": "Prop. 1 S", "url": "https://example.org"}}, "money")])
 def test_a_line_that_says_more_than_it_shows_is_named(change: dict, says: str):
     assert statedemands.shape_faults({**COMMITTED[0], **change}) == [says]
@@ -65,6 +65,18 @@ def test_a_row_is_kept_when_its_section_is_not_in_the_build_and_says_so(tmp_path
     assert sum(r["kommuner"] or 0 for r in build.rows("state_grant_change")) == CHANGES["about"]["kommuner"]
     modeltext.guard(build, {})
     assert failed(build) == []
+
+
+def test_a_part_of_a_section_leads_to_the_section_and_a_section_of_the_old_law_to_none(tmp_path: Path):
+    line = {**COMMITTED[0], "document_id": LAW, "quote": "står ikke der"}
+    build = built(tmp_path, {**line, "id": "a", "section": "1 første ledd"}, {**line, "id": "b", "section": "1 i den gamle loven"}, {**line, "id": "c", "section": "1"})
+    assert {r["id"]: bool(r["section_id"]) for r in build.rows("state_demand")} == {"a": True, "b": False, "c": True}
+
+
+def test_the_page_says_no_more_about_the_money_than_the_state_does():
+    """``silent`` is that the proposition does not mention it: money can still come through the general grant."""
+    code = _krav() + (ROOT / "site/tvilling/en/words.json").read_text("utf-8")
+    assert "uten penger" not in code and "ikke dekket" not in code and "without money" not in code
 
 
 def test_a_line_nobody_marked_as_unreviewed_stops_the_build(tmp_path: Path):

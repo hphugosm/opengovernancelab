@@ -78,6 +78,11 @@ STATE_GRANT_CHANGE = Table(
 TABLES = (STATE_DEMAND, STATE_GRANT_CHANGE)
 
 
+# The number first, without the sign, which the page puts there; then in Norwegian what part of the section it is
+SECTION = re.compile(r"(\d+[A-Z]?(?:-\d+)?(?: ?[a-z](?![a-zæøå]))?)(?![\w-])(?!.*\b(?:para|paragraph|section|first|second|third|fourth|fifth|sixth|and|former|new)\b)")
+OLD = "i den gamle loven"   # a section of the law that this one took the place of, so it is not looked for in today's
+
+
 def mark(line: Mapping[str, Any]) -> str:
     return f"Lest av KI ({line['generated_by']['model']} {line['generated_by']['version']}, {day_nb(line['written_on'])}). Ikke validert."
 
@@ -91,6 +96,7 @@ def shape_faults(line: Mapping[str, Any]) -> list[str]:
     good = {
         "act": bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}-\d+", str(line["act"]))), "document_id": str(line["document_id"]).startswith("law:"),
         "words": all(said(line[k]) for k in ("act_title", "law", "section", "label_nb", "why_nb", "quote")), "objection_nb": line["objection_nb"] is None or said(line["objection_nb"]),
+        "section": bool(SECTION.match(str(line["section"]))),
         "who": line["who"] in ("kommune", "both"), "effect": line["effect"] in EFFECTS, "work": line["work"] in WORK, "size": line["size"] in SIZES, "reach": line["reach"] in REACH, "area": line["area"] in AREAS,
         "checked_by": isinstance(checked, dict) and said(checked.get("model")) and said(checked.get("version")),
         "force": isinstance(force, dict) and set(force) == {"state", "from"} and force["state"] in STATES and bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", force["from"] or "")) == (force["state"] == "dated"),
@@ -117,7 +123,7 @@ def _rows(build: Build, lines: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
             sections.setdefault((s["document_id"], place_key(s["number"])), []).append(s)
     rows = []
     for line in lines:
-        found = sections.get((line["document_id"], place_key(line["section"])), [])
+        found = [] if OLD in line["section"] else sections.get((line["document_id"], place_key(SECTION.match(line["section"])[1])), [])
         standing = [s for s in found if stands_in(line["quote"], f"{s['title'] or ''}\n{s['text'] or ''}")]
         same = ("id", "act_title", "document_id", "law", "effect", "work", "size", "reach", "area", "label_nb", "why_nb", "quote", "objection_nb", "written_on", "generated_by", "checked_by", "review_status")
         rows.append({**{k: line[k] for k in same}, "act_id": line["act"], "act_year": int(line["act"][:4]), "act_url": f"https://lovdata.no/dokument/LTI/lov/{line['act']}", "section_number": line["section"],
