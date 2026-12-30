@@ -1,5 +1,6 @@
 /* ---- Details: the same for a dot and for a row ---- */
 function choose(r) {
+  if (r.imp) return caseGo(r); // an improvement is a work surface of its own
   if ((A.id === "min" || A.alt) && innerWidth > 760) {
     if (sel === r && $("app").classList.contains("det")) {
       sel = null;
@@ -112,10 +113,10 @@ function body2(r, whole, A, A1) {
     el(
       "ul",
       {},
-      A.facts(r).map(([a, b]) => el("li", {}, el("span", { class: "soft" }, a + ": "), b)),
+      A.facts(r).map(([a, b]) => el("li", {}, el("span", { class: "soft" }, asShown(a) + ": "), b)),
     ),
   );
-  const why = A.actions.filter((a) => actOf(a).includes(r));
+  const why = whyOf(r);
   if (why.length)
     H.push(
       el(
@@ -125,7 +126,23 @@ function body2(r, whole, A, A1) {
         el(
           "ul",
           {},
-          why.map((a) => el("li", {}, a.ask)),
+          why.map((w) => el("li", {}, ...w)),
+        ),
+      ),
+    );
+  const IMP = IMPROVE ? impOf(r) : [];
+  if (IMP.length)
+    H.push(
+      el(
+        "div",
+        { class: "aib in" },
+        el("div", { class: "aih" }, kib(), el("h3", {}, "Forbedringer (" + nf(IMP.length) + ")")),
+        el(
+          "ul",
+          {},
+          IMP.slice(0, whole ? 40 : 3).map((x) =>
+            el("li", {}, el("button", { type: "button", class: "lnk", onclick: () => caseGo(x) }, x.name)),
+          ),
         ),
       ),
     );
@@ -165,14 +182,19 @@ function body2(r, whole, A, A1) {
     el(
       "div",
       { class: "acts" },
-      whole || r.lever
+      whole || r.lever || r.to || r.chap
         ? null
         : el(
             "button",
             { type: "button", class: "pri", onclick: () => openWin(r) },
-            { law: "Les teksten", form: "Se hele skjemaet", formid: "Se hele skjemaet", sol: "Se løsningen", feil: "Se hele feilen" }[
-              specOf(r).t
-            ] || "Se alle detaljer",
+            {
+              law: "Les teksten",
+              form: "Se hele skjemaet",
+              formid: "Se hele skjemaet",
+              sol: "Se alt om løsningen",
+              feil: "Se hele feilen",
+              forb: "Se hele saken",
+            }[specOf(r).t] || "Se alle detaljer",
           ),
       r.links[1]
         ? out(
@@ -183,13 +205,15 @@ function body2(r, whole, A, A1) {
                 ? "GitHub"
                 : /ksdigital/.test(r.links[1])
                   ? "KS Digital"
-                  : "Kilden",
+                  : r.links[1] === ALTR
+                    ? "Altinns register"
+                    : "Kilden",
           )
         : null,
       r.links[0]?.includes("ssb") ? out(r.links[0], "SSB") : null,
     ),
   );
-  const h = r.hits.filter((d) => d >= S.from && d <= S.t);
+  const h = r.hits.filter((d) => d >= ownP().from && d <= ownP().t);
   if (!A.yearly && !A.only && !r.level && !A.notime && !r.chap && A.id !== "stortinget")
     if (!r.still)
       H.push(
@@ -245,6 +269,7 @@ function body2(r, whole, A, A1) {
                   rail();
                   layout();
                   mark();
+                  wake();
                 },
               },
               "Vis på kartet",

@@ -35,7 +35,7 @@ def _run(program: str) -> object:
 
 def _numbers() -> str:
     grunn = (SRC / "grunn.js").read_text("utf-8")
-    return "const " + grunn[grunn.index("  nf = (n, d = 0) =>"):].split("\n  },", 1)[0].strip() + "};\n"
+    return 'const LOC = "nb-NO";\nconst ' + grunn[grunn.index("  nf = (n, d = 0) =>"):].split("\n  },", 1)[0].strip() + "};\n"
 
 
 def test_a_number_that_is_not_nought_is_not_written_as_nought():
@@ -107,7 +107,7 @@ def test_what_has_no_date_is_not_given_one():
     if (SRC / "pyramide.js").is_file():
         code = _code("pyramide.js")
         assert "sessionOf()" not in code and "const L = D2.filter((d) => d != null).sort((p, z) => p - z); return { name, L, none: D2.length - L.length," in code
-        assert "r.bill?.ev[0]?.[1] ?? null)" in code and "return m ? num(m[1]) : null;" in code and 'if (q.none) write(nf(q.none) + " uten dato"' in code
+        assert "r.bill?.ev[0]?.[1] ?? null)" in code and "return m ? num(m[1]) : null;" in code and 'if (isE && q.none) write(nf(q.none) + " uten dato"' in code
         assert "map((r) => r.adopted ?? null)" in code
     if (SRC / "lovstabel.js").is_file():
         code = _code("lovstabel.js")
