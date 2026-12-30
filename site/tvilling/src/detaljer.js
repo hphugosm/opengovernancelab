@@ -1,5 +1,6 @@
 /* ---- Details: the same for a dot and for a row ---- */
 function choose(r) {
+  if (isEasy()) return ezOpen(r);
   if (r.imp) return caseGo(r); // an improvement is a work surface of its own
   if ((A.id === "min" || A.alt) && innerWidth > 760) {
     if (sel === r && $("app").classList.contains("det")) {
@@ -77,9 +78,9 @@ function body2(r, whole, A, A1) {
                 ? "KI har sortert postene i statsbudsjettet etter hvem pengene " +
                     (r.side === "out" ? "går til" : "kommer fra") +
                     ". Beløpene er statens egne."
-                : A.mark?.[1] || "KI har foreslått tjenesten ut fra lover og offentlige nettsider. Lovene og datoene er kildenes egne.",
-              A.mark?.[2],
-              A.mark?.[3],
+                : (r.mk || A.mark)?.[1] || "KI har foreslått tjenesten ut fra lover og offentlige nettsider. Lovene og datoene er kildenes egne.",
+              (r.mk || A.mark)?.[2],
+              (r.mk || A.mark)?.[3],
             ),
             el("h2", {}, r.name),
           )

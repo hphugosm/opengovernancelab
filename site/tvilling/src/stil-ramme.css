@@ -2802,6 +2802,27 @@ dialog h2 {
   font-size: var(--t3);
   line-height: 1.4;
 }
+/* What a sentence by KI rests on (issue #1367) */
+.rests {
+  flex: 1 0 100%;
+  margin: 2px 0 6px;
+  font-size: var(--t2);
+}
+.rests summary {
+  width: fit-content;
+  min-height: 24px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.rests ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.rests li {
+  margin: 0 0 6px;
+  padding: 0;
+  border: 0;
+}
 /* A ministry's reports and budget, in the rail from the start (issue #1312) */
 #rail #dfa h3 {
   font-size: var(--t4);
