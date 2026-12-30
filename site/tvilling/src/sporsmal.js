@@ -257,22 +257,6 @@ const QS = {
         "Departement",
       ],
     },
-    {
-      id: "gamle",
-      n: "Kan forenkles",
-      t: "Hvilke regler er gamle og kan ryddes bort?",
-      who: "Statlig styring",
-      a: "Forskrifter som ikke er endret på 30 år. De eldste står øverst. Spør departementet om de fortsatt trengs.",
-      view: "Departement",
-      focus: ["gamle"],
-      get span() {
-        return [iso(Y10), iso(TODAY)];
-      },
-      sort: "Sist endret",
-      asc: 1,
-      cols: ["Sist endret", "Ord", "Tjenester", "Skjemaer", "Kommuner som bruker den", "Veiledere", "Departement"],
-      act: ["gamle"],
-    },
   ],
   lovendringer: [
     {
@@ -292,6 +276,7 @@ const QS = {
       sort: "Dag",
       cols: [
         "Hva skjer",
+        "Paragrafer",
         "Endret av",
         "Departement",
         "Type",
