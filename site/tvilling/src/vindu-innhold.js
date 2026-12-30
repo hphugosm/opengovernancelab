@@ -120,6 +120,7 @@ const WT2 = {
         o ? storting(o, L.p[a[1]]) : null,
       );
     });
+    const nl = nextLaw(i);
     const first = L.o[(isLaw ? "lov/" : "forskrift/") + x.k.slice(1)],
       orig = first
         ? el(
@@ -210,9 +211,25 @@ const WT2 = {
         [
           "kommer",
           "Det som kommer",
-          L.k.length,
-          com.length
-            ? [el("p", { class: "soft" }, "Endringer som er vedtatt, men ikke gjelder ennå."), ...com]
+          L.k.length + (nl ? 1 : 0),
+          com.length || nl
+            ? [
+                nl
+                  ? el(
+                      "article",
+                      { class: "ev now" },
+                      el("h3", {}, "En ny lov med samme navn er vedtatt"),
+                      el(
+                        "p",
+                        {},
+                        nl[1] == null ? "Dagen den begynner å gjelde, er ikke fastsatt." : "Den begynner å gjelde " + say(nl[1]) + ".",
+                      ),
+                      el("p", {}, rowLink(docRow(nl[0]))),
+                    )
+                  : null,
+                com.length ? el("p", { class: "soft" }, "Endringer som er vedtatt, men ikke gjelder ennå.") : null,
+                ...com,
+              ]
             : [el("p", { class: "soft" }, "Vi har ikke funnet vedtatte endringer som ennå ikke gjelder.")],
         ],
         [
@@ -277,9 +294,15 @@ const WT2 = {
   },
   async svc(x) {
     WD ||= await getF("win.json");
+    try {
+      KLINK ||= await getF("kom-lenker.json");
+    } catch {}
     const V = surf("tjenester"),
       r = V.rows[x.k],
       t = WD.tj[x.k],
+      kid = KOM.stid.indexOf(t.id),
+      // where a kommune has both a page and a form, the address may be to either, so the link says only whose it is
+      withForm = kid < 0 ? [] : DATA.kom.rows.flatMap((q, i) => (KOM.form[i].includes(kid) ? [[komName(q[0]), KLINK?.[q[0]]?.[kid]]] : [])),
       ro = { duty: "Plikt", right: "Rett", may: "Kan gis", procedure: "Slik skal saken behandles", fee: "Gebyr", control: "Kontroll" },
       sols = [
         t.demo ? { n: "Prototype: " + WD.demo[t.demo].t, s: { t: "sol", ref: "demo", v: t.demo } } : null,
@@ -327,7 +350,14 @@ const WT2 = {
       name: r.name,
       ai: V.mark,
       src: t.src[0]
-        ? [t.src[0][1], /brreg/.test(t.src[0][1]) ? "Åpne hos Brønnøysund" : "Åpne tjenestens side"]
+        ? [
+            t.src[0][1],
+            /brreg/.test(t.src[0][1])
+              ? "Åpne hos Brønnøysund"
+              : /regel-ide\/kommunetjenester\/$/.test(t.src[0][1])
+                ? "Åpne Regel-IDEs liste over kommunetjenester"
+                : "Åpne tjenestens side",
+          ]
         : t.pg[0]
           ? [t.pg[0][2], "Se den hos " + t.pg[0][0]]
           : null,
@@ -336,7 +366,7 @@ const WT2 = {
         ["Departement", t.st ? t.st[1] : depName(r.dep)],
         ["For", r.who],
         ["Gir", r.result || t.res],
-        ["Regler bak", nf(t.law.length)],
+        ["Paragrafer bak", nf(t.law.length)],
         ["Kommuner med skjema", t.kom == null ? null : nf(t.kom)],
       ],
       go: [
@@ -426,10 +456,12 @@ const WT2 = {
         [
           "hvem",
           "Kommuner og kilder",
-          t.pg.length + t.src.length,
+          t.pg.length + t.src.length + withForm.length,
           [
             t.pg.length ? el("h3", {}, "Slik beskriver kommunene den") : null,
             t.pg.length ? ulist(t.pg, (p) => [out(p[2], p[0]), el("span", { class: "soft" }, " " + p[1])]) : null,
+            withForm.length ? el("h3", {}, "Kommuner der vi har funnet et skjema") : null,
+            withForm.length ? ulist(withForm, ([n, u]) => (u ? out(u, n) : n)) : null,
             el("h3", {}, "Kilder"),
             ulist(t.src, (s) => out(s[1], s[0])),
           ],
@@ -696,12 +728,7 @@ const WT2 = {
           [...r.ev]
             .reverse()
             .map((e) =>
-              el(
-                "article",
-                { class: "ev" + (e[1] >= TODAY ? " now" : "") },
-                el("h3", {}, say(e[1])),
-                el("p", {}, Z.facts(r).find((z) => z[1] === say(e[1]))?.[0] || e[2]),
-              ),
+              el("article", { class: "ev" + (e[1] >= TODAY ? " now" : "") }, el("h3", {}, say(e[1])), el("p", {}, EV[e[0]] || e[2])),
             ),
         ],
         ["dok", "Dokumentene", b[0].length, [ulist(b[0], (d) => out(d[1].replace(/^http:/, "https:"), d[0]))]],

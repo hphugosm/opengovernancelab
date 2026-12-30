@@ -11,6 +11,11 @@ const asShown = (t) => {
     one = (s) => (Object.hasOwn(WORDS, s) ? WORDS[s] : /\p{L}/u.test(s) ? null : s);
   if (!k) return t;
   let to = one(k);
+  // a label with its colon, and a list with its full stop
+  if (to == null && /[^.:][.:]$/.test(k)) {
+    const u = one(k.slice(0, -1));
+    if (u != null) to = u + k.at(-1);
+  }
   if (to == null) {
     const k0 = k.split(/( · |, |: | \(|\)|\s?…$| ↗$| (?=[\d−+–])|(?<=\d) )/);
     const P = k0.map((s, i) => (i % 2 ? s : one(s)));
@@ -18,7 +23,31 @@ const asShown = (t) => {
     const n = P.filter((s) => s == null).length;
     to = !n ? P.join("") : k.length < 200 && n * 4 <= P.length + 1 ? P.map((s, i) => s ?? k0[i]).join("") : null;
   }
-  return to == null || to === k ? t : t.replace(k, () => to);
+  if (to == null || to === k) return t.replace(/(\d)\s%/gu, "$1%");
+  return t.replace(k, () => to).replace(/(\d)\s%/gu, "$1%");
+};
+/* Most of the page is drawn anew at each choice, and the button that was pressed is then gone. The one that takes its place gets the focus, or one who uses the keys starts at the top again. */
+{
+  const fill = Element.prototype.replaceChildren;
+  Element.prototype.replaceChildren = function (...k) {
+    const a = document.activeElement,
+      name = (e) => e.tagName + "|" + (e.id || e.getAttribute("aria-label") || e.textContent),
+      n = a && a !== this && this.contains(a) ? name(a) : "",
+      row = n && a.closest("tr")?.dataset.id;
+    fill.apply(this, k);
+    if (n && !a.isConnected)
+      [...this.querySelectorAll(a.tagName)]
+        .find((e) => name(e) === n && e.closest("tr")?.dataset.id === row)
+        ?.focus({ preventScroll: true });
+  };
+}
+/* A closed list takes the first arrow or letter as a choice, and here a choice changes the whole page. So the key opens it, and Enter chooses. */
+const askFirst = (e) => {
+  if (!/^(Arrow(Up|Down)|\p{L})$/u.test(e.key) || e.altKey || e.ctrlKey || e.metaKey || !e.target.showPicker) return;
+  try {
+    e.target.showPicker();
+    e.preventDefault();
+  } catch {}
 };
 /* The law's words are the law's. On the English page they are marked as Norwegian, and nothing in them is changed (sprak.js), unless the whole text has a draft:
    langOf for a text that stands alone, langIn for the section or the heading of a law that holds it (vindu.js, inEnglish). */

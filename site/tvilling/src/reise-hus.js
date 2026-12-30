@@ -414,7 +414,8 @@ function square(e) {
     }
     rg.font = (word ? "650 14.5px" : W < 380 ? "600 9.5px" : "600 10.5px") + " Inter,Arial,Helvetica,sans-serif";
     rg.fillStyle = "#fff";
-    rg.fillText(about(segN(k, yNow(), "")), mid, bottom + (word ? 37 : 16));
+    const many = segN(k, yNow(), "");
+    rg.fillText(!word && many >= 1e6 ? nf(many / 1e6, 1) + " mill." : about(many), mid, bottom + (word ? 37 : 16)); // a narrow group has room for a short figure
     RV.grp.push([cx + mid * zoom, y0, Math.max(half * 2, w[k]) * zoom, (bottom + foot) * zoom]);
     x += w[k] + gap;
   });

@@ -44,6 +44,8 @@ const lockR = () => (store.lock ? KS.rows.find((r) => r.id === "k" + store.lock)
   };
 async function getKm(c) {
   KMD ||= await getF("km.json");
+  const low = KMD.o["fh-low-income-children"];
+  if (low) low[0] = LOW3;
   const k = c.slice(0, 2);
   KMX[k] ||= await getF("km-" + k + ".json");
   return KMX[k][c];
@@ -486,7 +488,7 @@ function deskDraw() {
 const lockSel = (id) =>
   el(
     "select",
-    { class: "f", id, "aria-label": "Lås til en kommune", onchange: (e) => lockTo(e.target.value) },
+    { class: "f", id, "aria-label": "Lås til en kommune", onkeydown: askFirst, onchange: (e) => lockTo(e.target.value) },
     el("option", { value: "" }, id === "lock" ? "Alle kommuner" : "Velg kommune"),
     KS.rows
       .filter((r) => r.level === "k")
@@ -528,6 +530,7 @@ const figBox = (id, M, T, code, plain) => {
                 f[7] +
                 ". ",
           m?.[3] ? "Tallet kan være feil rapportert. " : "",
+          id === "hjemmebesok" && v > 100 ? "Tallet er over 100 prosent hos SSB. Vi har ikke funnet forklaringen. " : "",
           out(KMD.f[id].u.replace("{code}", code), "SSB, tabell " + f[8]),
         ),
       ),
@@ -896,7 +899,13 @@ Object.assign(WT2, {
   },
 });
 /* The services found at a kommune. None at all means that its pages were not read, and not that it has none. */
-const svcOf = (i) => new Set([...KOM.page[i], ...KOM.form[i]]).size;
+const svcOf = (i) => {
+  // a service of the fylkeskommune or the state may have been found too, but it is not in the table of what kommuner do
+  const own = (svcOf.own ||= new Set(
+    surf("tjenester").rows.flatMap((r, j) => (r.kind === 0 || r.kind === 2 ? [KOM.stid.indexOf(DATA.services[j][4])] : [])),
+  ));
+  return new Set([...KOM.page[i], ...KOM.form[i]].filter((k) => own.has(k))).size;
+};
 /* The kommune's own regulations: null when the file did not come, and that is not the same as none. */
 const readLok = async (c) => {
   try {

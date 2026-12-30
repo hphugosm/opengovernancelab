@@ -37,6 +37,28 @@ const PLACE = (i) => {
     return m;
   },
   COSTS = () => DATA.geo.fn.map((f) => "f" + f[0]);
+/* The ministry of an EU rule is a program's guess, and that of a law is not: the column has the mark only where a row with a guess is shown */
+const DEPG = {
+  h: "Departement",
+  pr: 1,
+  prIf: (r) => r.guess,
+  tip: "For EU-regler er departementet gjettet av et program, ut fra norske regler EU-regelen berører. Hører de til flere departementer, står det «Uten departement».",
+};
+/* The rules behind a service that change at the new year */
+const changedNY = (r) =>
+  r.base
+    .filter((j) => docRow(j).hits.includes(NY))
+    .map((j) => docRow(j).name)
+    .join(", ");
+/* A law or regulation that is adopted and not in force: its row in "coming", where the day may be missing */
+const notYet = (i) => DATA.coming.find((c) => c[1] === i && c[3].includes("starts") && (c[0] == null || c[0] > TODAY)),
+  // A newer law with the same name that is not in force: [document, day]. The data does not say that it replaces this one, so the page says "samme navn".
+  nextLaw = (i) => {
+    const d = DATA.docs[i];
+    if (d?.[1] !== 0) return null;
+    const j = DATA.docs.findIndex((o, k) => o[1] === 0 && o[0] === d[0] && o[4] > d[4] && notYet(k));
+    return j < 0 ? null : [j, notYet(j)[0]];
+  };
 function surfaces() {
   const D = DATA.docs,
     hits = D.map(() => []);
@@ -49,10 +71,15 @@ function surfaces() {
     up[a].push(b);
     down[b].push(a);
   });
+  const same = new Map();
+  D.forEach((d) => d[1] === 0 && same.set(d[0], (same.get(d[0]) || 0) + 1));
+  // Two laws with one name are told apart by the year
+  const nameOf = (d, i) =>
+    d[1] === 0 && same.get(d[0]) > 1 ? d[0] + " (" + d[4].slice(0, 4) + (notYet(i) ? ", ikke i kraft" : "") + ")" : d[0];
   const docRows = D.map((d, i) => ({
     id: "d" + i,
     i,
-    name: d[0],
+    name: nameOf(d, i),
     kind: d[1],
     ai: d[1] === 3,
     dep: d[2],
@@ -106,7 +133,7 @@ function surfaces() {
     const d = D[c[1]];
     return {
       id: "e" + k,
-      name: d[0],
+      name: docRows[c[1]].name,
       kind: d[1],
       dep: d[2],
       changed: c[0],
@@ -126,7 +153,8 @@ function surfaces() {
       id: "w" + k,
       name: e[0] + ": " + e[1],
       kind: 2,
-      dep: e[4].length ? D[e[4][0]][2] : -1,
+      dep: new Set(e[4].map((i) => D[i][2])).size === 1 ? D[e[4][0]][2] : -1,
+      guess: 1, // the ministry
       changed: null,
       adopted: e[2],
       hits: [],
@@ -282,7 +310,7 @@ function surfaces() {
         return [
           [
             nf(inCount(rows, s)),
-            "er endret siden " + say(s.from) + ", av " + nf(rows.length),
+            (s.from >= TODAY - 1 ? "endres fram til " + say(s.t) : "er endret siden " + say(s.from)) + ", av " + nf(rows.length),
             py.slice(Math.max(0, yi(year(s.from + 3)))),
             "law",
             Math.max(0, k - Math.max(0, yi(year(s.from + 3)))),
@@ -378,11 +406,13 @@ function surfaces() {
       group: (r) => depName(r.dep),
       facts: (r) => [
         ["Type", KIND[r.kind][0]],
+        ...(nextLaw(r.i) ? [["Ny lov med samme navn", "Vedtatt, men ikke i kraft"]] : []),
         ["Departement", depName(r.dep)],
         ["Står under", nf(r.size) + " dokumenter"],
         ["Sist endret", r.changed == null ? "Ikke oppgitt" : say(r.changed)],
       ],
       lists: (r) => [
+        ["Ny lov med samme navn, ikke i kraft", [nextLaw(r.i)].filter(Boolean).map(([j]) => docRows[j])],
         ["Bygger på", up[r.i].map((j) => docRows[j])],
         ["Står under", down[r.i].map((j) => docRows[j])],
       ],
@@ -409,14 +439,15 @@ function surfaces() {
           fact: (L) =>
             nf(L.length) + " lover er endret de siste tolv månedene og har minst 100 forskrifter, veiledere eller skjemaer under seg.",
           read: "Når loven øverst endres, kan det som står under, bli feil uten at noen merker det.",
+          why: (r) => "Loven er endret de siste tolv månedene, og " + nf(r.size) + " dokumenter hører til den.",
           ask: "Velg en lov, og gå gjennom veiledere og skjemaer som bygger på den.",
         },
         {
           id: "gamle",
           name: (L) => nf(L.length) + " forskrifter er ikke endret på 30 år",
-          rows: (r) => r.kind === 1 && r.changed != null && r.changed < OLD,
+          rows: (r) => r.kind === 1 && unchanged30(r),
           fact: (L) =>
-            nf(L.length) + " forskrifter som fortsatt ligger hos Lovdata, ble laget eller sist endret før " + iso(OLD).slice(0, 4) + ".",
+            nf(L.length) + " forskrifter som fortsatt ligger hos Lovdata, ble laget eller sist endret før " + iso(OLD).slice(0, 4) + NODAY,
           read: "Mange kan være fullført eller ute av bruk. Det gjør regelverket større enn det trenger å være.",
           ask: "Be departementet si hvilke som fortsatt trengs. Vi vet ikke om de er i bruk.",
         },
@@ -511,7 +542,7 @@ function surfaces() {
       cols: [
         { h: "Hva skjer", v: (r) => r.what },
         { h: "Type", v: (r) => (r.wait ? (r.kind === 2 ? "EU-regel" : "Lovforslag") : KIND[r.kind][0]) },
-        depCol,
+        { ...depCol, ...DEPG },
         { h: "Endringen kom fra", v: (r) => (r.origin == null ? "–" : FROM[r.origin]) },
         { h: "Dag", n: 1, v: (r) => r.changed, f: (r) => (r.changed == null ? "Venter" : say(r.changed)) },
         { h: "Endret av", off: 1, v: (r) => (r.act ? r.act.replace("law:", "lov ").replace("forskrift:", "forskrift ") : "–") },
@@ -535,7 +566,7 @@ function surfaces() {
       facts: (r) => [
         ["Hva skjer", r.what],
         ["Dag", r.wait ? (r.adopted ? "Vedtatt i EU " + say(r.adopted) : "Ikke vedtatt") : say(r.changed)],
-        ["Departement", depName(r.dep)],
+        ["Departement", depName(r.dep) + (r.guess && r.dep >= 0 ? " (gjettet av et program)" : "")],
         ["Kom fra", r.origin == null ? "Ikke lest" : FROM[r.origin]],
         ["Endret av", r.wait ? "Venter" : r.act ? r.act.replace("law:", "lov ").replace("forskrift:", "forskrift ") : "Ikke oppgitt"],
       ],
@@ -619,6 +650,7 @@ function surfaces() {
         { h: "Departement", v: (r) => depName(r.dep) },
         { h: "Regelendringer i perioden", n: 1, off: 1, v: (r) => inPeriod(r) },
         SOURCE,
+        { h: "Endres 1. januar", off: 1, wd: 240, v: (r) => changedNY(r) || "–" },
       ],
       sort: 3,
       geo: [...COSTS(), "adm", "old", "people", "rt"],
@@ -650,6 +682,7 @@ function surfaces() {
           span: [YA, NY + 30],
           fact: (L) => nf(L.length) + " tjenester bygger på minst én lov eller forskrift som endres " + NYW() + ".",
           read: "Endringen kan gjelde en annen del av regelen enn den tjenesten bruker. Men her er sjansen størst for at nettsider, skjemaer og vedtaksmaler er utdaterte etter nyttår.",
+          why: (r) => "Endres " + say(NY) + ": " + changedNY(r) + ".",
           ask: "Velg tjenestene dere har ansvar for, og sjekk tekst og skjemaer før endringen gjelder.",
         },
         {
