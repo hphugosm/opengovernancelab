@@ -156,6 +156,8 @@ def read(site: Path) -> dict[str, dict[str, str]]:
 
 def change(site: Path) -> Callable[[str, str], str]:
     """For ``portal.split`` and ``portal.join``: each part of the page in English."""
+    from .privacy import OWN_ADDRESS  # here, since privacy.py reads a part of tvilling/, which reads this file
+
     held = read(site)
     words, on_screen = held["text"], {k: v for k, v in held["shown"].items() if k != v}
 
@@ -170,6 +172,8 @@ def change(site: Path) -> Callable[[str, str], str]:
             held_words = json.dumps(on_screen, ensure_ascii=False).replace("</", "<\\/")
             head, rest = text.split(SWITCH)
             return head + f"const EN = true,\n  WORDS = {held_words};\n" + script(rest, words)
+        for own in OWN_ADDRESS.values():  # its owner has let it stand on the Norwegian page and nowhere else
+            text = text.replace(own, "")
         return script(text, words)
 
     return part
