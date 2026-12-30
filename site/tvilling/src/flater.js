@@ -141,9 +141,18 @@ const COMES = {
   ends: "Slutter å gjelde",
   amending_act: "Endrer andre lover eller forskrifter",
 };
+/* A row is named by its law, so a repeal says what goes: «Oppheves» alone would read as the whole law. The row's data does not tell that the whole act
+   goes, so that is never said. */
+const goes = (parts) => {
+  if (!parts?.length) return "Noe oppheves";
+  if (parts.every((p) => p[0].startsWith("§"))) return parts.length === 1 ? parts[0][0] + " oppheves" : "Paragrafer oppheves";
+  return parts.length === 1 ? "En del oppheves" : "Deler oppheves";
+};
 /* A row has every kind its parts have. With more than one, no single word is true of all of it, and a repeal of a part is still said. */
-const comes = (kinds) =>
-  (kinds.length === 1 && COMES[kinds[0]]) || (kinds.includes("repeal") ? "Vedtatt endring, noe oppheves" : "Vedtatt endring");
+const comes = (kinds, parts) => {
+  if (kinds.length === 1) return kinds[0] === "repeal" ? goes(parts) : COMES[kinds[0]] || "Vedtatt endring";
+  return kinds.includes("repeal") ? "Vedtatt endring, noe oppheves" : "Vedtatt endring";
+};
 function surfaces() {
   const D = DATA.docs,
     hits = D.map(() => []);
@@ -226,7 +235,7 @@ function surfaces() {
         c[1],
         c[2],
         null,
-        comes(c[3]),
+        comes(c[3], c[6]),
         c[5],
         c[6],
       ]),
