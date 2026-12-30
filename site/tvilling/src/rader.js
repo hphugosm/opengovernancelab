@@ -346,8 +346,8 @@ function addAlts() {
           name: (L2) => oldName(L2.length),
           rows: isOld,
           fact: (L2) => oldFact(L2.length),
-          read: "Noen kan være fullført eller ute av bruk. Det vet vi ikke.",
-          ask: "Spør departementet hvilke som fortsatt trengs.",
+          read: "Alder er ingen grunn til å ta bort en regel. Mange av de viktigste har stått urørt lenge.",
+          ask: "Se under Forenkle i Lovverk. Der er det andre tegn som teller.",
         },
       ],
     });

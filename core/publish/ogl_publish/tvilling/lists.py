@@ -7,7 +7,7 @@ from collections import defaultdict
 from typing import Any
 from urllib.parse import urljoin
 
-from ..ministrybrief import rests_on
+from ..ministrybrief import grounds, rests_on
 from .common import Files, Source, key, tail
 from .rules import short_ministries
 from .texts import FORMS_IN_A_FILE, PORTAL, Documents
@@ -71,6 +71,11 @@ def _on_the_web(sources: list[list[str]]) -> list[list[str]]:
     return [[publisher, title, urljoin(PORTAL, url)] for publisher, title, url in sources]
 
 
+def _grounds(said: dict[str, Any] | None, brief: dict[str, Any]) -> list[list[Any]]:
+    """What a sentence of a ministry's brief rests on, in words and with full addresses (issue #1367)."""
+    return [[statement, publisher, title, urljoin(PORTAL, url)] for statement, publisher, title, url in grounds(said, brief)]
+
+
 def _ministries(source: Source) -> list[dict[str, Any]]:
     names, out = source.pyramid["ministries"], []
     for _, m in source.each("ministry"):
@@ -81,9 +86,9 @@ def _ministries(source: Source) -> list[dict[str, Any]]:
         brief = m.get("brief") or {}
         out.append({"d": names.index(name) if name in names else -1, "n": name, "b": budget["before"], "w": budget["now"], "g": [_pick(g, "group", "before", "now") for g in budget["groups"]],
                     "c": [_pick(c, "chapter", "chapter_title", "before", "now", "url") for c in budget["chapters"]], "f": (m.get("staff") or {}).get("fte") or {},
-                    "a": [[a["title"], a["document_url"], (a["conclusions"] or [{"text": ""}])[0]["text"]] for a in m["audits"]], "h": (brief.get("headline") or {}).get("text"),
+                    "a": [[a["title"], a["document_url"], (a["conclusions"] or [{"text": ""}])[0]["text"]] for a in m["audits"]], "h": (brief.get("headline") or {}).get("text"), "hs": _grounds(brief.get("headline"), brief),
                     "on": brief.get("edited_on") or brief.get("written_on"), "by": brief.get("generated_by"),
-                    "k": [[d["title"], d["when"], (d.get("why") or {}).get("text", ""), [_pick(o, "title", "field", "gives", "costs") for o in d["options"]], _on_the_web(rests_on(d, brief))]
+                    "k": [[d["title"], d["when"], (d.get("why") or {}).get("text", ""), [_pick(o, "title", "field", "gives", "costs") for o in d["options"]], _on_the_web(rests_on(d, brief)), _grounds(d.get("why"), brief)]
                           for d in brief.get("decisions", [])],
                     "ap": budget["apart"]})
     return out
