@@ -63,6 +63,7 @@ API answers from is also written as a folder of JSON files, shaped by what the p
     data/rule_faults.json      possible faults in laws, regulations, circulars and registers, each with its proof and a proposed correction (unreviewed)
     data/rule_faults/<body>.json  the same rows, by the first body that can see to a correction; data/rule_faults/index.json names the parts (issue #1332)
     data/outdated_references/<kind>[-<n>].json  the rows of data/outdated_references.json, those in lover and those in forskrifter, in parts with an index.json (issue #1332)
+    data/changed_sections/, data/service_types/, data/more_duties/  the rows of the whole files of those names in the same way: by lover and forskrifter, by level, and by lover and forskrifter (issue #1332)
     data/change_alternatives.json  what a language model says for and against each kind of alternative to a change in the law (unreviewed)
     data/section_alternatives.json  by section: what a language model says an alternative could be there, with what speaks for and against it (unreviewed)
     data/background_texts.json  what a language model says for and against each thing Stortinget can do about a section, and questions to the minister (unreviewed)
@@ -265,12 +266,12 @@ class _Writer:
         return len(data)
 
 
-def _in_parts(writer: _Writer, whole: str, rows: list[dict[str, Any]], sources: list[dict[str, Any]]) -> None:
+def _in_parts(writer: _Writer, whole: str, rows: Any, sources: list[dict[str, Any]]) -> None:
     """The rows of a large file once more, in smaller parts with an index beside them (issue #1332). The whole file is written as before."""
     index, texts = splits.in_parts(whole, rows, sources)
     for name, text in texts.items():
         writer.write_text(name, text)
-    writer.write(splits.SPLIT[whole][0] + splits.INDEX, index)
+    writer.write(splits.SPLIT[whole].folder + splits.INDEX, index)
 
 
 def _marks(row: Any) -> list[Any]:
@@ -591,7 +592,9 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
     # --- service types (the project's draft) and the catalogue's services (only when the build has them) -------------------
     has_services, spending = api._has_table(db, "service_type"), None
     if has_services:
-        writer.write("data/service_types.json", api.service_types_of(db))
+        listed = api.service_types_of(db)
+        writer.write("data/service_types.json", listed)
+        _in_parts(writer, "data/service_types.json", listed, provenance(*api.service_type_tables(db)))
         # Each section's services: the services once, the ties once, and per section the places of its ties in that list.
         around = api.section_services_of(db)
         ties: dict[str, int] = {}
@@ -773,7 +776,9 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
     # --- sections that ask a kommune to report, document or keep a register: every row, those of laws first (only when the build has them) ---
     has_more_duties = api._has_table(db, "more_duty")
     if has_more_duties:
-        writer.write("data/more_duties.json", [api._more_duty(dict(r)) for r in db.execute(api.MORE_DUTY_ROW + " ORDER BY m.document_id, s.ordinal")])
+        listed = [api._more_duty(dict(r)) for r in db.execute(api.MORE_DUTY_ROW + " ORDER BY m.document_id, s.ordinal")]
+        writer.write("data/more_duties.json", listed)
+        _in_parts(writer, "data/more_duties.json", listed, provenance("more_duty", "document"))
     has_duty_services = api._has_table(db, "duty_service")
     if has_duty_services:
         writer.write("data/duty_services.json", api._duty_service(db, db.execute(api.DUTY_SERVICE_ROW + api.DUTY_SERVICE_ORDER)))
@@ -821,7 +826,9 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
     # Which sections the last change touched, with what rests on each. Every build has the table; a build made before it has not.
     has_changed = api._has_table(db, "changed_section")
     if has_changed:
-        writer.write("data/changed_sections.json", {"totals": api.changed_totals(db), "rows": api.changed_sections_of(db)})
+        changed = {"totals": api.changed_totals(db), "rows": api.changed_sections_of(db)}
+        writer.write("data/changed_sections.json", changed)
+        _in_parts(writer, "data/changed_sections.json", changed, provenance(*api.CHANGED_TABLES))
 
     # What is about to change, and the acts' own words in a file of their own, since most readers never open them (issue #568).
     has_coming = api._has_table(db, "coming_change")

@@ -226,7 +226,7 @@ function suggest(one) {
                   {},
                   a.fact(L),
                   " ",
-                  a.src ? out(a.src[1], a.src[0]) : a.model ? null : el("span", { class: "soft" }, "Talt i dataene på siden."),
+                  a.src ? (typeof a.src === "function" ? a.src() : out(a.src[1], a.src[0])) : a.model ? null : el("span", { class: "soft" }, "Talt i dataene på siden."),
                 ),
               )
             : null,
