@@ -74,7 +74,8 @@ if (EN) {
   // The longer texts beside the laws stand in a file of their own. The page does not wait for them.
   setTimeout(() =>
     getF("e-data.json").then(
-      (more) => {
+      (pairs) => {
+        const more = Object.fromEntries(pairs);
         Object.assign(DRAFT, more);
         Object.assign(WORDS, more);
         put(document.body);

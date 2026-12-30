@@ -106,7 +106,7 @@ def test_a_draft_is_found_by_the_norwegian_words_and_never_shown_for_other_words
         english.mark_of("Formål", "Loven gjelder."): ["Purpose", "The Act applies."], english.mark_of(None, "Om loven"): ["", "On the Act"], english.mark_of(None, "Loven var før."): ["", "Old"]}}
     put: dict = {}
     assert english.write_laws(put.__setitem__, {"l1": law, "f1": law}, {"l1": 1, "f1": 0}, drafts) == (1, 2)
-    assert put == {"e-0.json": {}, "e-1.json": {"l1": {"s": {0: ["Purpose", "The Act applies."]}, "c": {0: "On the Act"}}}, "e-data.json": {"Feil": "Error"}}
+    assert put == {"e-0.json": {}, "e-1.json": {"l1": {"s": {0: ["Purpose", "The Act applies."]}, "c": {0: "On the Act"}}}, "e-data.json": [["Feil", "Error"]]}
     assert english.write_laws(put.__setitem__, {}, {}, None) is None
     with pytest.raises(ValueError):
         english.write_laws(put.__setitem__, {}, {}, {**drafts, "review_status": "reviewed"})

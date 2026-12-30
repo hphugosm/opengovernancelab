@@ -37,6 +37,7 @@ from ogl_ontology.duties.otherwords import FORMS, in_other_words
 from ogl_ontology.duties.regulations import regulation_texts
 
 from ..build import Build
+from ..english import BEGINS
 from ..modeltext import REVIEW_STATUS, day_nb, marking_faults
 from ..tables import Column, Table
 from .duties import KOMMUNELOVEN
@@ -81,7 +82,7 @@ def is_find(line: Any) -> bool:
 
 def _by_file(build: Build) -> dict[str, list[Any]]:
     """The lines of each file of drafts the build was given, by the name of its input."""
-    return {i.name: [json.loads(line) for line in Path(i.path).read_text("utf-8").splitlines() if line.strip()]
+    return {i.name: [json.loads(line) for line in Path(i.path).read_text("utf-8").splitlines() if line.strip() and not line.startswith(BEGINS)]  # the laws in English are read by their own step
             for i in build.inputs if i.name == MODEL_LINES or i.name.startswith(MODEL_LINES + "_")}
 
 
