@@ -4,11 +4,7 @@ const WF = {},
   WK = (k, d) => (d[1] ? "f" : "l") + d[4],
   getF = async (n) =>
     WF[n] ||
-    (WF[n] = (async () => {
-      const r = await fetch(n);
-      if (!r.ok) throw Error(n);
-      return r.json();
-    })().catch((e) => {
+    (WF[n] = askFile(n).catch((e) => {
       delete WF[n];
       throw e;
     }));

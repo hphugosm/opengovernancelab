@@ -382,21 +382,13 @@ addEventListener("keydown", (e) => e.key === "Escape" && tipHide());
 const GOT = new Map(); // what has been fetched and written out, for as long as the page is open
 async function fetchDoc(i) {
   const id = fileId(i).replace(":", "-"),
-    r = await fetch("../data/doc/" + id + ".json");
-  if (!r.ok) throw Error(id);
-  const d = await r.json();
+    d = await askFile("../data/doc/" + id + ".json");
   let asks = null,
     loose = null;
-  if ((d.outside_texts || []).some((t) => t.characters && !t.withheld)) {
-    const o = await fetch("../data/outside_text/" + id + ".json");
-    if (!o.ok) throw Error(id);
-    loose = (await o.json()).texts;
-  }
-  if ((d.legal_sources || []).includes("circular_requirements")) {
-    const s = await fetch("../data/legal_sources/" + id + ".json");
-    if (!s.ok) throw Error(id);
-    asks = (await s.json()).circular_requirements;
-  }
+  if ((d.outside_texts || []).some((t) => t.characters && !t.withheld))
+    loose = (await askFile("../data/outside_text/" + id + ".json")).texts;
+  if ((d.legal_sources || []).includes("circular_requirements"))
+    asks = (await askFile("../data/legal_sources/" + id + ".json")).circular_requirements;
   const name = (x) => {
     const k = docOf(x.replace(/^law:/, "l").replace(/^forskrift:/, "f"));
     return k == null ? null : lawN2(DATA.docs[k][0]);
