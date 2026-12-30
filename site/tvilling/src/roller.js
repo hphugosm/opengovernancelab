@@ -495,6 +495,14 @@ const bornOf = (r) => {
     }
     return (r.born = b);
   },
+  // Made or last changed more than 30 years ago. Where Lovdata gives no day for a change, the day it was made counts, and the words say so.
+  unchanged30 = (r) => (r.changed ?? bornOf(r) ?? OLD) < OLD,
+  NODAY = ". Der ingen endring er oppgitt, teller dagen den ble laget.",
+  // Not the laws and regulations that are adopted and wait to begin
+  begun = (t) => {
+    const wait = new Set(DATA.coming.filter((c) => c[3].includes("starts") && (c[0] == null || c[0] > t)).map((c) => c[1]));
+    return (r) => !wait.has(r.i);
+  },
   longW = () => !A.yearly && S.to - S.from > 1500,
   fresh2 = (r) => (longW() ? r.hits.some((h) => h > S.t - 240 && h <= S.t) : timedLit(r)),
   depShort = (i) =>

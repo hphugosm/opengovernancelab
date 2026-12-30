@@ -91,7 +91,7 @@ console.log(JSON.stringify(out));""")
     none = [False] * 4
     assert got == [[[False, False, True, False], True], [none, False], [none, False]], "whole at the end of the table, and on a phone, where nothing stands still"
     code = _file("tabell.js")
-    assert code.count("half();") >= 2 and 'new ResizeObserver(half).observe($("rows"))' in code
+    assert code.count("half();") >= 2 and 'new ResizeObserver(cols2).observe($("rows"))' in code
 
 
 def test_every_surface_says_in_sight_what_the_page_is():

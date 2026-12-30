@@ -121,12 +121,17 @@ function sykRules(s) {
       "koord",
       "individuell-plan-og-koordinator",
       "Kommunen",
-      [
-        [kid, "Barnet er under 18 år", HOL, "7-2a"],
-        [s.last === false ? false : s.last, "Familien trenger flere tjenester over lang tid", HOL, "7-2a"],
-        [s.coord, "Dere ønsker det", HOL, "7-2a"],
-      ],
-      "Én barnekoordinator og én plan",
+      // Only the child's own coordinator ends at 18. The plan and a coordinator have no limit of age.
+      kid
+        ? [
+            [s.last, "Familien trenger flere tjenester over lang tid", HOL, "7-2a"],
+            [s.coord, "Dere ønsker det", HOL, "7-2a"],
+          ]
+        : [
+            [s.last, "Barnet trenger flere tjenester over lang tid", HOL, "7-1"],
+            [s.coord, "Dere ønsker det", HOL, "7-2"],
+          ],
+      kid ? "Én barnekoordinator og én plan" : "Én koordinator og én plan. Barnekoordinatoren gjelder til 18 år",
     ),
     R(
       "avlast",

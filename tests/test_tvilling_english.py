@@ -138,8 +138,9 @@ class E extends N {
   closest() { let e = this; while (e && !e.lang) e = e.parentElement; return e; }
   all(t) { return this.childNodes.flatMap((n) => (n.nodeType === 1 ? [...(n.tagName === t ? [n] : []), ...n.all(t)] : [])); }
 }
+E.prototype.replaceChildren = function (...k) { this.childNodes = []; this.append(...k); }; globalThis.Element = E;
 const html = new E("html"), body = new E("body"); html.at.lang = "en"; html.append(body);
-globalThis.document = { createElement: (t) => new E(t), getElementById: () => body.childNodes[0], documentElement: html, body };
+globalThis.document = { createElement: (t) => new E(t), getElementById: () => body.childNodes[0], addEventListener() {}, documentElement: html, body };
 globalThis.ResizeObserver = class { observe() {} };
 let seen; globalThis.MutationObserver = class { constructor(f) { seen = (n) => f([{ type: "childList", addedNodes: [n] }]); } observe() {} };
 globalThis.CanvasRenderingContext2D = class {}; globalThis.matchMedia = () => ({ matches: false }); globalThis.location = { hash: "" };
