@@ -54,6 +54,27 @@ def test_every_row_in_lovlab_with_what_ai_thinks_says_that_nobody_has_checked_it
     assert """cut(r.eff, 120) + (/KI mener/.test(r.eff) ? " Ikke validert." : "")""" in _file("strommer.js")
 
 
+def test_one_scale_of_text_sizes_in_the_style_and_in_what_is_drawn():
+    """The owner on 29 December 2026: the sizes do not match between the table, the side panels and the work surface. Six sizes, whole pixels, and the few that stand in a scaled picture."""
+    root = Path(__file__).resolve().parents[1] / "site" / "tvilling" / "src"
+    odd: dict[str, set[str]] = {}
+    for sheet in root.glob("stil-*.css"):
+        for selector, rule in re.findall(r"([^{}]*)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", sheet.read_text("utf-8"), flags=re.S)):
+            for size in re.findall(r"font-size: ([^;]+);", rule):
+                if not re.match(r"var\(--t[1-6]\)|inherit|0\b|1em", size):
+                    odd.setdefault(size, set()).add(re.sub(r"\s+", " ", selector).strip())
+    assert odd == {"9px": {"#rlv button::after"}, "9.5px": {".kbr text"}, "11.5px": {".lnb text"}, "46px": {".ppi.ok"}}
+    drawn = {size for part in root.glob("*.js") for size in re.findall(r"[ \"](\d+(?:\.\d+)?)px system-ui", part.read_text("utf-8"))}
+    assert drawn <= {"11", "12", "13", "14", "16"}, drawn
+
+
+def test_a_drawing_has_the_points_the_screen_has():
+    root = Path(__file__).resolve().parents[1] / "site" / "tvilling" / "src"
+    code = {name: (root / name).read_text("utf-8") for name in ("pyramide.js", "folk.js", "om.js")}
+    assert 'box: "device-pixel-content-box"' in code["om.js"] and "[pic.width, pic.height] = dots(pic);" in code["pyramide.js"]
+    assert "g.drawImage(c, i / DPR, j / DPR, c.width / DPR, c.height / DPR);" in code["folk.js"], "a sign stands on whole points, or the browser smooths it"
+
+
 def test_the_groups_can_be_drawn_before_anything_in_them_has_changed():
     """The first group has the number 0, and was taken for a row (issue #1295): the picture stopped at the start of the period, and the groups after it were not drawn."""
     if not shutil.which("node"):
@@ -65,7 +86,7 @@ const A = { id: "tvillingen", kinds: [["Lov", "law"], ["Forskrift", "reg"]] }, S
 const vis = [0, 0, 1].map((kind, i) => ({ id: "r" + i, kind, hits: [5], size: 1, name: "n" })), nf = String, bY = (w) => w, el = () => ({}), $ = () => ({ replaceChildren() {} }), rgba = () => "", moneyOnly = () => false,
   lit = (r) => r.hits.some((h) => h <= S.t), squares = (L) => L.map((o, i) => ({ o, x: i * 300, y: 64, w: 300, h: 300 })), toward = (k, v) => v, write = (w) => drawn.add(w), growth = () => 0, clamp = (v) => v, lines2 = (w) => [w];
 let tiles = [], labels = [], hitsX = [];
-""" + code[code.index("function drawTree() {"): code.index("\n}\n") + 3] + """
+""" + code[code.index("const cutTo = "): code.index("\n}\n") + 3] + """
 drawTree();
 console.log(JSON.stringify([...drawn]));""")
     assert done.returncode == 0, done.stderr[-700:]

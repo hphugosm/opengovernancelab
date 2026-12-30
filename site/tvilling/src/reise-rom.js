@@ -176,15 +176,16 @@ function rspr(t, s, col) {
     const q = c.getContext("2d");
     q.scale(d, d);
     if (t === "mon") {
-      const m = s / 2,
-        f = q.createRadialGradient(m * 0.7, m * 0.6, 0, m, m, m);
-      f.addColorStop(0, "#fff6c8");
-      f.addColorStop(0.45, "#ffd24a");
-      f.addColorStop(1, "#b97b0c");
-      q.fillStyle = f;
-      q.beginPath();
-      q.arc(m, m, m - 0.5, 0, 7);
-      q.fill();
+      const m = s / 2;
+      for (const [r, c] of [
+        [m - 0.5, "#a96b00"],
+        [m - 0.5 - Math.max(1 / d, m * 0.12), "#ffc93c"],
+      ]) {
+        q.fillStyle = c;
+        q.beginPath();
+        q.arc(m, m, Math.max(0.5, r), 0, 7);
+        q.fill();
+      }
       if (s > 13) {
         q.fillStyle = "#7a4e04";
         q.font = "700 " + s * 0.4 + "px Arial,Helvetica,sans-serif";
@@ -400,7 +401,7 @@ function milkyWay() {
 function r_names(D, e) {
   if (e < 0.3) return;
   rg.globalAlpha = clamp((e - 0.3) * 2, 0, 0.9);
-  rg.font = "600 14px Arial,Helvetica,sans-serif";
+  rg.font = "600 13px Arial,Helvetica,sans-serif";
   rg.textAlign = "center";
   FLOOR.forEach((w, f) => {
     if (!D.n[f]) return;
@@ -497,7 +498,7 @@ function place() {
   if (!RV.id) return r_placeOut(top, bot, nW);
   if (small() && RV.walk) return []; // on a phone the one who is followed has the room of the cards
   if (small()) {
-    const y0 = RV.lev > 2 ? bot - rh + 4 : top + (bot - top) * 0.5 + 22,
+    const y0 = RV.lev > 2 ? bot - rh + 4 : top + (bot - top) * 0.6 + 22,
       rows = Math.max(1, Math.floor((bot - y0 + 6) / (rh + 4))),
       M2 = mixT(L, rows * 2, 2);
     return M2.map((x, i) => ({ ...x, sx: 10 + nW / 2 + (i % 2) * (nW + 8), sy: y0 + rh / 2 + Math.floor(i / 2) * (rh + 4), d: 6 }));
@@ -525,13 +526,13 @@ function place() {
         a0 = Math.atan((sx - w / 2 - rW / 2) / f),
         a1 = Math.atan((sx + w / 2 - rW / 2) / f),
         m = (a0 + a1) / 2,
-        y0 = Math.max(top + 32, hallY(HA - 1.2, m)),
+        y0 = Math.max(top + 52, hallY(HA - 1.2, m)),
         y1 = Math.min(bot, hallY(0.4, m)),
         dn = Math.max(1, Math.min(7, Math.floor((y1 - y0) / 64))),
         gap = Math.min(74, (y1 - y0) / dn),
         skip = (RV.tpage?.[t] || 0) * dn,
         Z = M2.slice(skip, skip + dn);
-      RV.doors.push({ t, a0, a1, sx, y: Math.max(top, y0 - 32), all: M2.length, dn });
+      RV.doors.push({ t, a0, a1, sx, y: Math.max(top, y0 - 52), all: M2.length, dn });
       Z.forEach((x, k) => O.push({ ...x, sx, sy: y0 + gap * (k + 0.5), d: 8, bw: w - 12, g: t, side: s }));
     });
     ports(O);
@@ -823,7 +824,7 @@ function runners(now) {
 /* The ports themselves: the sign of the type and how many there are */
 function portsAt(at) {
   const B = $("rpo"),
-    d = Math.min(2, devicePixelRatio || 1),
+    d = Math.min(innerWidth < 761 ? 2 : 4, devicePixelRatio || 1),
     t = $("rtl");
   if (t.width !== Math.round(rW * d) || t.height !== Math.round(rH * d)) {
     t.width = Math.round(rW * d);
@@ -918,7 +919,7 @@ function rdraw(now) {
   if (!B || B.hidden || !rg) return;
   const dt = Math.min(0.05, (now - (RV.tick || now)) / 1000);
   RV.tick = now;
-  const d = Math.min(2, devicePixelRatio || 1),
+  const d = Math.min(innerWidth < 761 ? 2 : 4, devicePixelRatio || 1),
     q = $("rc");
   if (B.clientWidth !== rW || B.clientHeight !== rH || q.width !== Math.round(rW * d)) {
     rW = B.clientWidth;
@@ -1134,7 +1135,7 @@ function around() {
               type: "button",
               class: "rdr",
               style: "--c:" + RCOL[d.t] + ";left:" + d.sx + "px;top:" + d.y + "px",
-              title: "Vis flere",
+              title: wayN(d.t) + ". Vis flere",
               onclick: () => {
                 (RV.tpage ||= {})[d.t] = (RV.tpage[d.t] || 0) + 1;
                 if (RV.tpage[d.t] * d.dn >= d.all) RV.tpage[d.t] = 0;
@@ -1153,7 +1154,7 @@ function around() {
   why();
   const M2 = $("rmore");
   M2.hidden = RV.pages < 2;
-  M2.textContent = RV.style === "liv" && !RV.id ? "Flere hendelser" : "Flere veier";
+  M2.textContent = RV.style === "liv" && !RV.id ? "Flere hendelser (" + (RV.all.length - RV.nb.length) + ")" : "Flere veier";
   measure();
 }
 function hotN(i) {
@@ -1200,11 +1201,18 @@ function rsay() {
 /* Who chose the events. It stands in the picture on every screen, also where there is no room for the rest of the words. */
 const WHOSE = () =>
   "Digdir arbeider med " + nf(LIV.filter((e) => e.d).length) + " av hendelsene. De merket KI har KI valgt, og de er ikke validert";
+/* What a way leads to. From a law it is more than what is made under the law: also what only refers to it. */
+const wayN = (t) =>
+  RT[t][1] +
+  (RV.id?.[0] === "d" && DATA.docs[+RV.id.slice(1)][1] === 0 && ["law", "reg", "guide"].includes(t)
+    ? ": bygger på loven eller viser til den"
+    : "");
 /* The types as switches. With all on, a press on one leaves only that one. */
 function rtypes() {
   const n = new Map(RTK.map((t) => [t, 0]));
   for (const x of RV.direct || []) n.set(nodeT(x.id), n.get(nodeT(x.id)) + 1);
-  const all = RV.on.size === RTK.length;
+  const all = RV.on.size === RTK.length,
+    held = [...$("rty").children].indexOf(document.activeElement);
   $("rty").replaceChildren(
     el("button", { type: "button", "aria-pressed": all, onclick: () => setOn(new Set(RTK)) }, "Alle veier"),
     ...RTK.map((t, i) =>
@@ -1215,7 +1223,7 @@ function rtypes() {
           "aria-pressed": !all && RV.on.has(t),
           style: "--c:" + RCOL[t],
           class: n.get(t) ? "" : "far",
-          title: RT[t][1] + (n.get(t) ? "" : ": ingen rett herfra. Trykk for å hoppe forbi det som er imellom."),
+          title: n.get(t) ? wayN(t) : RT[t][1] + ": ingen rett herfra. Trykk for å hoppe forbi det som er imellom.",
           onclick: () => {
             const o = new Set(all ? [] : RV.on);
             o.has(t) ? o.delete(t) : o.add(t);
@@ -1228,6 +1236,7 @@ function rtypes() {
       ),
     ),
   );
+  if (held >= 0) ($("rty").children[held] || R0()).focus({ preventScroll: true });
 }
 function setOn(o) {
   RV.on = o;
@@ -1256,7 +1265,7 @@ function rtrail() {
     ...RLEV.map((w, i) =>
       el(
         "button",
-        { type: "button", "aria-pressed": RV.lev === i, disabled: i > 0 && !RV.id && !RV.nb.length, onclick: () => setLev(i) },
+        { type: "button", "aria-pressed": RV.lev === i, disabled: i > 0 && !RV.id && !RV.nb.length, onclick: () => levGo(i) },
         el("span", {}, w),
       ),
     ),
@@ -1302,7 +1311,7 @@ async function load(stay) {
   );
   // Going back, the node one came from is the one that is chosen
   const back = RV.came && L.findIndex((x) => x.id === RV.came);
-  if (!stay) RV.hot = 0;
+  if (!stay) RV.hot = RV.id?.[0] === "h" ? -1 : 0; // a life event has no law picked out: what one can get comes first
   around();
   if (back > 0) {
     const i = RV.nb.findIndex((x) => x.id === RV.came);
@@ -1318,7 +1327,7 @@ async function load(stay) {
   rsay();
 }
 /* Go to a node */
-function ride(id, from, back) {
+function ride(id, from, back, lev = 2) {
   const old = RV.id;
   if (id === old) return;
   if (old && !back) RV.trail.push(old);
@@ -1327,7 +1336,7 @@ function ride(id, from, back) {
   RV.page = 0;
   RV.tpage = {};
   RV.lev = Math.max(1, Math.min(RV.lev || 2, nodeT(id) === "par" ? 4 : 3));
-  if (!old) RV.lev = 2;
+  if (!old) RV.lev = lev;
   RV.acc = 0;
   RV.grow = calm ? 1 : 0.02;
   const s = from?.sx != null ? Math.sign(from.sx - rW / 2) : 0;
@@ -1373,6 +1382,11 @@ function setLev(v) {
   around();
   rtrail();
 }
+/* A step by its name. From the outside it goes straight to the one that is named. */
+const levGo = (i) => {
+  const x = RV.nb[RV.hot];
+  RV.id || !i || !x ? setLev(i) : ride(x.id, x, 0, i);
+};
 /* One step in or out. Past the text of a paragraph there is nothing more; out of a paragraph that was gone into from its law, is the law. */
 function step(dir, at) {
   const go = dir > 0 && RV.lev >= 3 && at?.closest?.("[data-go]");
@@ -1397,7 +1411,7 @@ const RKEY = {
 function r_turn(k) {
   const n = RV.nb.length;
   if (!n) return;
-  const i = RV.hot + k;
+  const i = RV.hot < 0 && k < 0 ? -1 : RV.hot + k; // -1: nothing is chosen yet
   if (i >= n || i < 0) {
     if (RV.pages > 1) {
       pageN(k);
@@ -1424,6 +1438,8 @@ function rbuild() {
   B.append(
     el("canvas", { id: "rc", "aria-hidden": "true" }),
     el("canvas", { id: "rtl", "aria-hidden": "true" }),
+    // What is opened is read first, before all the ways on from it
+    el("article", { id: "rcard", "aria-labelledby": "rh", "aria-live": "polite", hidden: true }),
     el("div", { id: "rpo", role: "group", "aria-label": "Slag av koblinger" }),
     el("div", { id: "rpp", role: "group", "aria-label": "Menneskene", hidden: true }),
     el(
@@ -1448,7 +1464,6 @@ function rbuild() {
     el("div", { id: "rwk", role: "group", "aria-label": "Følg ett menneske", hidden: true }),
     el("button", { type: "button", id: "rlb", hidden: true, onclick: () => (location.hash = "borgerreisen") }, "Alle hendelser i tabell"),
     el("div", { id: "rnb", role: "group", "aria-label": "Veier videre" }),
-    el("article", { id: "rcard", "aria-labelledby": "rh", "aria-live": "polite", hidden: true }),
     el("nav", { id: "rtr", "aria-label": "Veien du har gått" }),
     el("div", { id: "rtp" }, el("button", { type: "button", id: "rfs", onclick: () => ($("full").click(), rsay()) }, "Fullskjerm")),
     el("div", { id: "rlv", role: "group", "aria-label": "Oppløsning" }),
@@ -1579,7 +1594,7 @@ function reiseDraw() {
       rtrail();
     }
     rcardNow();
-    if (/^(vb|pic)?$/.test(document.activeElement?.id || "")) setTimeout(() => B.focus({ preventScroll: true }));
+    if (/^(vb|pic)$/.test(document.activeElement?.id || "")) setTimeout(() => B.focus({ preventScroll: true }));
     graph().then(() => {
       newClock();
       const id = sel && nodeId(sel);

@@ -107,7 +107,7 @@ function pkNode(id) {
     if (pkNow()?.ids) pkOff();
     return own.length > 1 ? pkSet(nodeN(id), own) : seeRow(own[0], 1);
   }
-  const L = new Set(id[0] === "q" ? [] : RV.direct.flatMap((x) => PKN.at.get(x.id) || []));
+  const L = new Set(id[0] === "q" && A.id === "borgerreisen" ? [] : RV.direct.flatMap((x) => PKN.at.get(x.id) || []));
   // A law or a service is not tied to an event itself, but the event leads to it
   if (id[0] === "q" && A.id === "borgerreisen") {
     // A person stands in a part of life, and the events are those that part can meet

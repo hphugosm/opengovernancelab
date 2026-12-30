@@ -149,24 +149,26 @@ function omBody(t) {
         [
           "send",
           "E-post",
-          el("a", { href: "mailto:" + OMAIL }, OMAIL),
-          el(
-            "button",
-            {
-              type: "button",
-              class: "btn",
-              onclick: async (e) => {
-                const k = e.currentTarget;
-                try {
-                  await navigator.clipboard.writeText(OMAIL);
-                  k.textContent = "Kopiert";
-                } catch {
-                  k.textContent = "Marker og kopier";
-                }
+          // The owner has given their address for the Norwegian page only, and the build takes it out of the English one (english.py)
+          OMAIL ? el("a", { href: "mailto:" + OMAIL }, OMAIL) : out("./", "The address is on the Norwegian page, under Om and Kontakt"),
+          !!OMAIL &&
+            el(
+              "button",
+              {
+                type: "button",
+                class: "btn",
+                onclick: async (e) => {
+                  const k = e.currentTarget;
+                  try {
+                    await navigator.clipboard.writeText(OMAIL);
+                    k.textContent = "Kopiert";
+                  } catch {
+                    k.textContent = "Marker og kopier";
+                  }
+                },
               },
-            },
-            "Kopier",
-          ),
+              "Kopier",
+            ),
         ],
         ["aud", "LinkedIn", out(LINKIN, "Jan Eivind Raa Danielsen")],
         ["insta", "Instagram", out("https://www.instagram.com/yazzamanz/", "@yazzamanz")],
@@ -392,7 +394,7 @@ const KAP = () => LAG.kabel?.links || [],
   kTime = () => {
     const d = new Date(LAG.kabel.t);
     return d
-      .toLocaleString("nb-NO", { timeZone: "Europe/Oslo", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })
+      .toLocaleString(LOC, { timeZone: "Europe/Oslo", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })
       .replace(" kl. ", " kl. ");
   },
   kDir = (v) => (Math.abs(v) < 1 ? "står stille" : v > 0 ? "ut av Norge" : "inn til Norge"),
@@ -567,10 +569,10 @@ function drawKabel(c, rect, now, taken) {
           : clamp(x, rect[0] + tw / 2, rect[0] + rect[2] - tw / 2);
     y = clamp(y, rect[1] + 96, rect[1] + rect[3] - 70);
     taken.push([x + sd * 46, y + 6, 56, 20]);
-    write(l.land, x, y, { al, z: 13.5, b: 1, halo: C.stage });
+    write(l.land, x, y, { al, z: 13, b: 1, halo: C.stage });
     write(z ? z.w : "Ikke i drift", x, y + 16, {
       al,
-      z: 12.5,
+      z: 12,
       b: 1,
       halo: C.stage,
       c: z && Math.abs(v) >= 1 ? (v > 0 ? "accent" : "svc") : undefined,
@@ -624,7 +626,7 @@ function kBody(l) {
     V = l.m.slice((y0 - kY0()) * 12).map((m) => (m ? m[0] - m[1] : null)),
     h0 = new Date(LAG.kabel.h0),
     hr = (i) => new Date(+h0 + i * 36e5),
-    HF = (d) => d.toLocaleString("nb-NO", { timeZone: "Europe/Oslo", weekday: "short", day: "numeric", month: "short", hour: "2-digit" }),
+    HF = (d) => d.toLocaleString(LOC, { timeZone: "Europe/Oslo", weekday: "short", day: "numeric", month: "short", hour: "2-digit" }),
     pc = Math.round((Math.abs(l.now) / l.cap[l.now > 0 ? 0 : 1]) * 100),
     leg = () => el("p", { class: "klg" }, el("i", { class: "ut" }), "Ut av Norge", el("i", { class: "inn" }), "Inn til Norge");
   return [
@@ -649,9 +651,7 @@ function kBody(l) {
       l.h,
       "Flyten hver time de siste sju døgnene",
       (i) =>
-        hr(i).getUTCHours() === 23 && i > 4 && i < 160
-          ? hr(i + 1).toLocaleString("nb-NO", { timeZone: "Europe/Oslo", weekday: "short" })
-          : "",
+        hr(i).getUTCHours() === 23 && i > 4 && i < 160 ? hr(i + 1).toLocaleString(LOC, { timeZone: "Europe/Oslo", weekday: "short" }) : "",
       (i, v) => HF(hr(i)) + ": " + nf(Math.abs(v)) + " MW" + (v > 0 ? " ut" : v < 0 ? " inn" : ""),
     ),
     leg(),
@@ -690,7 +690,7 @@ function kBody(l) {
               y +
                 (LAG.kabel.since?.startsWith(y + "-") ? ", fra " + say(num(LAG.kabel.since)).replace(" " + y, "") : "") +
                 (y === new Date(LAG.kabel.t).getFullYear()
-                  ? ", til " + new Date(LAG.kabel.t).toLocaleDateString("nb-NO", { timeZone: "Europe/Oslo", day: "numeric", month: "long" })
+                  ? ", til " + new Date(LAG.kabel.t).toLocaleDateString(LOC, { timeZone: "Europe/Oslo", day: "numeric", month: "long" })
                   : "") +
                 kHole(l, y),
             ),
@@ -828,7 +828,7 @@ const kLeg = () => {
     w = !LAG.kabel?.t
       ? ""
       : kNow()
-        ? d.toLocaleString("nb-NO", { timeZone: "Europe/Oslo", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+        ? d.toLocaleString(LOC, { timeZone: "Europe/Oslo", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
         : ((m) => M[m % 12] + " " + (kY0() + Math.floor(m / 12)))(kMon());
   return [
     [C.accent, "Strøm ut, " + w],
@@ -849,29 +849,15 @@ function setDay() {
   b.setAttribute("aria-label", b.title);
 }
 (async () => {
-  const sixFile = fetch("six.json").then((r) => r.json());
-  sixFile.catch(() => {});
-  const aboutFile = fetch("om.json")
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null);
-  const komFile = fetch("kom.json").then((r) => r.json()),
-    orgFile = fetch("org.json").then((r) => r.json());
-  komFile.catch(() => {});
-  orgFile.catch(() => {});
+  let lost = false; // a file that did not come: what depends on it is missing, and the reader is told
+  const gone = (e) => ((lost ||= !e?.answered), null); // one the build has not made is told of elsewhere (om.json)
+  const sixFile = askFile("six.json"),
+    aboutFile = askFile("om.json").catch(gone),
+    komFile = askFile("kom.json"),
+    orgFile = askFile("org.json");
+  for (const f of [sixFile, komFile, orgFile]) f.catch(() => {}); // each is waited for below, where a file that did not come is told of
   try {
-    const r = await fetch("data.json");
-    if (!r.ok) throw 0;
-    const rd = r.body.getReader(),
-      p = [];
-    let n = 0;
-    for (;;) {
-      const { done, value } = await rd.read();
-      if (done) break;
-      p.push(value);
-      n += value.length;
-      $("lt").textContent = "Henter dataene … " + nf(n / 1e6, 1) + " MB";
-    }
-    DATA = JSON.parse(await new Blob(p).text());
+    DATA = await askFile("data.json", (n) => ($("lt").textContent = "Henter dataene … " + nf(n / 1e6, 1) + " MB"));
   } catch {
     $("lt").textContent = "Dataene kom ikke fram. Last siden på nytt.";
     $("app").style.display = "none"; // nothing in it works, so nothing in it can be reached by the keyboard either
@@ -884,13 +870,14 @@ function setDay() {
   DEP = DATA.dep;
   CLOCK.money = DATA.money.years.map(String);
   [QS, GMAP, ASET, ASRT].forEach(fillYears);
-  let lost = false; // a file that did not come: what depends on it is missing, and the reader is told
   U = surfaces().filter((u) => u.id !== "administrasjon");
   U.push(kommuneSurface());
   try {
     await loadOil();
     oilSurface();
-  } catch {}
+  } catch (e) {
+    gone(e);
+  }
   try {
     SIX = await sixFile;
     await readSol();
@@ -934,7 +921,7 @@ function setDay() {
           type: "button",
           "data-u": w,
           onclick: (e) => {
-            if (e.currentTarget.hasAttribute("aria-current") && FG[w]) return navPop(e.currentTarget);
+            if (e.currentTarget.hasAttribute("aria-current") && FG[w] && !IMPS.includes(partOf(A.id))) return navPop(e.currentTarget);
             if (w === "Forvaltningen" && depOne()) {
               location.hash = depOne().id;
               return;
@@ -962,6 +949,7 @@ function setDay() {
         ico("info", 17),
         el("span", {}, "Om"),
       ),
+      langLink(),
       el("button", {
         type: "button",
         id: "dn",
@@ -973,14 +961,20 @@ function setDay() {
       }),
     ),
   );
+  $("betam").onclick = () => omOpen();
   setDay();
   HOME = KS.rows.some((r) => r.id === store.home) ? store.home : "";
   if (store.tid) openTime(true);
   $("app").classList.remove("norail");
   paint();
-  fit.observe(pic);
-  fit.observe(ln);
-  await route();
+  for (const c of [pic, ln])
+    try {
+      fit.observe(c, { box: "device-pixel-content-box" });
+    } catch {
+      fit.observe(c); // Safari does not have it
+    }
+  // A part of the page is a script, and may be left without an answer too: the surface is shown, and says itself what it waits for
+  await Promise.race([route(), new Promise((r) => setTimeout(() => r((lost = true)), 2 * GIVEUP))]);
   $("load").remove();
   if (lost) toast("Noe av innholdet kom ikke fram. Last siden på nytt.");
   addEventListener("hashchange", route);

@@ -376,7 +376,7 @@ def test_an_om_json_that_does_not_say_what_was_read_is_a_fault(tmp_path: Path):
 # Where a file may be opened without ``Source.read``, how many times, and what is read there. One more is a line to look at, and to add here when it reads no words of ``data/``.
 OPENED = {"common.py": 3,  # ``read``, ``each``, and ``days_read``, which lets only days out
           "marks.py": 2,  # looks for the marks
-          "check.py": 4,  # what is written, how many laws there are, and which files each document says it has
+          "check.py": 5,  # what is written, how many laws there are, which files each document says it has, and the weights in the page
           "pack.py": 2,  # the pack, whose marks are in pack.json
           "texts.py": 2}  # the pages of the demos
 

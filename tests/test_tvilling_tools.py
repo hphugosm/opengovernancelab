@@ -103,7 +103,7 @@ def _duty_page(case: str) -> object:
     if not shutil.which("node"):
         pytest.skip("no node")
     part = lambda name, start, end: (lambda t: t[t.index(start): t.index(end)])((SRC / name).read_text("utf-8"))  # noqa: E731
-    program = ("const el = (t, a = {}, ...k) => ({ t, k: k.flat(3) }), kiWords = () => 'KIW';\nconst " + part("grunn.js", "nf = (n, d = 0) =>", "calm =").rstrip().rstrip(",") + ";\n"
+    program = ("const EN = false, LOC = 'nb-NO', el = (t, a = {}, ...k) => ({ t, k: k.flat(3) }), kiWords = () => 'KIW';\nconst " + part("grunn.js", "nf = (n, d = 0) =>", "calm =").rstrip().rstrip(",") + ";\n"
                + part("grunn.js", "const T0 =", "// \"Today\"") + part("forslag.js", "const madeBy =", "/* ---- What to look at first")
                + part("temaer.js", "const dutyAI =", "const aspOf =") + part("sporsmal.js", "const abtParts =", "function qRail()") + case)
     done = run_node(program, timeout=30)
