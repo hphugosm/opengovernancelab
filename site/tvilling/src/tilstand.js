@@ -384,6 +384,7 @@ function open(id, clean) {
     $("lead").replaceChildren(
       kib("KI har lest budsjettet, tallene og rapportene fra Riksrevisjonen og skrevet dette.", A.when),
       el("span", {}, A.lead),
+      restsOn(A.leadOn),
       A.dept?.m
         ? el(
             "button",

@@ -139,7 +139,8 @@ def splits_not_whole(dist: Path) -> list[str]:
 
     A whole file that is not in the folder has no parts either: the build had no such rows."""
     wrong: list[str] = []
-    for whole, (folder, _, _) in splits.SPLIT.items():
+    for whole, split in splits.SPLIT.items():
+        folder = split.folder
         index = folder + splits.INDEX
         if not (dist / whole).is_file():
             if (dist / folder).exists():
@@ -156,8 +157,11 @@ def splits_not_whole(dist: Path) -> list[str]:
         wrong += [f"{name} is in the folder, and {index} does not name it" for name in sorted(there - named)]
         wrong += [f"{part['file']} is {part['bytes']} bytes; the limit for a part is {splits.PART_BYTES}"
                   for part in said["parts"] if part["bytes"] > splits.PART_BYTES and part["rows"] != 1]   # a single larger row has a part alone
-        if not splits.same_rows(json.loads((dist / whole).read_text("utf-8")), rows):
+        value = json.loads((dist / whole).read_text("utf-8"))
+        if not splits.same_rows(splits.rows_of(whole, value), rows):
             wrong.append(f"the parts of {whole} do not hold its rows, row for row")
+        if split.rows_in and said.get("rest") != {k: v for k, v in value.items() if k != split.rows_in}:
+            wrong.append(f"{index} does not have what {whole} has beside its rows")
     return wrong
 
 

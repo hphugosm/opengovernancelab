@@ -6,6 +6,7 @@ import hashlib
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -14,7 +15,7 @@ sys.path.insert(0, str(ROOT / "core" / "publish"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from ogl_publish import outsidelinks, splits  # noqa: E402
-from ogl_publish.privacy import ADDRESSES, place_of  # noqa: E402
+from ogl_publish.privacy import ADDRESSES, NAMED, place_of  # noqa: E402
 
 import check_export  # noqa: E402
 
@@ -27,12 +28,12 @@ def fault(n: int, responsible: list[str], words: int = 20) -> dict:
             "generated_by": "a model", "checked_by": None, "written_on": "2026-12-25", "basis": "text_shows", "state": "open"}
 
 
-def write(folder: Path, whole: str, rows: list[dict]) -> None:
+def write(folder: Path, whole: str, rows: Any) -> None:
     """What the export writes: the whole file as before, and the parts with their index."""
     (folder / whole).parent.mkdir(parents=True, exist_ok=True)
     (folder / whole).write_text(json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")), "utf-8")
     index, texts = splits.in_parts(whole, rows, SOURCES)
-    for name, text in {**texts, splits.SPLIT[whole][0] + splits.INDEX: json.dumps(index)}.items():
+    for name, text in {**texts, splits.SPLIT[whole].folder + splits.INDEX: json.dumps(index)}.items():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_text(text, "utf-8")
 
@@ -76,9 +77,10 @@ def test_the_outdated_references_are_split_by_the_kind_of_document():
 
 
 def test_the_parts_are_checked_for_privacy_as_the_whole_file_and_their_links_are_not_counted_twice():
-    for whole, (folder, _, _) in splits.SPLIT.items():
+    for whole, (folder, *_) in splits.SPLIT.items():
         assert place_of(folder + "justis-og-beredskapsdepartementet.json") == place_of(folder + splits.INDEX) == folder + "*.json"
-        assert ADDRESSES[folder + "*.json"] == ADDRESSES[whole]
+        assert ADDRESSES.get(folder + "*.json") == ADDRESSES.get(whole)
+        assert {f for (place, f) in NAMED if place == folder + "*.json"} == {f for (place, f) in NAMED if place == whole}
         assert folder in outsidelinks.SAID_ELSEWHERE
 
 
@@ -102,3 +104,27 @@ def test_an_index_cannot_send_the_reader_outside_its_folder():
     index = {"whole": "data/rule_faults.json", "rows": 0, "parts": [{"file": "data/rule_faults/../build.json", "group": "x", "rows": 0, "bytes": 0, "sha256": ""}]}
     with pytest.raises(ValueError, match="is not a part"):
         splits.joined(index, lambda name: b"")
+
+
+def test_a_whole_file_that_is_an_object_keeps_the_rest_in_the_index(tmp_path: Path):
+    rows = [{"section_id": f"section:{n}", "kind": "law" if n % 4 == 0 else "forskrift"} for n in range(9)]
+    whole = {"totals": {"sections": 9, "laws": {"sections": 3}}, "rows": rows}
+    index, texts = splits.in_parts("data/changed_sections.json", whole, SOURCES)
+    assert [(p["file"], p["rows"]) for p in index["parts"]] == [("data/changed_sections/lover.json", 3), ("data/changed_sections/forskrifter.json", 6)]
+    assert index["rows_in"] == "rows" and index["rest"] == {"totals": whole["totals"]}
+    assert {**index["rest"], "rows": [r for t in texts.values() for r in json.loads(t)["rows"]]}["totals"] == whole["totals"]
+    write(tmp_path, "data/changed_sections.json", whole)
+    assert check_export.splits_not_whole(tmp_path) == []
+    said = json.loads((tmp_path / "data/changed_sections/index.json").read_text("utf-8"))
+    (tmp_path / "data/changed_sections/index.json").write_text(json.dumps({**said, "rest": {"totals": {}}}), "utf-8")
+    assert check_export.splits_not_whole(tmp_path) == ["data/changed_sections/index.json does not have what data/changed_sections.json has beside its rows"]
+
+
+def test_service_types_by_level_and_more_duties_by_the_kind_of_document():
+    types = [{"id": f"service_type:{n}", "level": ["kommune", "stat", "kommune og fylkeskommune"][n % 3]} for n in range(6)]
+    index, _ = splits.in_parts("data/service_types.json", types, SOURCES)
+    assert [(p["file"], p["group"], p["rows"]) for p in index["parts"]] == [("data/service_types/kommune.json", "kommune", 2), ("data/service_types/stat.json", "stat", 2),
+                                                                           ("data/service_types/kommune-og-fylkeskommune.json", "kommune og fylkeskommune", 2)]
+    duties = [{"id": "a", "document_id": "law:2018-06-22-83"}, {"id": "b", "document_id": "forskrift:2006-12-15-1506"}, {"id": "c", "document_id": None}]
+    index, _ = splits.in_parts("data/more_duties.json", duties, SOURCES)
+    assert [(p["file"], p["rows"]) for p in index["parts"]] == [("data/more_duties/lover.json", 1), ("data/more_duties/forskrifter.json", 1), ("data/more_duties/uten-gruppe.json", 1)]
