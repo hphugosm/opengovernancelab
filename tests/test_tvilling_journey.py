@@ -175,11 +175,16 @@ def test_what_most_must_send_in_is_of_each_event_and_not_of_every_event():
     """Issue #1392: AAP was usual for long illness, and so it was counted for every adult in psychiatric care as well. The yearly count now takes only the event's own marks."""
     program = _events() + "const WD = { tj: {} }, RG = { slug: new Map() }, bodiesOf = () => [];\n" + _part("liv-byrde.js", "const /* The middle time", "  /* The time so many forms").rstrip().rstrip(",") + """;
 const at = (id) => LIV.findIndex((e) => e.at === id);
-console.log(JSON.stringify([...["psykisk-helse-og-rus", "langvarig-sykdom"].map((id) => [LIV[at(id)].u, burden(at(id), 1).forms]), [...MOST]]));"""
-    (psyk, psyk_forms), (ill, _), most = _run(program)
+console.log(JSON.stringify([...["psykisk-helse-og-rus", "langvarig-sykdom"].map((id) => [LIV[at(id)].us, burden(at(id), 1).forms]), [...MOST],
+  Object.fromEntries(LIV.map((e) => [e.at, e.u ?? null])), Object.fromEntries(Object.entries(EVD).map(([at, [, more]]) => [at, more?.u ?? null]))]));"""
+    (psyk, psyk_forms), (ill, _), most, words, own = _run(program)
     aap = "stat-arbeidsavklaringspenger-aap"
     assert aap in ill and aap in most and aap not in psyk, "usual for long illness, and not for every adult in psychiatric care"
     assert 0 < psyk_forms <= len(psyk)
+    # QA on #1415: the words after an event's figure (u, from EVD) stay as they were, and are never the list of services
+    assert words == {at: own[at] for at in words}, "every event keeps the words the page gives it"
+    assert len([w for w in words.values() if w]) >= 14 and all(w is None or isinstance(w, str) for w in words.values())
+    assert words["psykisk-helse-og-rus"] == "pasienter i psykisk helsevern"
 
 
 def test_a_yearly_count_of_what_most_do_is_never_called_the_most():

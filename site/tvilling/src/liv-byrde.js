@@ -37,7 +37,7 @@ const /* The middle time of a form in Oppgaveregisteret. It is for businesses, a
   burden = (i, most) => {
     const key = i + (most ? "m" : "");
     if (BUR.has(key)) return BUR.get(key);
-    const S2 = LIV[i].s.filter((s) => !most || LIV[i].u.includes(s)),
+    const S2 = LIV[i].s.filter((s) => !most || LIV[i].us.includes(s)),
       L = loadOf(S2, hostOf),
       co = Math.max(0, (most ? new Set(S2.map(hostOf)).size : bodiesOf(evFlow(i)).length) - 1),
       b = { ...L, co, sum: L.forms + co + L.again + L.twice };
