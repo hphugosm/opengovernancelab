@@ -436,6 +436,22 @@ def test_the_ministrys_row_in_the_twin_carries_the_source_of_each_decision(serve
     assert [k[4] for k in row["k"]] == [[["Riksrevisjonen", "Prøve", "https://example.no/rapport"]]]
 
 
+def test_every_sentence_at_the_top_of_a_ministrys_page_has_what_it_rests_on_in_words():
+    """Issue #1367: «Det blir færre elever» stood without how many, and without whose count it is."""
+    from ogl_publish.ministrybrief import grounds
+    from ogl_publish.tvilling.lists import _grounds
+
+    for b in shown_briefs():
+        for said in (b["headline"], *(d["why"] for d in b["decisions"])):
+            assert len(grounds(said, b)) == len(said["facts"]) > 0 and all(row[3] for row in grounds(said, b)), (b["ministry"], said["text"])
+    said = {"facts": ["tall", "borte", "rr"]}
+    held = {"facts": [{"id": "rr", "statement": "Riksrevisjonen fant det.", "publisher": "Riksrevisjonen", "title": "Dokument 3:1", "url": "https://www.stortinget.no/rr"},
+                      {"id": "tall", "statement": "Elever: 621\u00a0708 i 2025.", "publisher": "Forvaltningstvilling Norge", "title": "Regnestykke", "url": f"#departementer/{HOD}/brukere"}]}
+    assert _grounds(said, held) == [["Elever: 621 708 i 2025.", "Forvaltningstvilling Norge", "Regnestykke", f"https://forvaltningstvilling.no/#departementer/{HOD}/brukere"],
+                                    ["Riksrevisjonen fant det.", "Riksrevisjonen", "Dokument 3:1", "https://www.stortinget.no/rr"]]
+    assert _grounds(None, held) == []
+
+
 def test_a_figure_of_the_build_comes_after_an_outside_source_and_its_link_is_a_whole_address():
     """Issue #1312: the order decides the link, and the portal's own «#departementer/…» must open the portal, not /tvilling/."""
     from ogl_publish.tvilling.lists import _on_the_web
