@@ -716,7 +716,8 @@ function sixSurfaces() {
           name: () => q[0],
           fact: () => "Når det må avgjøres: " + q[1].charAt(0).toLowerCase() + q[1].slice(1) + ".",
           // The source the suggestion's own facts rest on (issue #1312), never just the ministry's newest report.
-          src: q[4][0] ? [(q[4][0][1].startsWith(q[4][0][0]) ? "" : q[4][0][0] + ": ") + q[4][0][1], q[4][0][2]] : null,
+          // Data from before #1348 has no fifth item: then there is no link, and the page does not stop.
+          src: q[4]?.[0] ? [(q[4][0][1].startsWith(q[4][0][0]) ? "" : q[4][0][0] + ": ") + q[4][0][1], q[4][0][2]] : null,
           read: q[2],
           alts: q[3],
         })),
@@ -1174,6 +1175,16 @@ function drawX() {
   xMoves = false;
   hitsX = [];
   const m = A.views[S.view][1];
+  try {
+    drawOne(m);
+  } catch (e) {
+    // A picture whose figures did not come says so, and the page goes on (issue #1316)
+    if (drawX.bad !== m) console.error(e);
+    drawX.bad = m;
+    $("say").replaceChildren(el("b", {}, "Bildet kunne ikke tegnes"), "Tallene det trenger, kom ikke fram. Velg et annet bilde i menyen.");
+  }
+}
+function drawOne(m) {
   m === "tree"
     ? drawTree()
     : m === "lines"

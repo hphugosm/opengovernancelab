@@ -260,7 +260,7 @@ function surfaces() {
     hits: [...new Set(s[3].flatMap((i) => hits[i]))].sort((a, b) => a - b),
     color: LC[s[2]],
     size: s[3].length,
-    links: [P + "service-types/" + s[4]],
+    links: [P + "service-type/" + encodeURIComponent("service_type:" + s[4])],
     ai: 1,
   }));
   svRows.forEach((r) => (r.changed = r.hits.filter((h) => h <= TODAY).pop() ?? null));
