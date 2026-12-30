@@ -15,7 +15,7 @@ import hashlib
 import json
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import Any
+from typing import Any, NamedTuple
 
 PART_BYTES = 500_000
 INDEX = "index.json"
@@ -31,18 +31,44 @@ def _first_body(row: Mapping[str, Any]) -> str | None:
     return row["responsible"][0] if row.get("responsible") else None
 
 
+_KINDS = {"law": "lover", "forskrift": "forskrifter"}
+
+
 def _kind_of_document(row: Mapping[str, Any]) -> str | None:
-    return {"law": "lover", "forskrift": "forskrifter"}.get(row.get("document_kind") or "", row.get("document_kind"))
+    return _KINDS.get(row.get("document_kind") or "", row.get("document_kind"))
 
 
-# The whole file, the folder of its parts, what makes a group, and how the index says it.
-SPLIT: dict[str, tuple[str, Callable[[Mapping[str, Any]], str | None], str]] = {
-    "data/rule_faults.json": ("data/rule_faults/", _first_body,
-                              "the first body in responsible: a row that names more than one body stands in the part of the first only"),
-    "data/outdated_references.json": ("data/outdated_references/", _kind_of_document,
-                                      "the kind of the document the reference stands in: lover (laws) or forskrifter (regulations)"),
+def _kind(row: Mapping[str, Any]) -> str | None:
+    return _KINDS.get(row.get("kind") or "", row.get("kind"))
+
+
+def _kind_of_id(row: Mapping[str, Any]) -> str | None:
+    """lover or forskrifter, from the document's id (``law:…``, ``forskrift:…``)."""
+    kind = (row.get("document_id") or "").partition(":")[0]
+    return _KINDS.get(kind, kind or None)
+
+
+def _level(row: Mapping[str, Any]) -> str | None:
+    return row.get("level")
+
+
+class Split(NamedTuple):
+    folder: str                                          # where the parts and index.json stand
+    group_of: Callable[[Mapping[str, Any]], str | None]  # what makes a group
+    split_by: str                                        # the same, in words, for the index
+    rows_in: str | None = None                           # for a whole file that is an object: the field that holds the rows; the rest stands in the index
+
+
+SPLIT: dict[str, Split] = {
+    "data/rule_faults.json": Split("data/rule_faults/", _first_body,
+                                   "the first body in responsible: a row that names more than one body stands in the part of the first only"),
+    "data/outdated_references.json": Split("data/outdated_references/", _kind_of_document,
+                                           "the kind of the document the reference stands in: lover (laws) or forskrifter (regulations)"),
+    "data/changed_sections.json": Split("data/changed_sections/", _kind, "the kind of the document the section stands in: lover (laws) or forskrifter (regulations)", "rows"),
+    "data/service_types.json": Split("data/service_types/", _level, "level: who gives the service (kommune, fylkeskommune, kommune og fylkeskommune, stat)"),
+    "data/more_duties.json": Split("data/more_duties/", _kind_of_id, "the kind of the document the section stands in, from document_id: lover (laws) or forskrifter (regulations)"),
 }
-FOLDERS = tuple(folder for folder, _, _ in SPLIT.values())
+FOLDERS = tuple(split.folder for split in SPLIT.values())
 NO_GROUP = "uten-gruppe"  # a row the group cannot be read from; none is guessed
 
 
@@ -50,11 +76,19 @@ def _text(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
-def in_parts(whole: str, rows: Sequence[Mapping[str, Any]], sources: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], dict[str, str]]:
-    """What ``index.json`` says, and the text of each part by its name, for the rows of ``whole``, which is one of ``SPLIT``.
+def rows_of(whole: str, value: Any) -> list[Any]:
+    """The rows of what stands in ``whole``."""
+    rows_in = SPLIT[whole].rows_in
+    return value[rows_in] if rows_in else value
 
-    The parts follow the order in which their groups first stand in the whole file. Two groups with the same file name are a ValueError."""
-    folder, group_of, split_by = SPLIT[whole]
+
+def in_parts(whole: str, value: Any, sources: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], dict[str, str]]:
+    """What ``index.json`` says, and the text of each part by its name, for ``value``, what stands in ``whole``, which is one of ``SPLIT``.
+
+    The parts follow the order in which their groups first stand in the whole file. Two groups with the same file name are a ValueError.
+    When the whole file is an object, what it has beside its rows stands in the index as ``rest``."""
+    folder, group_of, split_by, rows_in = SPLIT[whole]
+    rows: Sequence[Mapping[str, Any]] = rows_of(whole, value)
     groups: dict[str | None, list[Mapping[str, Any]]] = {}
     for row in rows:
         groups.setdefault(group_of(row), []).append(row)
@@ -73,7 +107,8 @@ def in_parts(whole: str, rows: Sequence[Mapping[str, Any]], sources: Sequence[Ma
             data = text.encode("utf-8")
             texts[name] = text
             listed.append({"file": name, "group": group, "part": number, "rows": len(part), "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
-    index = {"whole": whole, "rows": len(rows), "split_by": split_by, "part_bytes": PART_BYTES, "sources": list(sources), "parts": listed}
+    index = {"whole": whole, "rows": len(rows), "split_by": split_by, "part_bytes": PART_BYTES, "sources": list(sources), "parts": listed,
+             **({"rows_in": rows_in, "rest": {k: v for k, v in value.items() if k != rows_in}} if rows_in else {})}
     return index, texts
 
 
@@ -96,7 +131,7 @@ def _cut(members: list[Mapping[str, Any]], group: str | None, whole: str, source
 def joined(index: Mapping[str, Any], read: Callable[[str], bytes]) -> list[Any]:
     """The rows of every part the index names, in its order. A part that is not the one the index names is a ValueError."""
     rows: list[Any] = []
-    folder = SPLIT[index["whole"]][0]
+    folder = SPLIT[index["whole"]].folder
     for said in index["parts"]:
         if not said["file"].startswith(folder) or "/" in said["file"].removeprefix(folder):
             raise ValueError(f"{said['file']!r} is not a part of {index['whole']}")
