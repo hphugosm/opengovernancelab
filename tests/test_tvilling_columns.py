@@ -90,9 +90,8 @@ YEARS = {
         '" årsverk i stat, fylker og kommuner i 2025. All administrasjon koster "',
         # where the occupations are from, and which years
         '"SSB tabell 11418 og 09174, 2023–2025. Kronene per yrke er vårt regnestykke: lønnskostnaden i staten og i kommunene er delt på yrkene etter årsverk og gjennomsnittslønn. SSB holder tilbake små yrker, så årsverkene er litt for få. SSB merker de siste årene i 09174 som foreløpige. KI har sortert yrkene i grupper."',
-        # when AI wrote it, and the name of a source with its address
-        '"29. desember 2026"', '"Statsbudsjettet 2027"',
-        '"https://www.stortinget.no/no/Saker-og-publikasjoner/Vedtak/Vedtak/Sak/?did=40037588&p=200447"',
+        # when AI wrote it (each ministry's decision in Stortinget comes from the data: issue #1310)
+        '"29. desember 2026"',
     },
     # Statistics Norway's population: registered in 2026, projected after it
     "temaer.js": {
