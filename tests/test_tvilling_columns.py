@@ -257,6 +257,27 @@ console.log(JSON.stringify([kommuneAnchor(r, names).slice(0, 3), unitOf(r, {}).n
     assert json.loads(done.stdout) == [["Røros", 315384, 6941590], "Røros", "Sør-Varanger"]
 
 
+def test_local_regulation_titles_use_the_first_name_in_both_languages():
+    """The title in lok-56.json stays in Norwegian when the page is translated."""
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    from ogl_publish import english
+
+    translate = english.change(SRC.parent)
+    for change in (lambda _, text: text, translate):
+        names = change("kart.js", (SRC / "kart.js").read_text("utf-8"))
+        desk = change("samme-tid.js", (SRC / "samme-tid.js").read_text("utf-8"))
+        first = names[names.index("function firstKommuneName("): names.index("function kommuneAnchor(")]
+        title = desk[desk.index("function localRegulationTitle("): desk.index("async function buildMin(")]
+        # LTII/forskrift/2006-05-11-559 and the names in data/kommune_spending.json.
+        done = run_node(first + title + """
+const law = "Forskrift om hundehold, Porsanger kommune, Finnmark.";
+console.log(JSON.stringify([localRegulationTitle(law, "Porsanger - Porsángu - Porsanki"),
+                            localRegulationTitle(law, "Hammerfest - Hámmerfeasta")]));""", timeout=30)
+        assert done.returncode == 0, done.stderr[-800:]
+        assert json.loads(done.stdout) == ["Forskrift om hundehold", "Forskrift om hundehold, Porsanger kommune, Finnmark."]
+
+
 def test_saved_kommune_filters_keep_the_first_name_for_a_group_of_kommuner():
     several = _code("kart-filter.js")
     assert "names = C.map((c) => firstKommuneName(komName(c)));" in several

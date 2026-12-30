@@ -8,6 +8,12 @@ const sinceOf = (w, share) => {
   if (a == null || b == null) return null;
   return share ? b - a : a > 0 ? (b / a - 1) * 100 : null;
 };
+// Local regulations use the Norwegian suffix even on the English page.
+function localRegulationTitle(title, name) {
+  const place = ", " + firstKommuneName(name),
+    at = title.lastIndexOf(place);
+  return at >= 0 && title.startsWith(" kommune", at + place.length) ? title.slice(0, at) : title;
+}
 async function buildMin(c) {
   const M = await getKm(c);
   if (!KLINK)
@@ -101,11 +107,10 @@ async function buildMin(c) {
       dep: r.dep,
     });
   });
-  const localSuffix = ", " + firstKommuneName(nm) + " kommune";
   L.forEach((l, j) => {
     const ds = l[3].map((b) => docOf(b[0])).filter((d) => d != null),
       tm = [...new Set(ds.flatMap((d) => byD.get(d) || []))];
-    row("a-l-" + l[2], 2, l[0].split(localSuffix, 1)[0], {
+    row("a-l-" + l[2], 2, localRegulationTitle(l[0], nm), {
       temas: tm.length ? tm : ["Annet"],
       day: num(l[1]),
       on: [...new Set(l[3].map((b) => b[2]))].join(", ") || "–",
