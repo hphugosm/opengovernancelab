@@ -745,7 +745,7 @@ async function putMany(C) {
   if (i >= 0) U[i] = s;
   else U.push(s);
   minAt = k;
-  NAV.find((n) => n[0] === "Kommune")[1].splice(0, 9, "min", "kommune");
+  NAV.find((n) => n[0] === "Kommune")[1].splice(0, 9, ...KOMN("min", "kommune"));
   minName();
 }
 function minName() {
