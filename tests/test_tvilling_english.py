@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from ogl_publish import english, portal
+from ogl_publish import english, portal, privacy
 
 SITE = Path(__file__).resolve().parents[1] / "site" / "tvilling"
 NODE = shutil.which("node")
@@ -175,3 +175,17 @@ def test_every_place_that_shows_a_law_says_which_language_it_is_in():
         assert not re.search(r'el\("(?:blockquote|q|del|ins)", \{\}, (?!start3)', text), f"a quote without its language in {name}"
         assert not re.search(r'el\("(?:p|h3|h4|b|li)", \{\}, (?:L\.t\b|[FL]\.c\[|s\[[126]\])', text), f"a text of a law without its language in {name}"
     assert "ASIS.has(t) &&" in (SITE / "src" / "grunn.js").read_text("utf-8") and "ASIS.add(n2)" in code["reise.js"], "nor is it changed in the pictures"
+
+
+def test_both_pages_pass_the_privacy_check_of_the_export(tmp_path):
+    """The owner has let their address stand on the Norwegian page only. It stood on the English one too, and no build could be published (29 December 2026)."""
+    folder, [own] = tmp_path / "tvilling", privacy.OWN_ADDRESS.values()
+    for name, change in (("index.html", None), ("en.html", english.change(SITE))):
+        page, later = portal.split(SITE / "src", change)
+        for file, text in {name: page, **later}.items():
+            (folder / file).parent.mkdir(parents=True, exist_ok=True)
+            (folder / file).write_text(text, "utf-8")
+    assert privacy.folder_faults(tmp_path) == []
+    assert own in (folder / "index.html").read_text("utf-8")
+    english_page = (folder / "en.html").read_text("utf-8")
+    assert own not in english_page and "The address is on the Norwegian page, under Om and Kontakt" in english_page
