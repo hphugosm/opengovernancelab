@@ -343,9 +343,9 @@ function addAlts() {
         },
         {
           id: "gamle",
-          name: (L2) => nf(L2.length) + (L2.length === 1 ? " forskrift" : " forskrifter") + " er ikke endret på 30 år",
-          rows: (r) => r.kind === 1 && unchanged30(r),
-          fact: (L2) => nf(L2.length) + " forskrifter i utvalget ble laget eller sist endret før " + iso(OLD).slice(0, 4) + NODAY,
+          name: (L2) => oldName(L2.length),
+          rows: isOld,
+          fact: (L2) => oldFact(L2.length),
           read: "Noen kan være fullført eller ute av bruk. Det vet vi ikke.",
           ask: "Spør departementet hvilke som fortsatt trengs.",
         },
