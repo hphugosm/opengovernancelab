@@ -633,6 +633,19 @@ td .kib {
 #rail > * {
   flex: none;
 }
+#rail #dfa h3 {
+  font-size: var(--t4);
+  margin: 14px 0 6px;
+}
+#rail #dfa ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--t3);
+  line-height: 1.4;
+}
+#rail #dfa li {
+  margin: 0 0 6px;
+}
 .arr #rail #act {
   border-color: var(--accent);
   animation: arr 1.2s ease-out 1;
