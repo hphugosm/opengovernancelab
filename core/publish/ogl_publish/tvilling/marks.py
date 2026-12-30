@@ -29,6 +29,7 @@ PLACES: dict[tuple[str, str], tuple[str, ...]] = {
     ("coming_changes.json", "/rows[]/text"): NOT_COPIED,
     ("doc/", "/section_comments/*[]"): WITH_ITS_MARK,
     ("eu_changes.json", "/acts[]"): ("data.json eu",),
+    ("eu_changes.json", "/acts[]/norwegian_title"): ("data.json eu",),  # the Norwegian working title, AI's (issue #1366)
     ("form_links.json", "[]/repeal"): NOT_COPIED,
     ("kommune/", "/brief"): NOT_COPIED,
     ("kommune/", "/outlook[]/ties[]"): ("km.json o",),
@@ -37,7 +38,7 @@ PLACES: dict[tuple[str, str], tuple[str, ...]] = {
     ("kostra_functions.json", "/functions[]/service_types[]"): NOT_COPIED,
     ("lab_cases.json", "[]"): ("six.json lab",),
     ("lab_cases.json", "[]/laws[]"): ("six.json lab.laws",),
-    ("legal_sources/", "/circular_requirements/circulars/*"): WITH_ITS_MARK,
+    ("legal_sources/", "/circular_requirements/circulars/*"): ("krav.json cs",),
     ("legal_sources/", "/circular_requirements/sections/*[]/later_reading"): WITH_ITS_MARK,
     ("legal_sources/", "/circular_requirements_by_section[]"): NOT_COPIED,
     ("legal_sources/", "/court_decisions/*[]"): NOT_COPIED,
@@ -48,7 +49,7 @@ PLACES: dict[tuple[str, str], tuple[str, ...]] = {
     ("life_events.json", "[]/services[]"): ("liv.json e.s",),
     ("ministry/", "/brief"): ("six.json dept.h", "six.json dept.k"),
     # the second list of possible duties, most of it found by AI: its counts are in kom.json (issue #1264)
-    ("more_duties.json", "[]"): ("kom.json duty", "kom.json dl"),
+    ("more_duties.json", "[]"): ("kom.json duty", "kom.json dl", "krav.json p"),
     ("ministry/", "/issues[]"): NOT_COPIED,
     ("ministry/", "/issues[]/topics[]/points[]/facts[]/retold"): NOT_COPIED,
     ("ministry/", "/services[]/more_by"): NOT_COPIED,
@@ -87,6 +88,7 @@ PLACES: dict[tuple[str, str], tuple[str, ...]] = {
     ("simulator.json", "/events[]"): ("six.json sim.events",),
     ("simulator.json", "/floor[]"): NOT_COPIED,
     ("simulator.json", "/plans[]"): ("six.json sim.plans",),
+    ("state_demands.json", "/demands[]"): ("krav.json d",),
     ("state_budget.json", "/income[]/note"): NOT_COPIED,
     ("state_budget.json", "/receivers[]"): ("data.json money.out",),
     ("state_budget.json", "/receivers_by"): ("data.json money.aout",),

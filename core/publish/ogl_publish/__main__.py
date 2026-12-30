@@ -46,6 +46,7 @@ def _build(args: argparse.Namespace) -> int:
         dutyservices,
         euacts,
         euchanges,
+        eutitles,
         formpreviews,
         formrepeals,
         forms,
@@ -98,6 +99,7 @@ def _build(args: argparse.Namespace) -> int:
         serviceuse,
         simplification,
         simulator,
+        statedemands,
         stategrants,
         statemore,
         stateservices,
@@ -420,6 +422,7 @@ def _build(args: argparse.Namespace) -> int:
         steps.append(rolebrief.run)  # after the law graph, which its quotes are looked up in
         steps.append(serviceideas.run)  # after the service areas, which an idea names
         steps.append(lawsinenglish.run)
+        steps.append(eutitles.run)  # after the EU's new acts, whose words it is put beside
         steps.append(groups.run)  # after the law graph and the services, which its words are looked up in
         steps.append(budgetties.run)  # after the state budget, whose titles it checks
         steps.append(perspectives.run)  # after the law graph; SSB's figures come from an input
@@ -451,6 +454,8 @@ def _build(args: argparse.Namespace) -> int:
             steps.append(simulator.run)  # after the ministries, which put the state budget in its table
         steps.append(prototypes.run)  # after services: a demo is of a service type
         steps.append(rulefaults.run)  # after the law graph, which the words of every finding are looked up in
+        inputs.append(Input(name=statedemands.CHANGES, path=str(statedemands.FILE), source=statedemands.SOURCE, licence=None, licence_verified=False, reuse_basis=PUBLIC_STATEMENTS, attribution=statedemands.ATTRIBUTION))
+        steps.append(statedemands.run)  # after the law graph, which the sections and the words are looked up in
     if args.model_drafts and args.service_types:
         steps.append(appealrules.run)  # after the services and the references to law that is gone, which its words are held against
     if args.state_services:

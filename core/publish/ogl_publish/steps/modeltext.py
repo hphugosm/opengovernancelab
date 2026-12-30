@@ -91,8 +91,8 @@ OTHER_KINDS = {decisionsheet.KIND: decisionsheet.KIND, kommunebrief.KIND: kommun
                moreduties.KIND: "more_duty", dutyservices.KIND: "duty_service", "service_type": "service_type", "service_build_basis": "service_build_basis", "service_solution": "service_solution",
                "service_type_description": "service_type_description", "service_type_source": "service_type_source", "service_type_field": "service_type", "kommune_service": "service_type_kommune", "state_service": "service_type_state", "state_service_more": "state_service_more", "state_service_basis": "state_service_more", "appeal_rule": "service_type_appeal", "service_type_catalogue_service": "service_type_catalogue_service",
                "section_service_tie": "section_service_tie", "service_count_tie": "service_count",
-               "budget_tie": "budget_tie", LAW_KIND: LAW_KIND, "lab_case": "lab_case", "lab_case_section": "lab_case_section", "simplification_sign": "simplification_sign", "simplification_rule_proposal": "simplification_rule_proposal", "scenario_law": "scenario_law",
-               circularrequirements.KIND: "circular_requirement", "change_brief": "change_text", "change_pattern": "change_text", READING: READING, DOUBT: DOUBT, "service_prototype": "service_prototype", **{kind: kind for kind in ("life_event", "life_event_service", "simplification_proposal")}, "rule_fault": "rule_fault", "simulator_assumption": "simulator_assumption", "simulator_plan": "simulator_plan", "simulator_event": "simulator_event", "simulator_floor": "simulator_floor"}
+               "budget_tie": "budget_tie", LAW_KIND: LAW_KIND, "eu_title_no": "eu_title_no", "lab_case": "lab_case", "lab_case_section": "lab_case_section", "simplification_sign": "simplification_sign", "simplification_rule_proposal": "simplification_rule_proposal", "scenario_law": "scenario_law",
+               circularrequirements.KIND: "circular_requirement", "change_brief": "change_text", "change_pattern": "change_text", READING: READING, DOUBT: DOUBT, "service_prototype": "service_prototype", **{kind: kind for kind in ("life_event", "life_event_service", "simplification_proposal")}, "rule_fault": "rule_fault", "state_demand": "state_demand", "simulator_assumption": "simulator_assumption", "simulator_plan": "simulator_plan", "simulator_event": "simulator_event", "simulator_floor": "simulator_floor"}
 
 MODEL_TEXT = Table(
     name="model_text", sources=(INPUT, "law_graph"),
@@ -182,6 +182,8 @@ NOT_THROUGH_THE_GATE: dict[str, str] = {
                         "behind every claim, cannot read it. steps/buildbasis.py holds every row unreviewed, with model and day.",
     LAW_KIND: "the laws in English (issue #1344): a translation of the law's own words and no claim about them, so there is nothing to cite but the section itself, which a mark of its words names. "
               "steps/lawsinenglish.py holds every row unreviewed, with model, version and the AI mark.",
+    "eu_title_no": "a Norwegian working title for a new EU act (issue #1366): a translation of the EU's own English title and no claim about the law, so there is no section to cite. "
+                   "steps/eutitles.py holds every row unreviewed, with model, version and the AI mark, and uses a line only while its English words are the act's own.",
     "budget_tie": "which posts of the state budget pay for what a law is about: the budget's own titles, looked up in the build, and a line on how the two belong together. The gate, which asks for a "
                   "section behind every claim, cannot read a pair for a whole law. steps/budgetties.py holds every row unreviewed, with model, version and day.",
     "lab_case": "one goal in Lovlab and what an AI model proposes to change in the rules to reach it: it rests on published reports as well as on law, and proposes law that is not there, which the gate cannot read. "
@@ -205,6 +207,8 @@ NOT_THROUGH_THE_GATE: dict[str, str] = {
     "life_event_count": "SSB's figure for how many a life event happens to: the model only chose which figure, and what to call those who are counted. steps/lifeevents.py holds every row unreviewed.",
     "rule_fault": "a possible fault in a rule: what the source says, what it does not fit with, and a correction. It says that a rule is wrong and names acts that are repealed, which the "
                   "gate refuses, so it has rules of its own, ogl_publish.rulefaults. steps/rulefaults.py looks the words up in the build and holds every row unreviewed, with both models and the day.",
+    "state_demand": "what an act changed in what a kommune must do (issue #1356), with the act's own words and the state's own words about the money. Many of the acts are not in force, and the money stands in a proposition, so the "
+                    "gate, which wants a section in force behind every claim, cannot read it. steps/statedemands.py looks the words up in the build and holds every row unreviewed, with both models and the day.",
     "simulator_assumption": "what SIM Norge takes for granted where no source has a figure: numbers with what each is and why, and nothing about what the law says. steps/simulator.py holds every row "
                             "unreviewed, with model, version and the AI mark.",
     "simulator_plan": "a set of choices to try in SIM Norge, with what speaks for and against it in the words of the game. It says nothing about what the law says, and no figure in it is read: the model works "
@@ -222,6 +226,7 @@ DAY_COLUMNS = ("written_on", "drafted", "read_on")
 NO_DAY_COLUMN = frozenset({*(t.name for t in accuracy.TABLES), "regelide_service", "regelide_kommune_service"})
 MARKS_HELD_BY: dict[str, str] = {
     LAW_KIND: "laws in English: every row carries generated_by, review_status unreviewed and the AI mark",
+    "eu_title_no": "EU titles in Norwegian: every row carries generated_by, review_status unreviewed and the AI mark",
     "budget_tie": "budget ties: every pair names the model that made it, is unreviewed and says why",
     "lab_case": "lab cases: every text names the model that made it, is unreviewed and says so",
     "lab_case_section": "lab cases: every text names the model that made it, is unreviewed and says so",
@@ -264,6 +269,7 @@ MARKS_HELD_BY: dict[str, str] = {
     "state_service_more": "more state services: every row is unreviewed and says which model wrote it and when",
     "service_type_description": "services: every choice of sentences is a line of the drafts for a service type, once, and says which model made it and when",
     "service_type_catalogue_service": "services: every reading of a registered service is a line of the drafts, once, and says which model made it and when",
+    "state_demand": "state demands: every row says which models read it and when, and is unreviewed",
     "simulator_assumption": "simulator: every assumption carries generated_by, review_status unreviewed and the AI mark",
     "simulator_plan": "simulator: every plan carries generated_by, review_status unreviewed and the AI mark",
     "simulator_event": "simulator: every event carries generated_by, review_status unreviewed and the AI mark",

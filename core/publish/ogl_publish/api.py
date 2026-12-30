@@ -922,6 +922,8 @@ EU_CHANGES_STATE = ("Whether an act is part of the EEA Agreement is not said. Th
                     "names an act does not always take it in. A Norwegian law or regulation can carry an act out without naming it by a link.")
 EU_CHANGES_TIE = ("That a Norwegian law or regulation is touched is this project's own joining: the EU says which act is changed, and the Norwegian document says it carries that act out. Nobody has reviewed it, "
                   "and it does not say that the Norwegian document has to be changed.")
+EU_TITLE_NO_IS = ("A Norwegian title beside an act is a working title an AI model translated from the EU's English title before the build. It is no official translation, nobody has validated it, "
+                  "and the EU's English title applies. An act has none where there is no draft, or where the EU's words have changed since the draft was written.")
 EU_CHANGES_STATEMENTS = {"link_class": "derived", "review_status": "unreviewed", "statement_status": "asserted", "derivation": "stated_by_the_source", "meaning": "the act, its day and what it changes are the EU's own data; the tie to a Norwegian document is this project's joining, unreviewed"}
 
 
@@ -930,15 +932,27 @@ def eu_changes_of(db: sqlite3.Connection) -> dict[str, Any]:
     rows = [{**{k: r[k] for k in ("celex", "state", "designation", "subject", "title", "kind", "adopted", "end_of_validity", "url", "review_status")},
              **{k: json.loads(r[k]) for k in ("changes", "documents", "decisions")}, **{k: bool(r[k]) for k in ("by_parliament_and_council", "may_concern_kommuner")}}
             for r in db.execute('SELECT * FROM "eu_change" ORDER BY adopted DESC, celex DESC')]
+    titles = {t["celex"]: {"text": t["norwegian"], "translates": t["english"], "mark": t["mark"], "written_on": t["written_on"], "generated_by": json.loads(t["generated_by"]), "review_status": t["review_status"]}
+              for t in db.execute('SELECT * FROM "eu_title_no"')} if _has_table(db, "eu_title_no") else {}
+    for r in rows:
+        r["norwegian_title"] = titles.get(r["celex"])  # an AI model's working title beside the official one (issue #1366); null where there is none
     names = {d["id"]: d["short_title"] or d["title"] or d["id"] for d in db.execute('SELECT id, title, short_title FROM "document"')}
     return {"acts": rows, "documents": {d: names[d] for d in sorted({d for r in rows for d in r["documents"]})}}
+
+
+def eu_changes_tables(db: sqlite3.Connection) -> tuple[str, ...]:
+    return ("eu_change", *(["eu_title_no"] if _has_table(db, "eu_title_no") else []))
+
+
+def eu_changes_caveats(db: sqlite3.Connection) -> tuple[str, ...]:
+    return (EU_CHANGES_ARE, EU_CHANGES_STATE, EU_CHANGES_TIE, *([EU_TITLE_NO_IS] if _has_table(db, "eu_title_no") else []))
 
 
 def eu_changes(request: Request) -> Answer:
     """EU acts on their way to Norway: adopted, marked as relevant for the EEA, and not named by a Norwegian law or regulation yet."""
     if not _has_table(request.db, "eu_change"):
         raise ApiError(404, "this build has no list of new EU acts")
-    return Answer(eu_changes_of(request.db), ("eu_change",), statements=EU_CHANGES_STATEMENTS, caveats=(EU_CHANGES_ARE, EU_CHANGES_STATE, EU_CHANGES_TIE))
+    return Answer(eu_changes_of(request.db), eu_changes_tables(request.db), statements=EU_CHANGES_STATEMENTS, caveats=eu_changes_caveats(request.db))
 
 
 def pending_bills_of(db: sqlite3.Connection) -> dict[str, Any]:
@@ -3087,6 +3101,27 @@ def service_prototypes_of(db: sqlite3.Connection) -> list[dict[str, Any]]:
             for r in map(dict, db.execute('SELECT p.*, t.label AS service_type_label FROM "service_prototype" AS p JOIN "service_type" AS t ON t.id = p.service_type_id ORDER BY t.label, p.id'))]
 
 
+STATE_DEMAND_TABLES = ("state_demand", "state_grant_change")
+STATE_DEMANDS_ARE = ("A language model read the acts of 2024, 2025 and 2026 and what the propositions say about the money, and another reading went through every row. No lawyer and no public body has checked it. Regulations are not read, so the "
+                     "list is not all that changed. Few and large acts decide each year, so three years are no trend. What the state said about the money is often said of the whole act. The amounts in grant_changes are the government's "
+                     "proposal and not what a demand costs.")
+STATE_DEMAND_STATEMENTS = {"link_class": "suggested", "review_status": "unreviewed", "meaning": "changes in what a kommune must do, read out of acts and propositions by a language model; the grant changes are the ministry's own words and amounts"}
+
+
+def state_demands_of(db: sqlite3.Connection) -> dict[str, Any]:
+    """Every change by the act that made it, and the ministry's table of changes in the general grant, in its own order. ``grant_changes`` is null in a build without the table."""
+    rows = [dict(r, words_stand=bool(r["words_stand"]), generated_by=json.loads(r["generated_by"]), checked_by=json.loads(r["checked_by"])) for r in map(dict, db.execute('SELECT * FROM "state_demand" ORDER BY act_id, id'))]
+    changes = [dict(r) for r in db.execute('SELECT * FROM "state_grant_change" ORDER BY year, ordinal')] if _has_table(db, "state_grant_change") else None
+    return {"demands": rows, "grant_changes": changes}
+
+
+def state_demands(request: Request) -> Answer:
+    """What acts of the last years added to or took from what a kommune must do, and what the state said about the money (issue #1356)."""
+    if not _has_table(request.db, "state_demand"):
+        raise ApiError(404, "this build has no list of changed demands")
+    return Answer(state_demands_of(request.db), STATE_DEMAND_TABLES, statements=STATE_DEMAND_STATEMENTS, caveats=(STATE_DEMANDS_ARE,))
+
+
 def service_prototypes(request: Request) -> Answer:
     """Demos of services built by AI agents, with how each did and what was missing (issue #638)."""
     if not _has_table(request.db, "service_prototype"):
@@ -4995,6 +5030,8 @@ NORWEGIAN: dict[str, str] = {
                      "Vi vet ikke om en endring i en eldre lov eller forskrift kom fra EU."),
     EU_CHANGES_TIE: ("At en norsk lov eller forskrift er berørt, er vår egen kobling: EU sier hvilken rettsakt som endres, og det norske dokumentet sier at det gjennomfører den. Ingen har validert koblingen, "
                      "og den sier ikke at det norske dokumentet må endres."),
+    EU_TITLE_NO_IS: ("En norsk tittel ved en EU-regel er en arbeidstittel som en KI-modell har oversatt fra EUs engelske tittel før byggingen. Det er ingen offisiell oversettelse, ingen har validert den, "
+                     "og EUs engelske tittel er den som gjelder. En EU-regel har ingen der det ikke er noe utkast, eller der EUs ord er endret siden utkastet ble skrevet."),
     PENDING_BILLS_ARE: ("Et lovforslag her er en sak Stortinget kaller en lovsak og ikke har merket som ferdig, i den nyeste sesjonen som er lest, eller en det har gjort ferdig med et lovvedtak som "
                         "ingen lov i filene fra Norsk Lovtidend nevner ennå. Tittelen, dokumentene og datoene er Stortingets egne; en dato som ikke er kommet, er en Stortinget har planlagt, og den kan "
                         "flyttes. Forslag om å endre Grunnloven, og forslag fra representanter som ber regjeringen komme med et lovforslag, er ikke lovsaker hos Stortinget og er "
@@ -5267,6 +5304,7 @@ NORWEGIAN_SHORT: dict[str, str] = {
     PAST_YEAR_IS: "For forskrifter kjenner vi bare den siste endringen, og endringer uten dato i noten er ikke med.",
     PAST_YEAR_FROM: "At en endring kom fra EU, vet vi bare for nye forskrifter.",
     EU_CHANGES_TIE: "Hvilken norsk lov eller forskrift en EU-regel berører, er vår egen kobling, ikke validert.",
+    EU_TITLE_NO_IS: "Den norske arbeidstittelen er oversatt av KI og ikke validert, og EUs engelske tittel gjelder.",
     PENDING_BILLS_ARE: "Lovforslagene er Stortingets lovsaker som ikke er ferdige; at et forslag står her, sier ikke at det blir vedtatt.",
     PENDING_BILLS_READING: "Merket «kan angå kommuner» er vår egen leting etter ord i tittelen, ikke validert.",
     SERVICE_AREAS_ARE: "Koblingen fra paragraf til tjenesteområde er prosjektets utkast, som ingen fagkyndig har gått gjennom.",
@@ -5481,6 +5519,8 @@ ROUTES: tuple[Route, ...] = (
     Route("/v1/sections/{id}/checklist-points", "The checklist points for building permits that name a section, read by a language model, unreviewed", section_checklist_points, (), CHECKLIST_TABLES),
     Route("/v1/life-events", "Life events from birth to death, by a language model, unreviewed: the services one meets and what each asks, SSB's count, proposals to make them simpler with their prototypes, "
           "and the sections, forms, solutions, demos and possible faults each reaches", life_events, (), LIFE_EVENT_TABLES),
+    Route("/v1/state-demands", "What acts of 2024 to 2026 added to, sharpened, eased or took away from what a kommune must do, with the act's words and what the state said about the money, read by a language model, unreviewed, "
+          "and the ministry's table of changes in the general grant (issue #1356)", state_demands, (), STATE_DEMAND_TABLES),
     Route("/v1/service-prototypes", "Demos of services built by a language model, with invented cases: how many test cases each passes, what was missing and what a professional must settle (issue #638)",
           service_prototypes, (), PROTOTYPE_TABLES),
     Route("/v1/sections/{id}/change-alternatives", "What a language model says an alternative could be for this section, and what speaks for and against it, unreviewed, each claim with the sections it cites (issue #202)",
@@ -5563,7 +5603,7 @@ ROUTES: tuple[Route, ...] = (
     Route("/v1/law-stack", "Every law since 2001 with the day it came, the day it was repealed, and how long each of its sections was after each change", law_stack, (), ("law_sheet", "law_sheet_section")),
     Route("/v1/documents/{id}/later-law", "A later law with the same name that is made and not in force, or null (issue #202)", later_law, (), ("document",)),
     Route("/v1/eu-changes", "EU acts of the last three years on their way to Norway: marked as relevant for the EEA and not named by a Norwegian document yet, with the laws and regulations they touch", eu_changes, (),
-          ("eu_change",)),
+          ("eu_change", "eu_title_no")),
     Route("/v1/pending-bills", "The bills Stortinget has not finished, with their documents and dates, and those it has passed that no announced act names yet, with what may concern kommuner", pending_bills, (),
           PENDING_BILL_TABLES),
     Route("/v1/documents/{id}/who-can-change", "Which body can change a law or a regulation, with the sentences of its legal basis that say so, found by a program and unreviewed (issue #593)",
