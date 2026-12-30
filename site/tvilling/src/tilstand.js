@@ -378,6 +378,8 @@ function open(id, clean) {
   $("abt").textContent = A.about;
   $("abt").hidden = !A.about;
   $("lead").hidden = !A.lead;
+  $("dfa").hidden = !A.dept?.m;
+  $("dfa").replaceChildren(...(A.dept?.m ? deptFacts(A.dept.m) : []));
   if (A.lead)
     $("lead").replaceChildren(
       kib("KI har lest budsjettet, tallene og rapportene fra Riksrevisjonen og skrevet dette.", A.when),
