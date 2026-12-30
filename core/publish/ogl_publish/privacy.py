@@ -208,8 +208,10 @@ ADDRESSES: dict[str, str] = {
     "table form_basis_repeal": _LAW,
     "data/form_links.json": _LAW,
     "data/outdated_references.json": _LAW,
+    "data/outdated_references/*.json": _LAW,
     "table rule_fault": _LAW + " or a circular, and the names of public bodies in it",
     "data/rule_faults.json": _LAW + " or a circular, and the names of public bodies in it",
+    "data/rule_faults/*.json": _LAW + " or a circular, and the names of public bodies in it",
     "table rundskriv_comment": "a directorate's published comments to a law",
     "table form": _FORM,
     "data/forms.json": _FORM,
@@ -343,7 +345,7 @@ def table_faults(table: Any, rows: Iterable[Mapping[str, Any]], sources: Iterabl
 
 def place_of(relative: str) -> str:
     """The name one kind of exported file has here: ``data/doc/law-2005-06-17-64.json`` is ``data/doc/*.json``."""
-    for folder, prefix in (("data/doc/", ""), ("data/kommune/", ""), ("data/kommune_local/", ""), ("data/service_pages/", ""), ("data/form_preview/", ""), ("data/section_local/", ""), ("data/section_state/", ""), ("data/service_production/", ""), ("data/kostra_functions/", ""), ("data/kommune_topics/", ""), ("data/farekart/", ""), ("data/outside_text/", ""), ("data/outside_links/", ""), ("data/link_status/", ""), ("data/section_versions/", ""), ("data/earlier_law/", ""), ("data/search/", "w-"), ("data/search/", "s-"), ("data/search/", "o-"), ("data/search/", "t-"), ("data/topics/", "")):
+    for folder, prefix in (("data/doc/", ""), ("data/kommune/", ""), ("data/kommune_local/", ""), ("data/service_pages/", ""), ("data/form_preview/", ""), ("data/section_local/", ""), ("data/section_state/", ""), ("data/service_production/", ""), ("data/kostra_functions/", ""), ("data/kommune_topics/", ""), ("data/farekart/", ""), ("data/outside_text/", ""), ("data/outside_links/", ""), ("data/link_status/", ""), ("data/rule_faults/", ""), ("data/outdated_references/", ""), ("data/section_versions/", ""), ("data/earlier_law/", ""), ("data/search/", "w-"), ("data/search/", "s-"), ("data/search/", "o-"), ("data/search/", "t-"), ("data/topics/", "")):
         if relative.startswith(folder + prefix) and relative.endswith(".json"):
             return f"{folder}{prefix}*.json"
     for folder in ("les/dokument/", "les/tjeneste/", "les/skjemaer/"):
