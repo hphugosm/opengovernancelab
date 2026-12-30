@@ -1188,6 +1188,16 @@ function drawX() {
   xMoves = false;
   hitsX = [];
   const m = A.views[S.view][1];
+  try {
+    drawOne(m);
+  } catch (e) {
+    // A picture whose figures did not come says so, and the page goes on (issue #1316)
+    if (drawX.bad !== m) console.error(e);
+    drawX.bad = m;
+    $("say").replaceChildren(el("b", {}, "Bildet kunne ikke tegnes"), "Tallene det trenger, kom ikke fram. Velg et annet bilde i menyen.");
+  }
+}
+function drawOne(m) {
   m === "tree"
     ? drawTree()
     : m === "lines"
