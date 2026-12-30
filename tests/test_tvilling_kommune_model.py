@@ -59,7 +59,7 @@ def test_the_residents_by_age_carry_who_gives_each_service(tmp_path: Path):
 FOLK_S = [{"id": k, "who": s["provider"], "n": s["title"], "one": 1_000_000, "many": s["many"]} for k, s in serviceuse.SERVICES.items()]
 STUBS = """
 const FOLK = { s: %s }, nf = (n) => String(Math.round(n)), money = (n) => Math.round(n / 1e6) + " mill. kr", krn = (n) => Math.round(n) + " kr",
-  add = (L, f = (x) => x) => L.reduce((n, x) => n + f(x), 0), pct = () => "som", penBy = () => [1];
+  add = (L, f = (x) => x) => L.reduce((n, x) => n + f(x), 0), pct = () => "som", penBy = () => [1], asShown = (t) => t;
 """ % json.dumps(FOLK_S)
 NOT_OWN = _between("folk.js", "const isKom = ", "function folkKpis()")
 KPIS = _between("folk.js", "function folkKpis()", "const priceOf")

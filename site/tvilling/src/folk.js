@@ -143,7 +143,7 @@ const isKom = (code) => /^\d{4}$/.test(code || ""),
     const L = notOwn(),
       who = [L.some((v) => v.who === "stat") && "staten", L.some((v) => v.who === "fylkeskommune") && "fylket"].filter(Boolean).join(" og ");
     if (!L.length) return "";
-    const n = L.map((v) => v.n.toLowerCase());
+    const n = L.map((v) => asShown(v.n).toLowerCase());
     return who[0].toUpperCase() + who.slice(1) + " betaler " + (n.length > 1 ? n.slice(0, -1).join(", ") + " og " + n.at(-1) : n[0]) + ".";
   };
 function folkKpis() {
