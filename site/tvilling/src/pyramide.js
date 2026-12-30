@@ -943,26 +943,8 @@ function context() {
       String(x ?? "")
         .replace(/\|/g, "/")
         .replace(/\s+/g, " "),
-    f = [
-      ["Periode", say(S.from) + " til " + say(S.t)],
-      ["Departement", S.dep === "" ? "alle" : depName(+S.dep)],
-      ["Typer", [...S.kinds].map((i) => A.kinds[i][0]).join(", ")],
-      ["Søk", S.q || "ingen"],
-      ...A.cols
-        .filter((c) => !c.role || (c.role === "dep" && S.dep === "") || c.role === "area")
-        .map((c) => [c, fOf(c)])
-        .filter((x) => x[1])
-        .map(([c, f]) => ["Filter på " + c.h.toLowerCase(), f.in ? f.in.join(", ") : fWords(c, f)]),
-      ...(A.measures
-        ? [["Tallet på kartet", A.measure().name + ", " + iso(S.t).slice(0, 4) + ". " + A.measure().note + " Kilde: " + A.measure().src[0]]]
-        : []),
-      ...focus().map((a) => [
-        "Forslag fra KI som er fulgt opp (ikke validert)",
-        a.name(actOf(a)) + ". " + a.fact(actOf(a)) + " KI foreslår: " + a.ask,
-      ]),
-      ...(A.mark ? [["Hele flaten", A.mark[1] + " " + kiWords(A.mark[2] || undefined, A.mark[3])]] : []),
-      ["Rader", nf(L.length) + (checked.size ? ", valgt for hånd" : ", hele utvalget")],
-    ];
+    f = chosen(L),
+    T = V.filter(tipOf);
   return [
     A.id,
     "# " +
@@ -977,8 +959,9 @@ function context() {
       A.src +
       "\n- Det KI har foreslått eller sortert, er laget av språkmodeller (" +
       MIXED +
-      ") og ikke validert av et menneske.\n- Tomme felt betyr at kilden ikke sier det, ikke at det er null." +
+      ") og ikke validert av et menneske.\n- Tomme felt og «–» betyr at kilden ikke sier det eller at det ikke gjelder raden, ikke at det er null. 0 i en telling betyr at vi ikke har funnet noen i dataene våre, ikke at det ikke finnes noen." +
       refText() +
+      (T.length ? "\n\n## Kolonnene\n" + T.map((c) => "- " + headW(c, L) + ": " + cell(tipOf(c))).join("\n") : "") +
       "\n\n## Rader\n| Navn | " +
       V.map((c) => headW(c, L))
         .concat("Lenke")
@@ -989,13 +972,41 @@ function context() {
       L.map(
         (r) =>
           "| " +
-          [r.name + (r.ai && !A.mark ? BYAI : ""), ...V.map((c) => (c.f ? c.f(r) : c.v(r))), openLink(r)].map(cell).join(" | ") +
+          [r.name + (r.ai && !A.mark ? BYAI : ""), ...V.map((c) => (c.zero && c.v(r) === 0 ? 0 : c.f ? c.f(r) : c.v(r))), openLink(r)].map(cell).join(" | ") +
           " |",
       ).join("\n") +
       "\n",
     L.length,
   ];
 }
+/* What the reader has chosen, and when, for both files (issue #1322): the period where the surface has one, the filters, the figure on the map and the rows. */
+function chosen(L) {
+  return [
+    ["Lastet ned", say(num(new Date().toISOString().slice(0, 10)))],
+    // A surface without a timeline has no period: its rows are as they stand now, and the day of the download is said on its own line.
+    // A surface that goes by the year says the years.
+    ...(A.notime && !A.clk ? [] : [["Periode", A.yearly && A.yr ? A.yr(S.from) + " til " + A.yr(S.t) : say(S.from) + " til " + say(S.t)]]),
+    ["Departement", S.dep === "" ? "alle" : depName(+S.dep)],
+    ["Typer", [...S.kinds].map((i) => A.kinds[i][0]).join(", ")],
+    ["Søk", S.q || "ingen"],
+    ...A.cols
+      .filter((c) => !c.role || (c.role === "dep" && S.dep === "") || c.role === "area")
+      .map((c) => [c, fOf(c)])
+      .filter((x) => x[1])
+      .map(([c, f]) => ["Filter på " + c.h.toLowerCase(), f.in ? f.in.join(", ") : fWords(c, f)]),
+    ...(A.measures
+      ? [["Tallet på kartet", A.measure().name + ", " + iso(S.t).slice(0, 4) + ". " + A.measure().note + " Kilde: " + A.measure().src[0]]]
+      : []),
+    ...focus().map((a) => [
+      "Forslag fra KI som er fulgt opp (ikke validert)",
+      a.name(actOf(a)) + ". " + a.fact(actOf(a)) + " KI foreslår: " + a.ask,
+    ]),
+    ...(A.mark ? [["Hele flaten", A.mark[1] + " " + kiWords(A.mark[2] || undefined, A.mark[3])]] : []),
+    ["Rader", nf(L.length) + (checked.size ? ", valgt for hånd" : ", hele utvalget")],
+  ];
+}
+/* What a column says of itself in its heading's tip: what it is, the year and the table. A column whose figure changes with the choice says it from that. */
+const tipOf = (c) => (c.ft ? c.ft() : typeof c.tip === "string" && c.tip ? c.tip : null);
 /* ---- Views with a name, and views to share. A view is what the reader has chosen: filters, columns, order, picture and period. It is kept in this browser, and it can be sent as a link. ---- */
 const HOMEURL = location.href.split("#")[0],
   FKEYS = ["kinds", "dep", "area", "q", "only", "place", "city", "cf", "focus"],
@@ -1469,6 +1480,15 @@ function sheet() {
         : V.some((c) => c.ki) || L.some((r) => r.ai)
           ? [["Det som er merket KI: " + kiWords(WHEN, MIXED)]]
           : []),
+      // Under the rows, after an empty line, so that a spreadsheet still reads the first line as the headings (issue #1322)
+      [],
+      ["Om filen"],
+      ["Flate", surfN(A.id) + ": " + A.title],
+      ["Adresse", HOMEURL + "#" + A.id],
+      ["Hentet", readOn(A.src) || "Vi mangler dato for når opplysningene ble hentet."],
+      ...chosen(L),
+      ["Kilder", A.src],
+      ...(V.some(tipOf) ? [[], ["Kolonnene"], ...V.filter(tipOf).map((c) => [headW(c, L), tipOf(c)])] : []),
     ]
       .map((l) => l.map(q).join(";"))
       .join("\r\n")

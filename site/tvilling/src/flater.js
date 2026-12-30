@@ -176,6 +176,9 @@ function surfaces() {
   DATA.eu.forEach((e) => e[4].forEach((i) => soon[i]++));
   DATA.bills.forEach((b) => b[2].forEach((i) => soon[i]++));
   const under = (r, ...k) => (r.i == null ? null : down[r.i].reduce((n, j) => n + (k.includes(D[j][1]) ? 1 : 0), 0)),
+    // A count of what we have linked to a law (issue #1322). Nought is a count, and the files write it as 0; the table shows "–" for it.
+    // Only a row that is no law or regulation (r.i == null) has nothing counted, and is left empty.
+    count0 = (v) => ({ v, zero: 1, f: (r) => (v(r) ? nf(v(r)) : "–") }),
     kr = (r) => (r.a ? r.a.at(-1) : r.pay ? r.pay[0][1] || r.pay[1][1] : null),
     kr0 = (r) => (r.a ? r.a.at(-2) : r.pay ? (r.pay[0][1] ? r.pay[0][0] : r.pay[1][0]) : null);
   const inP = (r, s) => r.hits.some((h) => h >= s.from && h <= s.t),
@@ -446,25 +449,25 @@ function surfaces() {
           f: (r) => (kr(r) && kr0(r) ? (kr(r) >= kr0(r) ? "+" : "−") + nf(Math.abs(kr(r) / kr0(r) - 1) * 100, 1) + " %" : "–"),
         },
         { h: "Endringer", n: 1, wd: 120, v: (r) => (r.i == null ? null : inPeriod(r)) },
-        { h: "Venter", n: 1, wd: 102, v: (r) => (r.i == null ? null : soon[r.i] || null) },
+        { h: "Venter", n: 1, wd: 102, ...count0((r) => (r.i == null ? null : soon[r.i])) },
         { h: "Sist endret", n: 1, wd: 134, v: (r) => r.changed, f: (r) => (r.changed == null ? "–" : say(r.changed)) },
-        { h: "Forskrifter", n: 1, wd: 122, v: (r) => under(r, 1) || null },
-        { h: "Veiledere", n: 1, wd: 118, v: (r) => under(r, 2) || null },
+        { h: "Forskrifter", n: 1, wd: 122, ...count0((r) => under(r, 1)) },
+        { h: "Veiledere", n: 1, wd: 118, ...count0((r) => under(r, 2)) },
         {
           h: "Tjenester",
           ki: 1,
           n: 1,
           wd: 118,
-          v: (r) => {
+          ...count0((r) => {
             if (r.i == null) return null;
             if (!depCol.n) {
               depCol.n = D.map(() => 0);
               surf("tjenester").rows.forEach((s) => new Set(s.base).forEach((i) => depCol.n[i]++));
             }
-            return depCol.n[r.i] || null;
-          },
+            return depCol.n[r.i];
+          }),
         },
-        { h: "Skjemaer", n: 1, wd: 114, v: (r) => under(r, 4) || null },
+        { h: "Skjemaer", n: 1, wd: 114, ...count0((r) => under(r, 4)) },
         { h: "Ord", n: 1, wd: 98, v: (r) => (r.i != null && DATA.wc[r.i]) || null },
         { h: "Departement", v: (r) => (r.a ? "–" : depName(r.dep)) },
         { h: "Står under", n: 1, off: 1, v: (r) => r.size },

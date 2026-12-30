@@ -540,7 +540,7 @@ function addAspects() {
   put3({ ...old["Fylke eller by"], off: 0, wd: 150 });
   put3({ ...old[bY("{ROBEK}")], wd: 190, tip: ROBEKIS + " " + rbFrom() });
   put3(old["Første året"]);
-  put3(old.Kilde);
+  put3(old["Kilde for tallet på kartet"]);
   Q.cols.splice(0, Q.cols.length, ...N);
   Q.sort = 0;
   Q.aspNote = {
