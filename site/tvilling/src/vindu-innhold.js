@@ -721,13 +721,13 @@ const WT2 = {
       name: r.name,
       src: [r.links[1], "Åpne saken i Stortinget"],
       facts: Z.facts(r)
-        .slice(0, 2)
+        .slice(0, 3)
         .concat([
           ["Hvor det er", r.st],
           ["Det neste", r.next ? Z.cols[2].v(r) + ", " + say(r.next[1]) : "Ikke fastsatt"],
         ]),
       go: [["Se det blant forslagene", "stortinget", r]],
-      raw: { forslag: { navn: r.name, nummer: r.ref, steg: r.ev, dokumenter: b[0], lover: b[1] } },
+      raw: { forslag: { navn: r.name, nummer: r.ref, komite: r.komite, steg: r.ev, dokumenter: b[0], lover: b[1] } },
       tabs: [
         [
           "gang",

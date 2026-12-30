@@ -479,3 +479,17 @@ def test_the_answers_of_the_links_are_read_from_all_their_parts(tmp_path: Path):
     assert bodies._form_links(Source(tmp_path), forms) == {"https://a.example/skjema": "d", "https://b.example/skjema": "h"}
     (tmp_path / outsidelinks.STATUS_FILE).unlink()
     assert bodies._form_links(Source(tmp_path), forms) == {}
+
+
+def test_a_bill_names_its_committee_says_when_there_is_none_and_when_it_was_not_read(tmp_path: Path):
+    """Issue #1364: the last place of a bill's row in six.json."""
+    from ogl_publish.tvilling import lists
+
+    source = Source(tmp_path)
+    assert lists._committee_read(source) is False   # no bills at all
+    put(tmp_path / "data", "pending_bills.json", {"committee_read": True, "bills": []})
+    read = lists._committee_read(source)
+    assert read is True
+    assert [lists._committee(b, read) for b in ({"committee": "Finanskomiteen"}, {"committee": None})] == ["Finanskomiteen", ""]
+    put(tmp_path / "data", "pending_bills.json", {"bills": []})   # an older build: the committee was not read, so nothing is said of it
+    assert lists._committee({"committee": None}, lists._committee_read(source)) is None

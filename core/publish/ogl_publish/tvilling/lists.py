@@ -43,6 +43,15 @@ def _bills(source: Source) -> list[dict[str, Any]]:
     return source.read("pending_bills.json")["bills"] if source.has("pending_bills.json") else []
 
 
+def _committee_read(source: Source) -> bool:
+    return source.has("pending_bills.json") and bool(source.read("pending_bills.json").get("committee_read"))
+
+
+def _committee(bill: dict[str, Any], read: bool) -> str | None:
+    """The committee's name; "" when Stortinget names none; None when the build did not read the committee at all (issue #1364)."""
+    return (bill.get("committee") or "") if read else None
+
+
 def _faults(source: Source) -> list[list[Any]]:
     short = short_ministries(source)
     ministry = lambda name: next((i for i, s in enumerate(short) if name and name.lower().startswith(s.lower())), -1)  # noqa: E731
@@ -123,7 +132,8 @@ def write_six(files: Files, source: Source, roles: dict[str, dict[str, Any]], so
               len(f["reuses"] or []), f["approved_on"], f["web_address"]] for f in source.read("forms.json")]
     who = [[[name for name, _ in r["a"]], r["u"], r["kn"] or (["Kan ikke klages på"] if r["no"] else []), r["tn"], int(any(row[1] for row in r["k"]))]
            for r in (roles[s["id"]] for s in source.service_types)]
-    bills = [[b["title"], b["reference"], [_pick(e, "code", "date", "step") for e in b["events"]], *_pick(b, "may_concern_kommuner", "url", "state")] for b in _bills(source)]
+    bills = [[b["title"], b["reference"], [_pick(e, "code", "date", "step") for e in b["events"]], *_pick(b, "may_concern_kommuner", "url", "state"), _committee(b, read)]
+             for read in [_committee_read(source)] for b in _bills(source)]
     files.write("six.json", {"feil": _faults(source), "skjema": forms, "bills": bills, "dept": _ministries(source), "sim": _simulator(source), "lab": _lab(source), "sol": solutions,
                              "cat": CATALOGUES, "hours": _hours(source), "ro": who})
 
