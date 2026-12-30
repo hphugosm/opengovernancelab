@@ -809,6 +809,22 @@ def test_a_bill_that_is_voted_on_is_not_one_the_reader_can_still_influence():
     assert "E.rows = E.rows.filter((r) => !(r.wait && r.kind === 3 && by.get(nz(r.name))?.[0].done));" in _code("rader.js")
 
 
+def test_a_bill_shows_its_committee_in_a_column_in_its_details_and_in_search():
+    """Issue #1364: a journalist looked for the committee that handles a bill and found it nowhere."""
+    said_ = _upto("strommer.js", "const komiteSaid =", "  const step =")
+    made = "const " + _upto("strommer.js", "bills = SIX.bills.map(", "  const stortinget = {")
+    rows = [["Lov", "", [], False, "", "in_storting", "Finanskomiteen"], ["Lov", "", [], False, "", "in_storting", ""], ["Lov", "", [], False, "", "in_storting", None], ["Lov", "", [], False, ""]]
+    said = _run(f"const TODAY = 30, num = (x) => x, SIX = {{ bills: {json.dumps(rows)} }};\n{said_}{made}"
+                "console.log(JSON.stringify(bills.map((b) => [b.komite, komiteSaid(b.komite)])))")
+    assert said == [["Finanskomiteen", "Finanskomiteen"], ["", "Ingen komité oppgitt"], [None, "Ikke lest inn"], [None, "Ikke lest inn"]]
+    side = _code("strommer.js")
+    assert '{ h: "Komité", v: (r) => komiteSaid(r.komite) }' in side and '["Komité", komiteSaid(r.komite)]' in side
+    assert ".slice(0, 3)" in _piece("vindu-innhold.js", "async bill(x)", "go:")   # Fra, Nummer and Komité in the window
+    rows_side = _code("rader.js")
+    assert 'h: "Komité", g: G' in rows_side and "r.komite = o.komite;" in rows_side and '"Kan angå kommuner", "Komité", "Fremmet av"' in rows_side
+    assert "r.area, r.who, r.komite," in _code("tilstand.js")   # a search for the committee finds the bill
+
+
 def test_an_old_rule_without_a_day_of_change_is_counted_and_one_that_waits_is_not_in_force():
     docs = [["", 1, 0, None, "1982-04-23-777"], ["", 1, 0, None, "2020-01-01-1"], ["", 0, 0, None, "2025-06-20-81"]]
     begins = _upto("roller.js", "const bornOf =", "  longW =").rstrip().rstrip(",")

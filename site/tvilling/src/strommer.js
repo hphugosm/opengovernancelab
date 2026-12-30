@@ -75,6 +75,8 @@ function sixSurfaces() {
     },
     actions: T.actions.filter((a) => ["bredt", "gamle", "nyttar"].includes(a.id)).map((a) => ({ ...a, found: null })),
   };
+  // The committee's name; "" when Stortinget names none; null when the build did not read it (issue #1364)
+  const komiteSaid = (c) => (c ? c : c === "" ? "Ingen komité oppgitt" : "Ikke lest inn");
   const step = { Lovforslag: ["Lagt fram", "law"], Komitebehandling: ["I komité", "reg"], Stortinget: ["Til debatt", "svc"] },
     bills = SIX.bills.map((b, k) => {
       const E2 = b[2].map((e) => [e[0], num(e[1]), e[2]]).sort((a, c) => a[1] - c[1]),
@@ -94,6 +96,7 @@ function sixSurfaces() {
         next,
         ev: E2,
         kom: b[3],
+        komite: b[6] ?? null,
         dep: -1,
         hits: E2.map((e) => e[1]),
         changed: next ? next[1] : null,
@@ -129,6 +132,7 @@ function sixSurfaces() {
       { h: "Hvor det er", v: (r) => r.st },
       { h: "Det neste som skjer", v: (r) => (r.next ? EV[r.next[0]] || r.next[2] : "Ikke fastsatt") },
       { h: "Dag", n: 1, v: (r) => r.changed, f: (r) => (r.changed == null ? "–" : say(r.changed)) },
+      { h: "Komité", v: (r) => komiteSaid(r.komite) },
       { h: "Kan angå kommuner", pr: 1, v: (r) => (r.kom ? "Ja" : "–") },
       { h: "Nummer", off: 1, v: (r) => r.ref },
       SOURCE,
@@ -142,6 +146,7 @@ function sixSurfaces() {
     facts: (r) => [
       ["Fra", r.kind ? "Stortingsrepresentanter" : "Regjeringen"],
       ["Nummer", r.ref],
+      ["Komité", komiteSaid(r.komite)],
       ...r.ev.map((e) => [EV[e[0]] || e[2], say(e[1])]),
     ],
     lists: () => [],
