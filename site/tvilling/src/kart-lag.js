@@ -71,7 +71,9 @@ const OVER = [
         "min",
         "Funn av kritiske mineraler",
         ["NGU, datasettet i Geonorge", "https://kartkatalog.geonorge.no/metadata/5a887d78-07ef-44c6-8941-cb8017c6328c"],
-        (L) => nf(L.length) + " funn NGU har registrert. Hovedråstoffet er et av dem NGU har med i kartet sitt over kritiske mineraler. Et funn er ikke det samme som en gruve.",
+        (L) =>
+          nf(L.length) +
+          " funn NGU har registrert. Hovedråstoffet er et av dem NGU har med i kartet sitt over kritiske mineraler. NGU har med kvarts og kvartsitt til silisium. Her er all kvarts og kvartsitt med, for kilden sier ikke hva som er til silisium. Et funn er ikke det samme som en gruve.",
         [],
       ],
       [

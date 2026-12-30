@@ -85,6 +85,12 @@ def test_nothing_is_read_when_the_site_is_closed_or_the_file_is_another(monkeypa
     assert asked is None or set(fake.asked) == asked
 
 
+def test_the_layer_says_that_all_quartz_is_counted_and_not_only_what_is_for_silicon():
+    """QA on PR 1347: NGU's own layer is of quartz for silicon metal, and the file does not say what a find of quartz is good for."""
+    said = (Path(__file__).resolve().parents[1] / "site/tvilling/src/kart-lag.js").read_text("utf-8")
+    assert {"Kvartsitt", "Hydrotermal kvarts", "Pegmatittisk kvarts"} <= set(nature.CRITICAL) and "Her er all kvarts og kvartsitt med" in said
+
+
 def test_a_file_of_lines_is_not_read_as_points():
     with pytest.raises(ValueError, match="kind 3"):
         shape.points(bytes(100) + struct.pack(">ii", 1, 2) + struct.pack("<i", 3))
