@@ -9,6 +9,14 @@
 <!-- include: stil-ramme.css -->
 <!-- include: stil-flater.css -->
 <!-- include: stil-nedlasting.css -->
+<!-- include: stil-sprak.css -->
+<!-- later: reise -->
+<!-- include: stil-reise.css -->
+<!-- later ends -->
+<!-- later: forbedre -->
+<!-- include: stil-forbedring.css -->
+<!-- include: stil-sak.css -->
+<!-- later ends -->
 </style>
   </head>
   <body>
@@ -62,15 +70,24 @@
     <div id="load" role="main"><h1>Forvaltningstvilling Norge</h1><p id="lt">Henter dataene …</p></div>
     <div id="app" class="nodet">
       <nav id="top" aria-label="Arbeidsflater">
-        <a class="brand" href="#tvillingen"
-          ><svg class="kim" aria-hidden="true"><use href="#kimn" /></svg>Forvaltningstvilling</a
-        >
+        <div class="brand">
+          <a
+            class="code"
+            href="https://github.com/yazzamanz/opengovernancelab"
+            target="_blank"
+            rel="noopener"
+            title="Åpen kildekode: se koden på GitHub"
+            aria-label="Åpen kildekode: se koden på GitHub (åpnes i nytt vindu)"
+            ><svg class="kim" aria-hidden="true"><use href="#kimn" /></svg></a
+          ><a class="name" href="#tvillingen">Forvaltningstvilling</a>
+        </div>
       </nav>
       <aside id="rail" aria-label="Om siden og valg for hele arbeidsflaten">
         <div id="sub" hidden></div>
         <div id="qs" class="chips" role="group" aria-label="Nøkkelspørsmål" hidden></div>
         <h1 id="ttl"></h1>
         <p id="abt"></p>
+        <p id="beta">Betaversjon. Privat initiativ, ikke en offentlig tjeneste. <button type="button" class="lnk" id="betam">Om siden</button></p>
         <div id="lead" hidden></div>
         <div id="ain" hidden></div>
         <div id="asp" role="group" aria-label="Utvalget"></div>
@@ -78,6 +95,7 @@
         <p id="kfrom" class="soft"></p>
         <div id="gone" class="gone" hidden></div>
         <section id="act" class="aib" aria-label="KI-hypoteser"></section>
+        <section id="dfa" hidden></section>
         <details id="tools">
           <summary>Verktøy</summary>
           <ul id="toolu"></ul>
@@ -148,6 +166,7 @@
         <div id="mapq" hidden></div>
         <div id="lab" hidden></div>
         <div id="desk" role="region" tabindex="0" aria-label="Kommunen din" hidden></div>
+        <div id="reise" role="application" tabindex="0" aria-label="Reisen. Venstre og høyre pil velger vei, pil opp går dit, pil ned går tilbake. Pluss og minus viser mer og mindre." hidden></div>
         <aside id="lensc" aria-label="Loven under lupen" hidden></aside>
         <div id="views">
           <button class="btn" id="lagb" type="button" popovertarget="lagp" hidden>Kartet</button
@@ -199,8 +218,9 @@
 <!-- include: portal/sim_model.js -->
 </script>
 <script>
-{
 <!-- include: grunn.js -->
+<!-- include: sprak.js -->
+<!-- include: senere.js -->
 <!-- include: flater.js -->
 <!-- include: kart-tall.js -->
 <!-- include: kart-lag.js -->
@@ -211,6 +231,7 @@
 <!-- include: kart.js -->
 <!-- include: tidslinje.js -->
 <!-- include: tabell.js -->
+<!-- include: bilde-tabell.js -->
 <!-- include: sporsmal.js -->
 <!-- include: temaer.js -->
 <!-- include: forslag.js -->
@@ -235,7 +256,28 @@
 <!-- include: rader.js -->
 <!-- include: om.js -->
 <!-- include: verktoy.js -->
-}
+<!-- later: reise -->
+<!-- include: reise.js -->
+<!-- include: reise-folk.js -->
+<!-- include: liv-data.js -->
+<!-- include: liv.js -->
+<!-- include: liv-byrde.js -->
+<!-- include: liv-proto.js -->
+<!-- include: liv-full.js -->
+<!-- include: liv-sykt.js -->
+<!-- include: liv-dod.js -->
+<!-- include: liv-hjelp.js -->
+<!-- include: livskvalitet.js -->
+<!-- include: borger.js -->
+<!-- include: liv-elv.js -->
+<!-- include: reise-hus.js -->
+<!-- include: reise-rom.js -->
+<!-- later ends -->
+<!-- later: forbedre -->
+<!-- include: forbedring-vekter.js -->
+<!-- include: forbedring.js -->
+<!-- include: forbedring-sak.js -->
+<!-- later ends -->
 </script>
   </body>
 </html>

@@ -61,6 +61,8 @@ API answers from is also written as a folder of JSON files, shaped by what the p
     data/life_events.json      life events with their services, SSB's count, proposals and prototypes, and the sections, forms, solutions, demos and possible faults each reaches (unreviewed)
     data/service_prototypes.json  demos of services built by a language model; each is a folder under demo/, copied from the site's own files
     data/rule_faults.json      possible faults in laws, regulations, circulars and registers, each with its proof and a proposed correction (unreviewed)
+    data/rule_faults/<body>.json  the same rows, by the first body that can see to a correction; data/rule_faults/index.json names the parts (issue #1332)
+    data/outdated_references/<kind>[-<n>].json  the rows of data/outdated_references.json, those in lover and those in forskrifter, in parts with an index.json (issue #1332)
     data/change_alternatives.json  what a language model says for and against each kind of alternative to a change in the law (unreviewed)
     data/section_alternatives.json  by section: what a language model says an alternative could be there, with what speaks for and against it (unreviewed)
     data/background_texts.json  what a language model says for and against each thing Stortinget can do about a section, and questions to the minister (unreviewed)
@@ -124,6 +126,7 @@ from . import (  # one to a line, in alphabetical order (issue #620)
     buildbasis,
     consequence,
     earlierlaw,
+    english,
     ministry,
     outsidelinks,
     plainpages,
@@ -133,6 +136,7 @@ from . import (  # one to a line, in alphabetical order (issue #620)
     sectionhistory,
     serviceuse,
     simulator,
+    splits,
     statebudget,
     tvilling,
 )
@@ -155,6 +159,8 @@ HEADERS = """/*
   Cache-Control: public, max-age=300
   Access-Control-Allow-Origin: *
 /parts/*
+  Cache-Control: public, max-age=31536000, immutable
+/tvilling/parts/*
   Cache-Control: public, max-age=31536000, immutable
 /feed/*
   Content-Type: application/atom+xml; charset=utf-8
@@ -257,6 +263,14 @@ class _Writer:
         if self.files > MAX_FILES:
             raise ExportError(f"the folder would hold more than {MAX_FILES} files")
         return len(data)
+
+
+def _in_parts(writer: _Writer, whole: str, rows: list[dict[str, Any]], sources: list[dict[str, Any]]) -> None:
+    """The rows of a large file once more, in smaller parts with an index beside them (issue #1332). The whole file is written as before."""
+    index, texts = splits.in_parts(whole, rows, sources)
+    for name, text in texts.items():
+        writer.write_text(name, text)
+    writer.write(splits.SPLIT[whole][0] + splits.INDEX, index)
 
 
 def _marks(row: Any) -> list[Any]:
@@ -781,12 +795,16 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
     has_outdated = api._has_table(db, "outdated_reference")
     if has_outdated:
         checks, named = api.outdated_checks(db), api.outdated_faults(db)
-        writer.write("data/outdated_references.json", [api.outdated_reference(dict(r), checks, named) for r in db.execute(api.OUTDATED_ROW + api.OUTDATED_ORDER)])
+        listed = [api.outdated_reference(dict(r), checks, named) for r in db.execute(api.OUTDATED_ROW + api.OUTDATED_ORDER)]
+        writer.write("data/outdated_references.json", listed)
+        _in_parts(writer, "data/outdated_references.json", listed, provenance(*api.outdated_tables(db)))
 
     # --- possible faults in the rules, each with its proof and a proposed correction, by a language model (only when the build was given them) ---
     has_rule_faults = api._has_table(db, "rule_fault")
     if has_rule_faults:
-        writer.write("data/rule_faults.json", [api.rule_fault(dict(r)) for r in db.execute('SELECT * FROM "rule_fault"' + api.RULE_FAULT_ORDER)])
+        listed = [api.rule_fault(dict(r)) for r in db.execute('SELECT * FROM "rule_fault"' + api.RULE_FAULT_ORDER)]
+        writer.write("data/rule_faults.json", listed)
+        _in_parts(writer, "data/rule_faults.json", listed, provenance(*api.RULE_FAULT_TABLES))
 
     # --- counts for screening: one row per document that has at least one count (only when the build has them) ------
     if has_screening:
@@ -1208,14 +1226,17 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
         for name, text in later.items():
             (out / name).parent.mkdir(exist_ok=True)
             (out / name).write_text(text, "utf-8")
+    laws_in_english = english.laws_of(db)  # shown on /tvilling/en.html only, so they are not a file of data/
     db.close()
     new_surfaces: dict[str, Any] = {}
     if site is not None and tvilling.has_page(site.parent / tvilling.FOLDER):  # the new surfaces at /tvilling/ (issue #1153), made from the files above
-        new_surfaces = {tvilling.FOLDER: tvilling.write(out, site.parent / tvilling.FOLDER, site, tvilling_pack)}
+        new_surfaces = {tvilling.FOLDER: tvilling.write(out, site.parent / tvilling.FOLDER, site, tvilling_pack, laws_in_english)}
         if "files" in new_surfaces[tvilling.FOLDER]:
             (out / "index.html").write_text(tvilling.lead_front_here((out / "index.html").read_text("utf-8")), "utf-8")
         if writer.files + plain + new_surfaces[tvilling.FOLDER].get("files", 0) > MAX_FILES:
             raise ExportError(f"the folder would hold more than {MAX_FILES} files")
+    if site is not None:  # what a tool looks for first, in the sitemap too (issue #1330)
+        plainpages.add_to_sitemap(out, [name for name, there in (("llms.txt", (out / "llms.txt").is_file()), (f"{tvilling.FOLDER}/", "files" in new_surfaces.get(tvilling.FOLDER, {}))) if there])
     links = outsidelinks.rows(outsidelinks.collect(out))  # after the site's own files, whose links count too
     parts, texts = outsidelinks.in_parts(links)
     for name, text in texts.items():

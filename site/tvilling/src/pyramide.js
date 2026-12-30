@@ -55,7 +55,7 @@ function coneLay(rows, top, sm, jump) {
   let part;
   if (cut && add(am) > 0) {
     const W2 = am.map(() => false);
-    for (let more = true; more;) {
+    for (let more = true; more; ) {
       const pool = add(am.map((a, i) => (W2[i] ? 0 : a))) || 1,
         rest = 1 - W2.filter(Boolean).length * LEAST;
       part = am.map((a, i) => (W2[i] ? LEAST : (a / pool) * rest));
@@ -122,7 +122,7 @@ function coneLay(rows, top, sm, jump) {
     }
     cone.bands.push([yr(r0), r0 * s, yr(r1), r1 * s, A.kinds[i][1]]);
     cone.tiers.push({
-      n: full ? LAYN[q] : k.map((z) => A.kinds[z][0].toLowerCase()).join(", "),
+      n: full ? LAYN[q] : k.map((z) => (PLUR[A.kinds[z][0]] || A.kinds[z][0]).toLowerCase()).join(" og "),
       c: A.kinds[i][1],
       b: b.map((r) => bornOf(r) ?? -1e9).sort((p, z) => p - z),
     });
@@ -152,29 +152,39 @@ function coneLay(rows, top, sm, jump) {
         cx - dx,
         "law",
       ),
-      q(
-        "Stortinget",
-        [
-          ...E.filter((r) => r.wait && r.kind === 3).map((r) => r.bill?.ev[0]?.[1] ?? null), // the first day Stortinget has for the bill
-          ...DATA.coming
-            .filter((c) => DATA.docs[c[1]][1] === 0 && (c[0] == null || c[0] > TODAY))
-            .map((c) => {
-              const m = /(\d{4}-\d\d-\d\d)/.exec(c[2] || "");
-              return m ? num(m[1]) : null; // the day the act was made
-            }),
-        ],
-        cx + dx,
-        "dep",
-      ),
+      stortingWait(q, E, cx + dx),
     ];
   }
   if (money) coneMoney(cx, half, top, sm, y0, y1);
 }
+/* Stortinget's circle holds two things, and says them apart (issue #1308): changes of laws Stortinget has passed that do not apply yet, by the day the act was made,
+   and bills it has before it, by the first day it has for them. One row is one law and one act. */
+const stortingWait = (q, E, x) => {
+    const passed = DATA.coming
+        .filter((c) => DATA.docs[c[1]][1] === 0 && (c[0] == null || c[0] > TODAY))
+        .map((c) => {
+          const m = /(\d{4}-\d\d-\d\d)/.exec(c[2] || "");
+          return m ? num(m[1]) : null; // the day the act was made
+        }),
+      bills = E.filter((r) => r.wait && r.kind === 3).map((r) => r.bill?.ev[0]?.[1] ?? null), // the first day Stortinget has for the bill
+      w = q("Stortinget", [...bills, ...passed], x, "dep");
+    w.parts = [q("", passed, x, "dep"), q("", bills, x, "dep")];
+    return w;
+  },
+  /* How many of each are there on a day. Those without a day of their own are there on the last day, since they are in the data then. */
+  stortingAt = (w, t) => w.parts.map((p) => seen2(p.L, t) + (t >= TODAY - 1 ? p.none : 0)),
+  /* The words under the circle: whole when there is room, short when not */
+  stortingWords = ([a, b], room, wide) =>
+    wide(nf(a) + " endringer er vedtatt, men gjelder ikke ennå") <= room && wide(nf(b) + " forslag er til behandling") <= room
+      ? [nf(a) + " endringer er vedtatt, men gjelder ikke ennå", nf(b) + " forslag er til behandling"]
+      : [nf(a) + " vedtatt", nf(b) + " forslag"];
 /* The state's money: in on the left, out on the right, in the same groups and the same order as on the portal's budget page. A band is as thick as its amount. */
 const pctW = (a, b) => {
     const q = b / a - 1;
     return " (" + (q > 0 ? "+" : q < 0 ? "−" : "") + nf(Math.abs(q) * 100, 1) + " %)";
   },
+  /* What the year before was, when it was the same thing that was counted */
+  before = (r, k) => (k > 0 && r.cut?.[0] !== DATA.money.years[k] ? r.a[k - 1] : null),
   /* billions: one decimal below ten */
   mrd = (v) => nf(v, v < 10 ? 1 : 0),
   // what the money for other countries, and help with housing costs, was before 2023: the names of today hold new schemes from that year
@@ -223,29 +233,35 @@ function coneMoney(cx, half, top, sm, y0, y1) {
       if (!sm) {
         const X = side === "in" ? xo - 12 : xo + 20,
           al = side === "in" ? "right" : "left",
-          b4 = k && x.a[k - 1] > 0 ? x.a[k - 1] : null,
+          b4 = before(x, k) > 0 ? before(x, k) : null,
           now = mrd(x.a[k]),
-          t2 = b4 ? mrd(b4) + " → " + now + " mrd." + pctW(b4, x.a[k]) : now + " mrd.",
+          t2 = b4 ? mrd(b4) + " → " + now + " mrd." + pctW(b4, x.a[k]) : now + " mrd." + (x.cut?.[0] === yy4 ? " " + x.cut[1] : ""),
+          // A figure is never cut: what does not fit is left out whole
+          fit = (z) => {
+            g.font = "400 " + z + "px system-ui,sans-serif";
+            const free = side === "in" ? X - 6 : W - X - 6;
+            return [t2, now + " mrd." + (b4 ? pctW(b4, x.a[k]) : ""), now + " mrd.", now].find((t) => g.measureText(t).width <= free) || "";
+          },
           pc = nf(p * 100, 1) + " % av alt",
           nm = (yy4 < 2023 && THEN[x.name]) || x.name;
         if (side === "in" && room > 56)
           labels.push(
-            { t: nm, x: X, y: m - 13, al, b: 1, z: 15 },
-            { t: t2, x: X, y: m + 5, al, z: 14 },
+            { t: nm, x: X, y: m - 13, al, b: 1, z: 14 },
+            { t: fit(13), x: X, y: m + 5, al, z: 13 },
             { t: pc, x: X, y: m + 22, al, z: 13, soft: 1 },
           );
         else if (slot >= 28) {
-          labels.push({ t: nm, x: X, y: m - 1.5, al, b: 1, z: 14, w: lw - 10 }, { t: t2, x: X, y: m + 13, al, z: 12.5 });
-          g.font = "400 12.5px system-ui,sans-serif";
-          const tw = g.measureText(t2).width;
-          if (side === "out" && tw + 90 < lw) labels.push({ t: pc, x: X + tw + 10, y: m + 13, al, z: 12.5, soft: 1 });
+          labels.push({ t: nm, x: X, y: m - 1.5, al, b: 1, z: 13, w: lw - 10 }, { t: fit(12), x: X, y: m + 13, al, z: 12 });
+          g.font = "400 12px system-ui,sans-serif";
+          const tw = g.measureText(fit(12)).width;
+          if (side === "out" && tw + 90 < lw) labels.push({ t: pc, x: X + tw + 10, y: m + 13, al, z: 12, soft: 1 });
         } else {
           const s2 = b4 ? now + pctW(b4, x.a[k]) : now;
           g.font = "400 13px system-ui,sans-serif";
           const tw = g.measureText(s2).width + 8;
           labels.push(
             { t: s2, x: side === "in" ? X : X + lw - 12, y: m + 4.5, al: "right", z: 13, soft: 1 },
-            { t: nm, x: side === "in" ? X - tw : X, y: m + 4.5, al, b: 1, z: 13.5, w: lw - tw - 14 },
+            { t: nm, x: side === "in" ? X - tw : X, y: m + 4.5, al, b: 1, z: 13, w: lw - tw - 14 },
           );
         }
       } else if (h > 32)
@@ -273,7 +289,7 @@ function coneMoney(cx, half, top, sm, y0, y1) {
       x: sm ? (side === "in" ? 12 : W - 12) : side === "in" ? xo - 2 : xo + 20 + 31,
       y: sm ? top + 10 : top - 14,
       al: sm ? (side === "in" ? "left" : "right") : side === "in" ? "right" : "left",
-      z: sm ? 12.5 : 15,
+      z: sm ? 12 : 14,
       b: 1,
       ki: side === "out",
     });
@@ -283,7 +299,7 @@ function coneMoney(cx, half, top, sm, y0, y1) {
         x: side === "in" ? xo - 2 : xo + 20,
         y: top - 32,
         al: side === "in" ? "right" : "left",
-        z: 12.5,
+        z: 12,
         soft: 1,
       });
   }
@@ -365,6 +381,13 @@ function coneKey() {
     k = n.join();
   if (coneKey.k === k && $("say").querySelector(".ck3")) return;
   coneKey.k = k;
+  // While it plays only the numbers change: the mark beside them is a button, and one who has reached it stays there
+  const L = $("say").querySelectorAll(".ck3 b");
+  if (L.length === n.length && coneKey.id === A.id) {
+    L.forEach((b, i) => (b.textContent = n[i]));
+    return;
+  }
+  coneKey.id = A.id;
   $("say").replaceChildren(
     el("b", {}, "Norge i ett bilde"),
     ribs.length
@@ -377,8 +400,13 @@ function coneKey() {
         el(
           "span",
           {},
-          el("i", i < 2 ? { class: "pg", style: "color:" + C[t.c] } : { style: "background:" + C[t.c] }, i < 2 ? "§" : null),
-          n[i] + " " + t.n,
+          el(
+            "i",
+            /^(law|reg)$/.test(t.c) ? { class: "pg", style: "color:" + C[t.c] } : { style: "background:" + C[t.c] },
+            /^(law|reg)$/.test(t.c) ? "§" : null,
+          ),
+          el("b", {}, n[i]),
+          " " + t.n,
         ),
       ),
     ),
@@ -505,16 +533,21 @@ function coneFront(e) {
       g.globalAlpha = 1;
       write(q.name, q.x, q.y + q.R + 20, { al: "center", b: 1, z: Z });
       if (isE) {
-        write(nf(eu.n) + " i bruk", q.x, q.y + q.R + 38, { al: "center", z: 14, b: 1, c: "guide" });
+        write(nf(eu.n) + " i bruk", q.x, q.y + q.R + 38, { al: "center", z: 13, b: 1, c: "guide" });
         write(early ? "venter: sjekket fra " + euFrom() : nf(n) + " venter", q.x, q.y + q.R + 55, {
           al: "center",
-          z: early ? 12 : 14,
+          z: early ? 12 : 13,
           b: !early,
           c: early ? null : "dep",
           soft: early,
         });
-      } else write(nf(n) + " venter", q.x, q.y + q.R + 38, { al: "center", z: 14, b: 1, c: "dep" });
-      if (q.none) write(nf(q.none) + " uten dato", q.x, q.y + q.R + (isE ? 71 : 54), { al: "center", z: 12, soft: 1 });
+      } else {
+        g.font = "700 13px system-ui,sans-serif";
+        const [w1, w2] = stortingWords(stortingAt(q, tt), q.R * 2 + 40, (t) => g.measureText(t).width);
+        write(w1, q.x, q.y + q.R + 38, { al: "center", z: 13, b: 1, c: "dep" });
+        write(w2, q.x, q.y + q.R + 55, { al: "center", z: 13, b: 1 });
+      }
+      if (isE && q.none) write(nf(q.none) + " uten dato", q.x, q.y + q.R + 71, { al: "center", z: 12, soft: 1 });
       cone.hits.push([
         q.x - q.R,
         q.y - q.R,
@@ -537,11 +570,11 @@ function coneFront(e) {
                 : nf(n) + " nye regler venter, for ingen norsk regel viser til dem ennå.") +
               " Trykk for detaljer."
             : "Stortinget: " +
-              nf(n) +
-              " av " +
-              nf(q.L.length) +
-              " lovendringer og forslag som ikke gjelder ennå, var kommet til på denne dagen." +
-              (q.none ? " I tillegg er " + nf(q.none) + " uten dato i kilden." : "") +
+              (([a, b]) =>
+                nf(a) + " lovendringer er vedtatt, men gjelder ikke ennå, og " + nf(b) + " forslag er til behandling, på denne dagen.")(stortingAt(q, tt)) +
+              " En rad er én lov og én endringslov." +
+              (q.parts[0].none ? " For " + nf(q.parts[0].none) + " vet vi ikke hvilken dag loven ble vedtatt." : "") +
+              (q.parts[1].none ? " For " + nf(q.parts[1].none) + " av forslagene har Stortinget ingen dag." : "") +
               " Trykk for detaljer.",
         },
       ]);
@@ -682,7 +715,7 @@ function coneLights() {
 let held = !!window.__hold;
 function autoplay() {
   if (calm || held || (A.notime && !A.clk) || (A.yearly && A.yearly.length < 2) || S.to <= S.from) return;
-  if (A.id !== "tvillingen") return;
+  if (A.id !== "tvillingen" || A.clk === "life") return; // the years ahead run when the reader starts them
   S.t = S.tf = S.from;
   playing = true;
   last = 0;
@@ -730,7 +763,8 @@ function axis() {
   const w = X.clientWidth,
     n = S.to - S.from,
     L = [];
-  if (n < 800) {
+  // Figures that come once a year are marked with years, however short the span is.
+  if (n < 800 && !A.yearly) {
     for (let y = y0; y <= y1; y++)
       for (let m = 0; m < 12; m++) {
         const d = num(y + "-" + String(m + 1).padStart(2, "0") + "-01");
@@ -890,20 +924,21 @@ function refText() {
 }
 /* A heading or a row that is copied out says in words who filled it, for the sign does not come with it */
 const BYAI = " (laget av KI, ikke validert)",
-  headW = (c) => c.h + (c.ki ? BYAI : c.pr ? " (funnet av et program, ikke validert)" : "");
+  prOn = (c, rows) => c.pr && (!c.prIf || rows.some(c.prIf)),
+  headW = (c, rows) => c.h + (c.ki ? BYAI : prOn(c, rows) ? " (funnet av et program, ikke validert)" : "");
 /* The address of a row that a program can read: our own page for a law or a regulation needs a script, and the one under les/ does not. */
 const openLink = (r) => {
   const u = r.links?.find(Boolean) || "",
     m = /#(lov|forskrift)\/([\d-]+)$/.exec(u),
     d = DATA.docs[(r.o || r).i],
-    s = /#service-types\/([\w-]+)$/.exec(u) || (!u && d?.[1] === 3 && /^service_type:([\w-]+)$/.exec(d[4]));
+    s = /#service-type\/service_type%3A([\w-]+)$/.exec(u) || (!u && d?.[1] === 3 && /^service_type:([\w-]+)$/.exec(d[4]));
   return m ? LES + (m[1] === "lov" ? "law-" : "forskrift-") + m[2] : s ? LES.replace("dokument/", "tjeneste/") + s[1] : u;
 };
 function context() {
   const V = shownCols()
       .map((i) => A.cols[i])
       .filter((c) => c !== SOURCE),
-    L = checked.size ? A.rows.filter((r) => checked.has(r.id)) : vis,
+    L = checked.size ? A.rows.filter((r) => checked.has(r.id)) : tabRows(),
     cell = (x) =>
       String(x ?? "")
         .replace(/\|/g, "/")
@@ -945,7 +980,9 @@ function context() {
       ") og ikke validert av et menneske.\n- Tomme felt betyr at kilden ikke sier det, ikke at det er null." +
       refText() +
       "\n\n## Rader\n| Navn | " +
-      V.map(headW).concat("Lenke").join(" | ") +
+      V.map((c) => headW(c, L))
+        .concat("Lenke")
+        .join(" | ") +
       " |\n|" +
       " --- |".repeat(V.length + 2) +
       "\n" +
@@ -1158,13 +1195,19 @@ async function route() {
   if (h.startsWith("v-")) {
     try {
       const o = await unpack64(h);
+      if (o.i === "borgerreisen") await lifeGate();
+      if (isImp(o.i || "")) await impGate(o.i);
       if (!A) open(o.i);
       putView(o);
     } catch {
       open("tvillingen");
       toast("Lenken til visningen virker ikke. Be om å få den på nytt.");
     }
-  } else open(h);
+  } else {
+    if (h === "borgerreisen") await lifeGate();
+    if (isImp(h) && !(await impGate(h))) return void (location.hash = h.startsWith("sak-") && IMPROVE ? "forbedring" : "tvillingen");
+    open(h);
+  }
 }
 /* ---- the menus ---- */
 function viewsMenu() {
@@ -1350,7 +1393,7 @@ function folkTable() {
 }
 function sheet() {
   const V = A.cols.filter((c, i, L) => !c.mo && L.findIndex((q) => q.h === c.h) === i),
-    L = checked.size ? A.rows.filter((r) => checked.has(r.id)) : vis,
+    L = checked.size ? A.rows.filter((r) => checked.has(r.id)) : tabRows(),
     q = (x) => {
       let s = String(x ?? "");
       if (/^[=+\-@\t]/.test(s) && !/^-?[\d.,]+$/.test(s)) s = "'" + s;
@@ -1369,7 +1412,7 @@ function sheet() {
   return (
     "\ufeff" +
     [
-      ["Navn", ...V.map(headW), "Lenke"],
+      ["Navn", ...V.map((c) => headW(c, L)), "Lenke"],
       ...L.map((r) => [
         r.name + (r.ai && !A.mark ? BYAI : ""),
         ...V.map((c) => (c === SOURCE ? srcName(r.links?.[1] || r.links?.[0] || "") : val2(c, r))),
@@ -1484,7 +1527,7 @@ const near = (e) => {
     d = 1e9;
   for (const p of pos.values())
     if (p.a > 0.4 && p.row) {
-      const q = Math.hypot(p.x - x, p.y - y) - p.r;
+      const q = p.bar ? Math.max(Math.abs(p.x - x) - p.bar[0] / 2, Math.abs(p.y - y) - p.bar[1] / 2) : Math.hypot(p.x - x, p.y - y) - p.r;
       if (q < d) {
         d = q;
         m = p.row;
@@ -1631,6 +1674,7 @@ pic.addEventListener("click", (e) => {
     return;
   }
   const r = near(e);
+  pkFrom(r);
   if (isStack() && r && !r.ghost) {
     if (LN2.card || A.only) openWin(r);
     else choose(r);
@@ -1789,13 +1833,23 @@ $("full").onclick = () => {
   try {
     on ? document.documentElement.requestFullscreen?.().catch(() => {}) : document.fullscreenElement && document.exitFullscreen();
   } catch {}
+  wake();
 };
 addEventListener("fullscreenchange", () => {
   if (!document.fullscreenElement && $("app").classList.contains("full")) {
     $("app").classList.remove("full");
     sign2($("full"), "full", "Fullskjerm");
+    wake();
   }
 });
+/* By the keys: the details take the focus when they open, Escape shuts them and goes back to the row */
+for (const id of ["det", "rows"])
+  $(id).addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !sel || e.defaultPrevented) return;
+    const k = sel.id;
+    $("dx").click();
+    ($("rows").querySelector('tr[data-id="' + CSS.escape(k) + '"] .nm button') || $("rows")).focus({ preventScroll: true });
+  });
 $("dx").onclick = () => (osel ? pickLag(osel.k === "oil" ? { oil: OS.rows.find((r) => r.name === osel.name) } : osel) : sel && choose(sel));
 sign2($("full"), "full", "Fullskjerm");
 function paint() {
@@ -1871,32 +1925,41 @@ function paint() {
     wake();
   }
 }
-const fit = new ResizeObserver(() => {
-  DPR = Math.min(2, devicePixelRatio || 1);
+/* A drawing has as many points as the screen has where it stands, so that the browser never stretches it: a screen at 125 % too */
+const FITD = new Map(),
+  dots = (c) => FITD.get(c) || [Math.round(c.clientWidth * DPR), Math.round(c.clientHeight * DPR)];
+const fit = new ResizeObserver((E) => {
+  const was = DPR;
+  DPR = Math.min(innerWidth < 761 ? 2 : 4, devicePixelRatio || 1);
+  for (const e of E) {
+    const b = e.devicePixelContentBoxSize?.[0];
+    if (b && Math.abs(b.inlineSize - e.target.clientWidth * DPR) < 2) FITD.set(e.target, [b.inlineSize, b.blockSize]);
+    else FITD.delete(e.target);
+  }
   const a = pic.clientWidth,
     b = pic.clientHeight,
     c = ln.clientWidth,
     d = ln.clientHeight;
-  if (c !== LW || d !== LH) {
+  if (c !== LW || d !== LH || was !== DPR) {
     LW = c;
     LH = d;
-    ln.width = c * DPR;
-    ln.height = d * DPR;
+    [ln.width, ln.height] = dots(ln);
     if (A) hist();
   }
-  if (a !== W || b !== H) {
+  if (a !== W || b !== H || was !== DPR) {
+    if (A && a !== W) mini(); // fewer years where there is less room
     W = a;
     H = b;
-    pic.width = a * DPR;
-    pic.height = b * DPR;
+    [pic.width, pic.height] = dots(pic);
     if (A) layout(true);
   }
 });
-/* ---- The six surfaces of the prototype: Tvillingen, Lovverk, Tjenester, Departement, Kommune and SIM Norge. A surface may have parts. Every part is a surface to the
+/* ---- The surfaces: Tvillingen, Borgerreisen, Lovverk, Tjenester, Departement, Kommune and SIM Norge. A surface may have parts. Every part is a surface to the
    frame, so each keeps its own choices. ---- */
 const NAV = [
     ["Tvillingen", ["tvillingen"]],
-    ["Lovverk", ["lover", "lovendringer", "stortinget", "feil", "lovlab"]],
+    ["Borgerreisen", ["borgerreisen"]],
+    ["Lovverk", ["lover", "lovendringer", "stortinget", "forbedring", "feil", "prototyper", "lovlab"]],
     ["Tjenester", ["tjenester", "skjemaer", "losninger"]],
     ["Forvaltningen", ["departement"]],
     ["Kommune", ["kommune"]],
@@ -1911,6 +1974,10 @@ const NAV = [
     tjenester: "Tjenester",
     skjemaer: "Skjemaer",
     losninger: "Løsninger",
+    borgerreisen: "Livshendelsene",
+    departement: "Departementene",
+    forbedring: "Alle forbedringer",
+    prototyper: "Prototyper",
   },
   ROLES = [
     [
@@ -1947,7 +2014,7 @@ const NAV = [
   ];
 let SIX = null,
   SM = null;
-const partOf = (id) => (id.startsWith("dep-") ? "departement" : id),
+const partOf = (id) => (id.startsWith("dep-") ? "departement" : id.startsWith("sak-") ? "forbedring" : id),
   slug = (n) =>
     n
       .toLowerCase()

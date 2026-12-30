@@ -122,7 +122,7 @@ function through(r, skip) {
     whoOk(r) &&
     fltOk(r) &&
     (!S.city || r.level !== "b" || r.fylke === S.city) &&
-    (skip?.role === "kind" || S.kinds.has(r.kind)) &&
+    (skip?.role === "kind" || (r.kk || [r.kind]).some((k) => S.kinds.has(k))) &&
     (skip?.role === "dep" || S.dep === "" || r.dep === +S.dep) &&
     (skip?.role === "area" || !A.area || !S.area || r.area === S.area) &&
     Object.entries(S.cf || {}).every(([h, f]) => {
@@ -147,6 +147,7 @@ const valW = (c, v) => (c.t === "day" ? say(v).replace(/^(\d+\. \S{3})\S*/, "$1"
               ? "fra " + valW(c, f.min)
               : "til " + valW(c, f.max);
 function clearAll() {
+  PK = null;
   S.cf = {};
   S.kinds = new Set(A.kinds.map((_, i) => i));
   S.dep = S.area = S.q = S.only = "";
@@ -183,6 +184,7 @@ function bar() {
               placeholder: A.measures ? "Søk etter en kommune" : "Søk",
               value: S.q,
               oninput: (e) => {
+                playOut();
                 S.q = e.target.value.trim();
                 shown = 60;
                 clearTimeout(bar.t);
@@ -216,6 +218,7 @@ function bar() {
               title: "Vis bare det som er endret i perioden",
               "aria-label": "Endret i perioden",
               onclick: () => {
+                playOut();
                 S.only = S.only === "lit" ? "" : "lit";
                 narrow();
               },
@@ -269,11 +272,12 @@ function bar() {
   aspBar();
 }
 function pills() {
+  solLine();
   const P2 = [];
   for (const c of A.cols) {
     const f = fOf(c);
-    if (f && !(c.role === "kind" && (A.id === "min" || A.alt || A.dept || A.id === "tvillingen")))
-      P2.push([c.h, fWords(c, f), () => setF(c, null), c]);
+    if (f && !(c.role === "kind" && (A.id === "min" || A.alt || A.dept || A.id === "tvillingen" || A.id === "borgerreisen" || isImp(A.id))))
+      if (c.h !== SOLH) P2.push([c.h, fWords(c, f), () => setF(c, null), c]);
   }
   if ($("whol")) {
     $("whol").textContent = whoLab();
@@ -282,15 +286,40 @@ function pills() {
   $("fl").replaceChildren(
     ...fltPills(),
     ...whoPills(),
+    ...(pkNow()?.ids
+      ? [
+          el(
+            "span",
+            { class: "fp pk" },
+            el("span", {}, el("b", {}, "Fra bildet: "), PK.w),
+            el("button", { type: "button", "aria-label": "Vis alle radene igjen", onclick: pkOff }, ico("x", 14)),
+          ),
+        ]
+      : []),
     ...P2.map(([h, w, f, c]) =>
       el(
         "span",
         { class: "fp" },
         el("button", { type: "button", onclick: (e) => menu(c, e.currentTarget) }, el("b", {}, h + ": "), w),
-        el("button", { type: "button", "aria-label": "Fjern filteret på " + h, onclick: f }, ico("x", 14)),
+        el(
+          "button",
+          {
+            type: "button",
+            "aria-label": "Fjern filteret på " + asShown(h),
+            onclick: () => (f(), document.activeElement === document.body && $("rows").focus({ preventScroll: true })),
+          },
+          ico("x", 14),
+        ),
       ),
     ),
-    ...(P2.length || ((A.id === "min" || A.alt) && S.kinds.size < A.kinds.length) || S.only === "lit" || whoN() || fltOn().length || S.q
+    ...(P2.length ||
+    S.cf?.[SOLH] ||
+    pkNow()?.ids ||
+    ((A.id === "min" || A.alt || A.id === "borgerreisen" || isImp(A.id)) && S.kinds.size < A.kinds.length) ||
+    S.only === "lit" ||
+    whoN() ||
+    fltOn().length ||
+    S.q
       ? [el("button", { type: "button", class: "lnk2", onclick: clearAll }, "Nullstill")]
       : []),
   );
@@ -320,14 +349,14 @@ function count() {
           ),
         ]
       : [
-          el("b", {}, nf(vis.length)),
+          el("b", {}, nf(tabRows().length)),
           A.alt
-            ? vis.length === 1
+            ? tabRows().length === 1
               ? " rad"
               : " rader"
-            : vis.length < all
+            : tabRows().length < all
               ? " av " + nf(all) + " rader"
-              : vis.length === 1
+              : tabRows().length === 1
                 ? " rad"
                 : " rader",
         ]),
@@ -342,11 +371,13 @@ const WD0 = { num: 128, day: 138, cat: 176, text: 270 },
     (c.wd && c.wd + (c.ki ? 30 : 0)) ||
     Math.max(c.role === "dep" ? 236 : WD0[c.t] || 170, Math.min(236, c.h.length * 7.9 + 78));
 function sortBy(i, d) {
+  const held = document.activeElement?.matches("#rows .hs");
   S.sort = i;
   S.desc = d;
   shown = 60;
   $("rows").scrollTop = 0;
   narrow();
+  if (held) $("rows").querySelector("th.on .hs")?.focus({ preventScroll: true }); // the button that was pressed is drawn anew
 }
 function headCell(c, i) {
   const on = S.sort === i,
@@ -373,7 +404,7 @@ function headCell(c, i) {
             onclick: () => sortBy(i, on ? !S.desc : !!n),
           },
           c?.ki ? kim() : null,
-          el("span", {}, name),
+          el("span", {}, c?.hw ? c.hw() : name),
           on ? ico(S.desc ? "down" : "up", 15) : el("i", {}, ico("sort", 15)),
         ),
         c
@@ -382,7 +413,7 @@ function headCell(c, i) {
               {
                 type: "button",
                 class: "hm",
-                "aria-label": "Filter og valg for " + name,
+                "aria-label": "Filter og valg for " + asShown(name),
                 "aria-haspopup": "dialog",
                 onclick: (e) => menu(c, e.currentTarget),
               },
@@ -412,6 +443,7 @@ function headCell(c, i) {
         () => {
           z.removeEventListener("pointermove", m);
           $("rows").classList.remove("rsz");
+          cols2();
           keep();
         },
         { once: true },
@@ -453,16 +485,46 @@ function place2(i, to) {
   table();
   keep();
 }
+/* A figure that is cut by the last column looks like another figure: "70 av 357" was read as "7". So the names take what is left beside the columns there is
+   room for, and the next one begins behind the last. While a column is dragged, the names keep their width, or the edge would not follow the pointer. */
+let nameNow = 0;
+const nameFit = (C3) => {
+  const w = nameW(),
+    R = $("rows");
+  if (S.w?.Navn || innerWidth < 761) return w;
+  if (nameNow && R.matches(".rsz")) return nameNow;
+  let left = R.clientWidth - 46 - 92 - w,
+    k = 0;
+  while (k < C3.length && C3[k] <= left) left -= C3[k++];
+  return k && k < C3.length ? w + left : w;
+};
 function cols2() {
-  const C3 = shownCols().map((i) => wOf(A.cols[i])),
-    t = $("rows").querySelector("table");
+  const t = $("rows").querySelector("table");
   if (!t) return;
+  const C3 = shownCols().map((i) => wOf(A.cols[i])),
+    nw = (nameNow = nameFit(C3));
   t.querySelectorAll("col").forEach((e, k) => {
-    if (k === 1) e.style.width = nameW() + "px";
+    if (k === 1) e.style.width = nw + "px";
     else if (k > 1 && k < C3.length + 2) e.style.width = C3[k - 2] + "px";
   });
-  t.style.minWidth = C3.reduce((a, b) => a + b, 0) + 46 + nameW() + 92 + "px";
+  t.style.minWidth = C3.reduce((a, b) => a + b, 0) + 46 + nw + 92 + "px";
+  half();
 }
+/* The last column stands still at the right, over the others. A number that is partly under it would read as another number, 25 for 25,9, so it is not shown before the whole of it is seen */
+function half() {
+  const R = $("rows"),
+    more = innerWidth > 760 && R.scrollLeft + R.clientWidth < R.scrollWidth - 2,
+    H = [...R.querySelectorAll("thead tr > *")],
+    end = H.at(-1)?.getBoundingClientRect().left,
+    at = more
+      ? H.findIndex((h) => h.classList.contains("num") && h.getBoundingClientRect().left < end && h.getBoundingClientRect().right > end)
+      : -1;
+  R.classList.toggle("sx", R.scrollLeft > 4);
+  R.classList.toggle("more", more);
+  R.querySelectorAll(".cut").forEach((c) => c.classList.remove("cut"));
+  if (at >= 0) R.querySelectorAll("tr").forEach((t) => t.children[at]?.classList.add("cut"));
+}
+new ResizeObserver(cols2).observe($("rows"));
 function cell(c, r, top) {
   const v = c.f ? c.f(r) : c.v(r),
     u = c.l && c.l(r);
@@ -481,6 +543,7 @@ function cell(c, r, top) {
   if (c.multi && v === "Vet ikke") return el("td", { class: "none" }, v);
   if (v == null || v === "–" || v === "") return el("td", { class: c.t === "num" || c.t === "day" ? "num none" : "none" }, "–");
   if (u) return el("td", {}, out(u, v));
+  if (c.go) return el("td", {}, el("button", { type: "button", class: "lnk", onclick: () => c.go(r) }, v));
   if (c.t === "day") return el("td", { class: "num" }, DATEW.test(v) ? v.replace(/^(\d+\. \S{3})\S*/, "$1") : v);
   if (c.t === "num") {
     const n = c.v(r);
@@ -495,6 +558,15 @@ function cell(c, r, top) {
   }
   return el("td", {}, el("span", { class: "cl", title: String(v).length > 46 ? v : null }, typeof v === "number" ? nf(v) : v));
 }
+/* The reader has begun to ask, so the play is over: the day goes to its end, else the answer would count changes up to a day picked by chance */
+function playOut() {
+  if (!playing) return;
+  playing = false;
+  held = true;
+  S.tf = null;
+  if (!A.clk) S.t = S.to;
+  mark();
+}
 function table() {
   if (playing && busy() && $("rows").querySelector("tbody tr") && table.id === A.id) {
     table.due = 1;
@@ -502,21 +574,26 @@ function table() {
   }
   table.id = A.id;
   roles();
+  if (PK && !pkNow()) {
+    PK = null;
+    pills();
+  }
   const R = $("rows"),
+    T = tabRows(),
     y = R.scrollTop,
     x = R.scrollLeft,
     I = shownCols(),
     sc = A.cols[S.sort],
-    top = sc?.t === "num" ? Math.max(0, ...vis.slice(0, 4000).map((r) => sc.v(r) || 0)) : 0,
-    all = vis.length && vis.every((r) => checked.has(r.id)),
-    some = !all && vis.some((r) => checked.has(r.id)),
+    top = sc?.t === "num" ? Math.max(0, ...T.slice(0, 4000).map((r) => sc.v(r) || 0)) : 0,
+    all = T.length && T.every((r) => checked.has(r.id)),
+    some = !all && T.some((r) => checked.has(r.id)),
     kc = !I.some((i) => A.cols[i].role === "kind") && A.kinds.length > 1 && !A.measures;
   const tr = (r) => {
       const s2 = r.links?.[1] || r.links?.[0];
       return el(
         "tr",
         {
-          class: (sel === r ? "on" : "") + (checked.has(r.id) ? " ck" : ""),
+          class: (rowOn(r) ? "on" : "") + (checked.has(r.id) ? " ck" : ""),
           "data-id": r.id,
           onclick: (e) => {
             if (!e.target.closest("button,a,input,label")) choose(r);
@@ -552,7 +629,12 @@ function table() {
             "div",
             {},
             kc ? el("i", { class: "dt", style: "--c:var(--" + (A.kinds[r.kind]?.[1] || "mute") + ")" }) : null,
-            el("button", { type: "button", class: "lnk", onclick: () => choose(r) }, r.ai && !A.mark ? kim() : "", r.name),
+            el(
+              "button",
+              { type: "button", class: "lnk", onclick: (e) => (choose(r), !e.detail && sel === r && $("dx").focus()) },
+              r.ai && !A.mark ? kim() : "",
+              r.name,
+            ),
           ),
         ),
         I.map((i) => cell(A.cols[i], r, i === S.sort ? top : 0)),
@@ -585,7 +667,7 @@ function table() {
         ),
       );
     },
-    body3 = el("tbody", {}, vis.slice(0, shown).map(tr));
+    body3 = el("tbody", {}, T.slice(0, shown).map(tr));
   R.replaceChildren(
     el(
       "table",
@@ -614,9 +696,9 @@ function table() {
               el("input", {
                 type: "checkbox",
                 id: "call",
-                "aria-label": "Velg alle " + nf(vis.length) + " i utvalget",
+                "aria-label": "Velg alle " + nf(T.length) + " i utvalget",
                 onchange: (e) => {
-                  vis.forEach((r) => (e.target.checked ? checked.add(r.id) : checked.delete(r.id)));
+                  T.forEach((r) => (e.target.checked ? checked.add(r.id) : checked.delete(r.id)));
                   table();
                   keep();
                   wake();
@@ -647,31 +729,53 @@ function table() {
       ),
       body3,
     ),
-    ...(vis.length
+    ...(T.length
       ? []
       : [
           el(
             "div",
             { class: "empty" },
             el("b", {}, "Ingen rader passer med filtrene"),
+            ...(S.q
+              ? [A.rows.filter(finder(S.q)).length].filter(Boolean).map((n) =>
+                  el(
+                    "button",
+                    {
+                      type: "button",
+                      class: "btn",
+                      onclick: () => {
+                        const q = S.q;
+                        clearAll();
+                        S.q = q;
+                        bar();
+                        narrow();
+                      },
+                    },
+                    nf(n) + " treff uten filtrene. Vis dem",
+                  ),
+                )
+              : []),
             el("button", { type: "button", class: "btn", onclick: clearAll }, "Nullstill"),
           ),
         ]),
   );
   body3.querySelectorAll("tr").forEach((t) => (t.querySelector("input").checked = checked.has(t.dataset.id)));
   // The sign in a heading or a row has no room for words, so the words stand under the table, with the names of the columns.
-  const kis = I.map((i) => A.cols[i]).filter((c) => c.ki === 1),
+  // ki: 1 is AI's, ki: 2 AI's own words on a surface that is AI's. A column with words of its own (kw) says itself who found it and when:
+  // the count of duties, where a program and AI both found rows (issue #1264).
+  const kis = I.map((i) => A.cols[i]).filter((c) => c.ki === 1 && !c.kw),
     own = I.map((i) => A.cols[i]).filter((c) => c.ki === 2), // AI's own words on a surface that is AI's: with the model and the day of the surface
-    prs = I.map((i) => A.cols[i]).filter((c) => c.pr),
-    air = !A.mark && vis.some((r) => r.ai);
-  $("kin").hidden = !(kis.length || prs.length || air || own.length);
+    kws = I.map((i) => A.cols[i]).filter((c) => c.ki === 1 && c.kw),
+    prs = I.map((i) => A.cols[i]).filter((c) => prOn(c, T) && !(c.ki && c.kw)),
+    air = !A.mark && T.some((r) => r.ai);
+  $("kin").hidden = !(kis.length || prs.length || air || own.length || kws.length);
   $("kin").replaceChildren(
     ...(kis.length || air
       ? [
           "Merket ",
           kim(),
           ": " +
-            [...kis.map((c) => c.h), ...(air ? ["rader"] : [])].join(", ") +
+            [...kis.map((c) => asShown(c.h)), ...(air ? ["rader"] : [])].join(", ") +
             ". Laget eller koblet av KI (" +
             MIXED +
             ", " +
@@ -679,30 +783,36 @@ function table() {
             "). Ikke validert. ",
         ]
       : []),
-    ...(own.length ? [kim(), " " + own.map((c) => c.h).join(", ") + ": " + kiWords(A.mark[2], A.mark[3]) + ". "] : []),
+    ...(own.length ? [kim(), " " + own.map((c) => asShown(c.h)).join(", ") + ": " + kiWords(A.mark[2], A.mark[3]) + ". "] : []),
+    ...kws.flatMap((c) => ["Merket ", kim(), ": " + c.h + ", " + c.kw() + " "]),
     prs.length ? prs.map((c) => c.h).join(", ") + ": funnet av et program. Ikke validert." : "",
+    prs
+      .filter((c) => c.prIf)
+      .map((c) => " " + c.tip)
+      .join(""),
   );
   head2(all, some);
   cols2();
   R.scrollTop = y;
   R.scrollLeft = x;
   R.onscroll = () => {
-    R.classList.toggle("sx", R.scrollLeft > 4);
-    if (shown < vis.length && R.scrollTop + R.clientHeight > R.scrollHeight - 500) {
-      const L = vis.slice(shown, shown + 80);
+    if (shown < T.length && R.scrollTop + R.clientHeight > R.scrollHeight - 500) {
+      const L = T.slice(shown, shown + 80);
       shown += 80;
       const N = L.map(tr);
       N.forEach((t, k) => (t.querySelector("input").checked = checked.has(L[k].id)));
       body3.append(...N);
     }
+    half();
   };
-  R.classList.toggle("sx", R.scrollLeft > 4);
+  half();
   count();
 }
 function head2() {
-  const all = vis.length > 0 && vis.every((r) => checked.has(r.id));
+  const T = tabRows();
+  const all = T.length > 0 && T.every((r) => checked.has(r.id));
   $("call").checked = all;
-  $("call").indeterminate = !all && vis.some((r) => checked.has(r.id));
+  $("call").indeterminate = !all && T.some((r) => checked.has(r.id));
 }
 /* ---- one column's menu: sort, filter, move, hide ---- */
 let colAt = null;
@@ -978,7 +1088,10 @@ function menu(c, at) {
   p.querySelectorAll(".ft .mi")[1].setAttribute("aria-label", "Flytt til høyre");
   const again = $("rows").querySelector('th[data-h="' + CSS.escape(c.h) + '"] .hm');
   if (!at.isConnected) at = again || $("bar");
-  if (!p.matches(":popover-open")) p.showPopover();
+  if (!p.matches(":popover-open")) {
+    p.showPopover();
+    p.querySelector("button")?.focus();
+  }
   near2(p, at);
 }
 /* ---- which columns to show, and in what order ---- */

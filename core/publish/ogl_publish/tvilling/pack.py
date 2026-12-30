@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .common import Files, Source, TvillingError
+from .common import Files, Source, TvillingError, joined
 
 # Every file and part the page reads that a pack brings: what a reader misses without it, and who publishes it.
 FILES = {
@@ -19,7 +19,8 @@ FILES = {
     "krets-*.json": ("Nabolagene: hvor mange som bor i hver grunnkrets", "Kartverket og SSB"),
     "bydel2.json": ("Inntekt, gjeld og formue i bydelene", "SSB"),
     "oil.json": ("Olje- og gassfeltene", "Sokkeldirektoratet"),
-    "lag-kabel.json": ("Strømmen mellom Norge og andre land", "Energy-Charts, Fraunhofer ISE"),
+    "losninger.json": ("Statens egne løsninger og de nasjonale fellesløsningene", "Digitaliseringsdirektoratet"),
+    "lag-kabel.json": ("Strømmen mellom Norge og andre land", "Energy-Charts, Fraunhofer ISE, eller Statnett"),
     "lag-ref.json": ("Olje, strøm og oppdrett år for år", "SSB og Sokkeldirektoratet"),
     "lag-hydro.json": ("Vannkraftverkene", "NVE"),
     "lag-wind.json": ("Vindkraftverkene", "NVE"),
@@ -37,11 +38,15 @@ FILES = {
     "lag-bhg.json": ("Barnehagene på kartet", "Utdanningsdirektoratet, via Geonorge"),
     "lag-brann.json": ("Brannstasjonene på kartet", "DSB, via Geonorge"),
     "lag-tilf.json": ("Tilfluktsrommene på kartet", "DSB, via Geonorge"),
+    "life.json": ("Livet fra fødsel til død: hvor mange hver livshendelse skjer med, etter alder", "SSB"),
+    "folk30.json": ("Kvinner og menn etter alder, år for år i 35 år", "SSB"),
+    "qol.json": ("Livskvaliteten: hvor fornøyde voksne er med livet", "SSB"),
 }
 PARTS = {
     "ages": ("Folketallet etter alder, år for år fram til 2050", "SSB"),
     "money_by_age": ("Skatt og pensjon etter alder", "SSB"),
     "administration": ("Hva kommunene brukte på administrasjon før det siste året", "SSB"),
+    "occupations": ("Hva slags arbeid det offentlige betaler for, yrke for yrke", "SSB"),
     "bydeler": ("Bydelene i Oslo, Bergen, Stavanger og Trondheim", "SSB og Kartverket"),
     "kostra_groups": ("Hvilke kommuner SSB regner som like", "SSB"),
     "earlier_names": ("Kommuner som er nevnt i lover med et navn de hadde før", "SSB"),
@@ -51,10 +56,10 @@ PARTS = {
 
 # The job of the connector that brings each of them, by the names in its ``not_read`` (tvilling_pack/__main__.py, ``jobs``).
 JOB_OF = {name: job for job, names in {
-    "ages": ("ages",), "money": ("money_by_age",), "administration": ("administration",), "groups": ("kostra_groups",), "names": ("earlier_names",), "kretser": ("krets-*.json", "bydel2.json", "bydeler"),
+    "ages": ("ages",), "money": ("money_by_age",), "administration": ("administration",), "occupations": ("occupations",), "groups": ("kostra_groups",), "names": ("earlier_names",), "kretser": ("krets-*.json", "bydel2.json", "bydeler"),
     "base": ("base.json",), "places": ("lag-skole.json", "lag-bhg.json", "lag-brann.json", "lag-tilf.json"), "nve": ("lag-hydro.json", "lag-wind.json", "lag-grid.json"), "series": ("lag-ref.json",),
-    "areas": ("lag-zone.json",), "fish": ("lag-farm.json", "lag-area.json", "lag-fish.json", "lag-spawn.json"), "gear": ("lag-gear.json",), "rights": ("lag-right.json",), "critical": ("lag-min.json",),
-    "deposits": ("lag-dep.json",), "oil": ("oil.json",), "cables": ("lag-kabel.json",), "ks": ("ks",)}.items() for name in names}
+    "areas": ("lag-zone.json",), "fish": ("lag-farm.json", "lag-area.json", "lag-fish.json", "lag-spawn.json"), "gear": ("lag-gear.json",), "rights": ("lag-right.json",),
+    "minerals": ("lag-dep.json", "lag-min.json"), "oil": ("oil.json",), "cables": ("lag-kabel.json",), "life": ("life.json", "folk30.json", "qol.json"), "ks": ("ks",), "solutions": ("losninger.json",)}.items() for name in names}
 
 
 def _with_income(oil: dict[str, Any], source: Source) -> dict[str, Any]:
@@ -69,6 +74,11 @@ def _with_oil(series: dict[str, Any], source: Source) -> dict[str, Any]:
     first = int(source.read("simulator.json")["base_year"])
     oil = {**series["oil"], "v": [*series["oil"]["v"][:first - series["oil"]["y"]], *source.read("simulator.json")["oil"]["forecast"]]}
     return {**series, "oil": oil} if series["oil"]["last"] == first - 1 else series  # a year between them would be a guess
+
+
+def _with_cuts(people: dict[str, Any], cuts: list[int]) -> dict[str, Any]:
+    """The ages joined as in ``lag-folk.json``: the page counts the users of a service with both, and where the groups begin follows from the services of this build."""
+    return {**people, "cuts": cuts, "m": [joined(year, cuts) for year in people["m"]], "k": [joined(year, cuts) for year in people["k"]]}
 
 
 WITH_THE_BUILD = {"oil.json": _with_income, "lag-ref.json": _with_oil}
@@ -88,17 +98,21 @@ class Pack:
         jobs = content.get("jobs", {}).values()
         self.read_on: str | None = min((job["read_on"] for job in jobs), default=content.get("read_on"))
         self.file_days: dict[str, str] = {file: job["read_on"] for job in jobs for file in job["files"]}
+        self.editions: dict[str, str] = {file: day for job in jobs for file, day in job.get("editions", {}).items()}
         self.names = sorted(p.name for p in folder.iterdir() if p.is_file() and p.name != "pack.json") if folder else []
         strange = [name for name in self.names if not any(fnmatch.fnmatch(name, known) for known in FILES)] + sorted(self.parts.keys() - PARTS.keys())
         if strange:
             raise TvillingError(f"the pack holds what the page does not read: {', '.join(strange)}")
 
-    def copy(self, files: Files, source: Source) -> None:
+    def copy(self, files: Files, source: Source, cuts: list[int] | None = None) -> None:
+        """``cuts`` is where the groups of age begin in ``lag-folk.json``; without that file every age stands alone."""
         for name in self.names:
             data = (self.folder / name).read_bytes()  # type: ignore[operator]
             content = json.loads(data)  # a file cut short stops here, and not in front of a reader
             if name in WITH_THE_BUILD:
                 files.write(name, WITH_THE_BUILD[name](content, source))
+            elif name == "folk30.json":
+                files.write(name, _with_cuts(content, cuts or list(range(len(content["m"][0])))))
             else:
                 files.put(name, data)
 

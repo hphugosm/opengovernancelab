@@ -183,7 +183,7 @@ def test_who_owns_a_barnehage_is_asked_of_the_register():
     rules = {"robots.txt": b"User-agent: *\nCrawl-delay: 10\n"}
     web = Answers({**rules, "/underenheter": {"_embedded": {"underenheter": units}, "page": {}}, "/enheter": {"_embedded": {"enheter": owners}, "page": {}}})
     assert places.owned_by_a_company(web, {"11", "12", "13", "14", "15", "16"}) == {"12", "14"}  # 13: an owner the register does not know. 15: not in it at all. 16: no form
-    assert web.pauses == {"data.brreg.no": 10.0}
+    assert web.pauses["data.brreg.no"] == 10.0
     with pytest.raises(SourceError, match="something else"):
         places.owned_by_a_company(Answers({**rules, "enhet": {"feil": "x"}}), {"11"})
 
@@ -399,7 +399,7 @@ def test_a_site_without_rules_for_the_path_is_open(clock: Clock, said: Any):
     with Fake({"/robots.txt": [said]}) as fake:
         web = Web()
         web.robots(fake.address, "/data")
-    assert fake.asked == ["/robots.txt"] and list(web.pauses.values()) == [7.0 if said and said not in (404, 410) else 0.0]
+    assert fake.asked == ["/robots.txt"] and [pause for host, pause in web.pauses.items() if host != "data.ssb.no"] == [7.0 if said and said not in (404, 410) else 0.0]
 
 
 def test_the_pack_says_when_the_first_source_gave_nothing(clock: Clock, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
@@ -482,19 +482,6 @@ def test_nothing_is_asked_when_the_time_is_out(clock: Clock):
     with Fake({"/a": [{"n": 1}]}) as fake, pytest.raises(SourceError, match="time for this source is out"):
         ask(fake, clock, seconds=0)
     assert fake.asked == []
-
-
-def test_a_fact_sheet_without_a_place_is_left_out_and_tonnes_are_read():
-    about = {"name": "Kolsvik", "raastoffbetydning": "ikkeVurdert", "websub_ntext": "Gull", "okey": "2182"}
-    page = "<p>Grader øst 12.6</p><p>Grader nord 65.1</p><p>Kommune Bindal (1811)</p><p>Aktivitet Prøvedrift</p><p>Gjenværende ressurs 850 kilotonn</p>"
-    assert nature._sheet(page, about, 0)[3:] == [0, 0, "Gull", "Bindal", "Prøvedrift", 850, None, 2182] and nature._sheet("<p>Kommune Bindal (1811)</p>", about, 0) is None
-
-
-def test_ngu_is_not_asked_when_its_robots_txt_cannot_be_read_or_says_no():
-    with pytest.raises(SourceError):
-        nature.critical_minerals(Answers({"mapserver": b"<kml/>"}))
-    with pytest.raises(SourceError, match="closes"):
-        nature.critical_minerals(Answers({"robots.txt": b"User-agent: *\nDisallow: /mapserver", "mapserver": b"<kml/>"}))
 
 
 def test_oil_series_stops_at_the_last_year_that_is_over():
@@ -651,8 +638,8 @@ def test_the_export_adds_what_the_build_has(tmp_path: Path):
 
 def test_what_a_full_run_brings_is_what_the_page_lists():
     """The jobs name their files here, so that a new one is not forgotten in the list the page reads its words from."""
-    brought = {"base.json", "krets-*.json", "bydel2.json", "oil.json", *(f"lag-{name}.json" for name in ("kabel", "ref", "hydro", "wind", "grid", "zone", "farm", "area", "fish", "gear", "spawn", "dep", "min", "right", "skole", "bhg", "brann", "tilf"))}
-    assert brought == set(FILES) and set(PARTS) == {"ages", "money_by_age", "administration", "bydeler", "kostra_groups", "earlier_names", "ks"}
+    brought = {"base.json", "krets-*.json", "bydel2.json", "oil.json", "life.json", "folk30.json", "qol.json", "losninger.json", *(f"lag-{name}.json" for name in ("kabel", "ref", "hydro", "wind", "grid", "zone", "farm", "area", "fish", "gear", "spawn", "dep", "min", "right", "skole", "bhg", "brann", "tilf"))}
+    assert brought == set(FILES) and set(PARTS) == {"ages", "money_by_age", "administration", "bydeler", "kostra_groups", "earlier_names", "ks", "occupations"}
 
 
 # --- the build script

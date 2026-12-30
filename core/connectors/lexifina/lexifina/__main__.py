@@ -9,6 +9,7 @@
 sections of the laws in ``history.LAWS``. A file that is there already for that commit is kept, and nothing is asked for.
 **check** holds each version against Lovdata's packs and writes ``earlier_law_versions.json``, which ``ogl_publish export`` takes with
 ``--earlier-law-versions``. It asks no site for anything. A section that fails is held back, and the log says which.
+For the other laws it takes the earlier wordings Norsk Lovtidend prints whole (``printed.py``). The log says how many there are, and why the rest have none.
 
 Exit codes: 0 written; 1 a whole law has nothing left to show, or a check of the file failed (nothing is written); 2 the source could not be read.
 """
@@ -21,7 +22,7 @@ import sys
 import tarfile
 from pathlib import Path
 
-from . import __version__, check, history
+from . import __version__, check, history, printed
 
 VERSIONS, CHECKED = "lexifina_versions.jsonl", "earlier_law_versions.json"
 FORMAT = 1
@@ -47,17 +48,22 @@ def fetch(out: Path) -> int:
 
 def run_check(versions: Path, laws: Path, packs: list[Path], out: Path) -> int:
     about, *rows = (json.loads(line) for line in versions.read_text("utf-8").splitlines())
-    acts = check.announcements(packs, {r["act"] for r in rows})
+    named = check.notes(laws, {r["law"] for r in rows})
+    announced = printed.acts_in(packs)
+    acts = {act: a.lines for act, a in announced.items()}
     by_ai = check.read_lines()
-    found = check.check(rows, acts, check.notes(laws, {r["law"] for r in rows}), by_ai, about["as_of"])
+    found = check.check(rows, acts, named, by_ai, about["as_of"])
     sections = sum(len(x["sections"]) for x in found["laws"].values())
     print(f"[lexifina] {len(rows)} changes: " + ", ".join(f"{k} {n}" for k, n in found["changes"].items()) + f"; {sections} sections pass, {len(found['held_back'])} reasons to hold one back")
     for h in found["held_back"]:
-        print(f"[lexifina] held back: {h['law']} § {h['number']}: {h['why']} ({h['act']}, {h['day'] or 'no day'})")
+        print(f"[lexifina] held back: {h['law']} § {h['number']}: {h['why']}" + (f" ({h['act']}, {h['day'] or 'no day'})" if "act" in h else ""))
     empty = [law for law, x in found["laws"].items() if not x["sections"]]
     if empty:
         print(f"error: nothing is left of {', '.join(empty)}", file=sys.stderr)
         return 1
+    others, without = printed.build(printed.laws_in(laws), announced, max(announced)[:10], leave=found["laws"])
+    print(f"[lexifina] from Norsk Lovtidend alone: {sum(len(x['sections']) for x in others.values())} sections in {len(others)} laws; none for " + ", ".join(f"{n} {why}" for why, n in without.items()))
+    found["laws"] |= others
     out.mkdir(parents=True, exist_ok=True)
     body = {"format": FORMAT, "repository": about["repository"], "commit": about["commit"], "licence": about["licence"], "as_of": about["as_of"],
             "read_by": {k: by_ai[k] for k in ("generated_by", "read_on", "review_status")}, **found}

@@ -25,8 +25,9 @@ PARTS = {p.name: p.read_text("utf-8") for p in (SITE / "src").iterdir()}
 
 def test_the_page_is_whole_and_asks_for_no_script_or_style():
     """Every part is included once (``served`` fails otherwise), and nothing is left for the browser to fetch but data."""
-    assert "<!-- include" not in PAGE and LATER == {}
-    assert not re.search(r'<script[^>]*\bsrc=|<link[^>]*\brel="stylesheet"', PAGE)
+    assert "<!-- include" not in PAGE and {re.sub(r"-[0-9a-f]{10}", "", name) for name in LATER} == {"parts/page.css", "parts/reise.css", "parts/reise.js", "parts/forbedre.css", "parts/forbedre.js"}
+    assert not re.search(r"<script[^>]*\bsrc=", PAGE)
+    assert re.findall(r'<link[^>]*\brel="stylesheet"[^>]*href="([^"]+)"', PAGE) == [name for name in LATER if name.startswith("parts/page-")]   # its own style (issue #1330)
 
 
 def test_the_model_is_the_portals_own_file():
@@ -50,6 +51,15 @@ def test_a_part_can_be_read_in_one_sitting():
         if name.endswith(".js"):
             assert len(lines) < 2500, name
             assert sum(map(len, lines)) / len(lines) < 80, name
+
+
+def test_the_logo_leads_to_the_code_and_the_name_to_the_twin():
+    """The owner, 29 Dec 2026. The drawing is hidden from screen readers, so the link has a name of its own, which says that a new window opens."""
+    brand = PAGE[PAGE.index('<div class="brand">'):PAGE.index("</nav>", PAGE.index('<div class="brand">'))]
+    code, name = re.findall(r"<a\s[^>]*>", brand)
+    for words in ('href="https://github.com/yazzamanz/opengovernancelab"', 'target="_blank"', 'rel="noopener"', 'aria-label="Åpen kildekode: se koden på GitHub (åpnes i nytt vindu)"'):
+        assert words in code, words
+    assert name == '<a class="name" href="#tvillingen">'
 
 
 def test_the_page_is_a_page_of_the_portal_and_not_the_draft():
@@ -83,6 +93,9 @@ def test_without_its_data_the_page_says_so_and_nothing_else(tmp_path: Path):
     if not node or run_node("require('playwright')", cwd=tmp_path).returncode:
         pytest.skip("Playwright is not here")
     (tmp_path / "index.html").write_text(PAGE, "utf-8")
+    for name, text in LATER.items():
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text(text, "utf-8")
     (tmp_path / "look.js").write_text(LOOK, "utf-8")
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(tmp_path)))
     threading.Thread(target=server.serve_forever, daemon=True).start()

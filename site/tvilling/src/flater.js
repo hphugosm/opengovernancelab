@@ -1,5 +1,7 @@
 /* ---- The four surfaces. Each gives only its words, its rows, its key figures and its pictures. The frame does the rest. ---- */
-const inPeriod = (r) => r.hits.filter((h) => h >= S.from && h <= S.t).length,
+/* The surface's own period, also when a picture runs on a clock of years to come */
+const ownP = () => (A?.clk === "life" && S.own ? S.own : S),
+  inPeriod = (r) => r.hits.filter((h) => h >= ownP().from && h <= ownP().t).length,
   srcName = (u) =>
     /lovdata/.test(u)
       ? "Lovdata"
@@ -35,6 +37,30 @@ const PLACE = (i) => {
     return m;
   },
   COSTS = () => DATA.geo.fn.map((f) => "f" + f[0]);
+/* The ministry of an EU rule is a program's guess, and that of a law is not: the column has the mark only where a row with a guess is shown */
+const DEPG = {
+  h: "Departement",
+  pr: 1,
+  prIf: (r) => r.guess,
+  tip: "For EU-regler er departementet gjettet av et program, ut fra norske regler EU-regelen berører. Hører de til flere departementer, står det «Uten departement».",
+};
+/* The rules behind a service that change at the new year */
+const changedNY = (r) =>
+  r.base
+    .filter((j) => docRow(j).hits.includes(NY))
+    .map((j) => docRow(j).name)
+    .join(", ");
+/* A law or regulation that is adopted and not in force: its row in "coming", where the day may be missing */
+const notYet = (i) =>
+    DATA.coming.find((c) => c[1] === i && c[3].includes("starts") && (c[0] == null || c[0] > TODAY)) ||
+    ((DATA.nif || []).includes(i) ? [null, i, "", ["starts"], null] : undefined),
+  // A newer law with the same name that is not in force: [document, day]. The data does not say that it replaces this one, so the page says "samme navn".
+  nextLaw = (i) => {
+    const d = DATA.docs[i];
+    if (d?.[1] !== 0) return null;
+    const j = DATA.docs.findIndex((o, k) => o[1] === 0 && o[0] === d[0] && o[4] > d[4] && notYet(k));
+    return j < 0 ? null : [j, notYet(j)[0]];
+  };
 function surfaces() {
   const D = DATA.docs,
     hits = D.map(() => []);
@@ -47,10 +73,21 @@ function surfaces() {
     up[a].push(b);
     down[b].push(a);
   });
+  const same = new Map();
+  D.forEach((d) => d[1] === 0 && same.set(d[0], (same.get(d[0]) || 0) + 1));
+  // Two laws with one name are told apart by the year
+  // A law or regulation that is passed and has not begun to apply says so in its row (issue #1308)
+  const nif = new Set(DATA.nif || []),
+    nameOf = (d, i) =>
+      d[1] === 0 && same.get(d[0]) > 1
+        ? d[0] + " (" + d[4].slice(0, 4) + (notYet(i) ? ", vedtatt, ikke i kraft" : "") + ")"
+        : nif.has(i)
+          ? d[0] + " (vedtatt, ikke i kraft)"
+          : d[0];
   const docRows = D.map((d, i) => ({
     id: "d" + i,
     i,
-    name: d[0],
+    name: nameOf(d, i),
     kind: d[1],
     ai: d[1] === 3,
     dep: d[2],
@@ -104,7 +141,7 @@ function surfaces() {
     const d = D[c[1]];
     return {
       id: "e" + k,
-      name: d[0],
+      name: docRows[c[1]].name,
       kind: d[1],
       dep: d[2],
       changed: c[0],
@@ -124,7 +161,8 @@ function surfaces() {
       id: "w" + k,
       name: e[0] + ": " + e[1],
       kind: 2,
-      dep: e[4].length ? D[e[4][0]][2] : -1,
+      dep: new Set(e[4].map((i) => D[i][2])).size === 1 ? D[e[4][0]][2] : -1,
+      guess: 1, // the ministry
       changed: null,
       adopted: e[2],
       hits: [],
@@ -168,7 +206,7 @@ function surfaces() {
     hits: [...new Set(s[3].flatMap((i) => hits[i]))].sort((a, b) => a - b),
     color: LC[s[2]],
     size: s[3].length,
-    links: [P + "service-types/" + s[4]],
+    links: [P + "service-type/" + encodeURIComponent("service_type:" + s[4])],
     ai: 1,
   }));
   svRows.forEach((r) => (r.changed = r.hits.filter((h) => h <= TODAY).pop() ?? null));
@@ -235,6 +273,8 @@ function surfaces() {
               ? " Fram til 2018 er det meste av skatten fra selskaper regnet med hos folk, for budsjettet skiller dem ikke."
               : ""),
           a: V[0].map((_, k) => V.reduce((m, v) => m + v[k], 0)),
+          // The first year the budget has the tax from companies apart: the year before it holds something else, so the two are never compared
+          cut: { tax_people: [2019, "Selskaper skilt ut"], tax_companies: [2019, "Skilt ut i 2019"] }[ids[0]],
         };
       }),
     );
@@ -249,6 +289,9 @@ function surfaces() {
   });
   const grew = (r) => (r.years["2023"] && r.years["2025"] && r.years["2023"][0] >= 1 ? r.years["2025"][0] / r.years["2023"][0] - 1 : 0),
     bn = (L) => L.reduce((n, r) => n + (r.years["2025"] || [0])[0], 0),
+    // v is in milliards. Under half a milliard it is said in millions, so that a small amount is never read as nothing.
+    mrdWords = (v) => (v < 0.5 ? nf(v * 1000, v < 0.01 ? 1 : 0) + " millioner" : nf(v, v < 10 ? 1 : 0) + " milliarder"),
+    support = ocRows.filter((r) => r.group === "stotte"),
     top1 = (L) => [...L].sort((a, b) => b.size - a.size)[0],
     admAll = bn(ocRows.filter(isAdm)),
     admGrew = admAll / ocRows.filter(isAdm).reduce((n, r) => n + (r.years["2023"] || [0])[0], 0) - 1,
@@ -275,7 +318,7 @@ function surfaces() {
         return [
           [
             nf(inCount(rows, s)),
-            "er endret siden " + say(s.from) + ", av " + nf(rows.length),
+            (s.from >= TODAY - 1 ? "endres fram til " + say(s.t) : "er endret siden " + say(s.from)) + ", av " + nf(rows.length),
             py.slice(Math.max(0, yi(year(s.from + 3)))),
             "law",
             Math.max(0, k - Math.max(0, yi(year(s.from + 3)))),
@@ -371,11 +414,14 @@ function surfaces() {
       group: (r) => depName(r.dep),
       facts: (r) => [
         ["Type", KIND[r.kind][0]],
+        ...(r.i != null && nif.has(r.i) ? [["Gjelder", "Vedtatt, ikke i kraft"]] : []),
+        ...(nextLaw(r.i) ? [["Ny lov med samme navn", "Vedtatt, men ikke i kraft"]] : []),
         ["Departement", depName(r.dep)],
         ["Står under", nf(r.size) + " dokumenter"],
         ["Sist endret", r.changed == null ? "Ikke oppgitt" : say(r.changed)],
       ],
       lists: (r) => [
+        ["Ny lov med samme navn, ikke i kraft", [nextLaw(r.i)].filter(Boolean).map(([j]) => docRows[j])],
         ["Bygger på", up[r.i].map((j) => docRows[j])],
         ["Står under", down[r.i].map((j) => docRows[j])],
       ],
@@ -402,14 +448,15 @@ function surfaces() {
           fact: (L) =>
             nf(L.length) + " lover er endret de siste tolv månedene og har minst 100 forskrifter, veiledere eller skjemaer under seg.",
           read: "Når loven øverst endres, kan det som står under, bli feil uten at noen merker det.",
+          why: (r) => "Loven er endret de siste tolv månedene, og " + nf(r.size) + " dokumenter hører til den.",
           ask: "Velg en lov, og gå gjennom veiledere og skjemaer som bygger på den.",
         },
         {
           id: "gamle",
           name: (L) => nf(L.length) + " forskrifter er ikke endret på 30 år",
-          rows: (r) => r.kind === 1 && r.changed != null && r.changed < OLD,
+          rows: (r) => r.kind === 1 && unchanged30(r),
           fact: (L) =>
-            nf(L.length) + " forskrifter som fortsatt ligger hos Lovdata, ble laget eller sist endret før " + iso(OLD).slice(0, 4) + ".",
+            nf(L.length) + " forskrifter som fortsatt ligger hos Lovdata, ble laget eller sist endret før " + iso(OLD).slice(0, 4) + NODAY,
           read: "Mange kan være fullført eller ute av bruk. Det gjør regelverket større enn det trenger å være.",
           ask: "Be departementet si hvilke som fortsatt trengs. Vi vet ikke om de er i bruk.",
         },
@@ -497,14 +544,14 @@ function surfaces() {
         const q = Math.min(A.length - 1, k + 1);
         return [
           [nf(rows.filter((r) => inP(r, s)).length), "endringer siden " + say(s.from), py, "reg", Math.min(py.length - 1, k)],
-          [nf(ok(q)), "lover gjaldt ved slutten av " + (y0 + q) + ", " + change(ok(0), ok(q)) + " siden " + y0, A.map(ok), "law", q],
+          [nf(ok(q)), "lover gjaldt ved slutten av " + (y0 + q) + ", " + change(ok(0), ok(q)) + " siden " + y0 + ". Lover som bare endrer andre lover, midlertidige lover og lover som ikke gjelder ennå, er ikke med", A.map(ok), "law", q],
           ["minst " + nf(sec(q)), "paragrafer, i lover vi har teksten til", A.map(sec), "guide", q],
         ];
       },
       cols: [
         { h: "Hva skjer", v: (r) => r.what },
         { h: "Type", v: (r) => (r.wait ? (r.kind === 2 ? "EU-regel" : "Lovforslag") : KIND[r.kind][0]) },
-        depCol,
+        { ...depCol, ...DEPG },
         { h: "Endringen kom fra", v: (r) => (r.origin == null ? "–" : FROM[r.origin]) },
         { h: "Dag", n: 1, v: (r) => r.changed, f: (r) => (r.changed == null ? "Venter" : say(r.changed)) },
         { h: "Endret av", off: 1, v: (r) => (r.act ? r.act.replace("law:", "lov ").replace("forskrift:", "forskrift ") : "–") },
@@ -528,7 +575,7 @@ function surfaces() {
       facts: (r) => [
         ["Hva skjer", r.what],
         ["Dag", r.wait ? (r.adopted ? "Vedtatt i EU " + say(r.adopted) : "Ikke vedtatt") : say(r.changed)],
-        ["Departement", depName(r.dep)],
+        ["Departement", depName(r.dep) + (r.guess && r.dep >= 0 ? " (gjettet av et program)" : "")],
         ["Kom fra", r.origin == null ? "Ikke lest" : FROM[r.origin]],
         ["Endret av", r.wait ? "Venter" : r.act ? r.act.replace("law:", "lov ").replace("forskrift:", "forskrift ") : "Ikke oppgitt"],
       ],
@@ -612,6 +659,7 @@ function surfaces() {
         { h: "Departement", v: (r) => depName(r.dep) },
         { h: "Regelendringer i perioden", n: 1, off: 1, v: (r) => inPeriod(r) },
         SOURCE,
+        { h: "Endres 1. januar", off: 1, wd: 240, v: (r) => changedNY(r) || "–" },
       ],
       sort: 3,
       geo: [...COSTS(), "adm", "old", "people", "rt"],
@@ -643,6 +691,7 @@ function surfaces() {
           span: [YA, NY + 30],
           fact: (L) => nf(L.length) + " tjenester bygger på minst én lov eller forskrift som endres " + NYW() + ".",
           read: "Endringen kan gjelde en annen del av regelen enn den tjenesten bruker. Men her er sjansen størst for at nettsider, skjemaer og vedtaksmaler er utdaterte etter nyttår.",
+          why: (r) => "Endres " + say(NY) + ": " + changedNY(r) + ".",
           ask: "Velg tjenestene dere har ansvar for, og sjekk tekst og skjemaer før endringen gjelder.",
         },
         {
@@ -662,28 +711,30 @@ function surfaces() {
           read: "Noen er frivillige tilbud uten egen hjemmel. For andre kan koblingen mangle hos oss.",
           ask: "Be en fagperson avgjøre om tjenesten er lovpålagt eller frivillig. Det avgjør om den kan endres.",
         },
-        {
+        // Left out when the build has no amount for it.
+        bn(support) > 0 && {
           id: "stotte",
           idea: 1,
-          name: () => "Kontor, økonomi, personal og IT koster " + nf(bn(ocRows.filter((r) => r.group === "stotte"))) + " milliarder",
+          name: () => "Kontor, økonomi, personal og IT koster " + mrdWords(bn(support)),
           fact: () =>
             "Det er lønnen til " +
-            nf(ocRows.filter((r) => r.group === "stotte").reduce((n, r) => n + (r.years["2025"] || [0, 0])[1], 0)) +
+            nf(support.reduce((n, r) => n + (r.years["2025"] || [0, 0])[1], 0)) +
             " årsverk i stat, fylker og kommuner i 2025. All administrasjon koster " +
-            nf(admAll) +
-            " milliarder.",
+            mrdWords(admAll) +
+            ". KI har valgt hvilke yrker som hører til.",
           src: ["SSB, tabell 11418", "https://www.ssb.no/statbank/table/11418"],
           read: "Bak nesten hver tjeneste ligger det samme arbeidet: søknad, vedtak, arkiv, regnskap. SSB sier ikke hvor mye som hører til hver tjeneste.",
           ask: "Velg tre tjenester som ligner, og kartlegg hvor mye tid som går til saksbehandling i dag.",
         },
-      ],
+      ].filter(Boolean),
     },
     {
       id: "administrasjon",
       name: "Administrasjon",
-      title: "Hvor mye av lønnen er administrasjon?",
-      about: "Prikkene er yrker i det offentlige, så store som lønnen deres. Summen er området vi kan lete i, ikke en mulig innsparing.",
-      src: "SSB tabell 11418, 09174 og 14668, tre år. KI har sortert yrkene i grupper.",
+      title: "Hvor mye av lønnskostnaden er administrasjon?",
+      about:
+        "Prikkene er yrker i det offentlige, så store som lønnskostnaden deres. Kronene per yrke er vårt regnestykke av SSBs tall. Summen er området vi kan lete i, ikke en mulig innsparing.",
+      src: "SSB tabell 11418 og 09174, 2023–2025. Kronene per yrke er vårt regnestykke: lønnskostnaden i staten og i kommunene er delt på yrkene etter årsverk og gjennomsnittslønn. SSB holder tilbake små yrker, så årsverkene er litt for få. SSB merker de siste årene i 09174 som foreløpige. KI har sortert yrkene i grupper.",
       rows: ocRows,
       kinds: GR.map((g) => [DATA.groups[g][0], GC[g]]),
       kindLabel: "Hva slags arbeid",
@@ -707,7 +758,7 @@ function surfaces() {
           ],
           [
             nf((f(s.t, isAdm) / (f(s.t, all) || 1)) * 100) + " %",
-            "av lønnen i utvalget",
+            "av lønnskostnaden i utvalget",
             ys.map((y) => f(yd(y), isAdm) / (f(yd(y), all) || 1)),
             "in",
             q,
@@ -745,8 +796,8 @@ function surfaces() {
       sort: 2,
       geo: ["adm", "rt", "people"],
       views: [
-        ["Arbeidet", "bubbles", "Yrkene samlet etter hva slags arbeid det er. Størrelsen er lønn."],
-        ["Fordeling", "bars", "Lønn i milliarder kroner for hver gruppe."],
+        ["Arbeidet", "bubbles", "Yrkene samlet etter hva slags arbeid det er. Størrelsen er lønnskostnaden."],
+        ["Fordeling", "bars", "Lønnskostnad i milliarder kroner for hver gruppe."],
         ["Kart", "map", ""],
       ],
       group: (r) => DATA.groups[r.group][0],
@@ -759,9 +810,8 @@ function surfaces() {
       lists: (r) => [["Andre yrker i gruppen", ocRows.filter((x) => x.group === r.group && x !== r).sort((a, b) => b.size - a.size)]],
       mark: [
         "KI har sortert yrkene",
-        "KI har plassert hvert yrke i en gruppe. Lønn og årsverk er SSBs egne tall.",
-        "27. desember 2026",
-        OPUS,
+        "KI har plassert hvert yrke i en gruppe. Årsverkene er SSBs egne tall. Kronene per yrke er vårt regnestykke av SSBs tall.",
+        ...madeBy("data.json occupations", "29. desember 2026", "Claude Sonnet 5.6"),
       ],
       actions: [
         {
@@ -777,11 +827,11 @@ function surfaces() {
           name: (L) => nf(L.length) + " administrative yrker vokser raskt",
           rows: (r) => isAdm(r) && grew(r) > 0.2,
           fact: (L) =>
-            "Lønnen i " +
+            "Lønnskostnaden i " +
             nf(L.length) +
             " administrative yrker har økt mer enn 20 prosent siden 2023. All administrasjon økte " +
             nf(admGrew * 100) +
-            " prosent, og all lønn " +
+            " prosent, og lønnskostnaden i alt " +
             nf(allGrew * 100) +
             " prosent.",
           read: "Veksten kan være ønsket, som flere IT-folk, eller et tegn på nye krav til rapportering. Tallene er ikke justert for lønnsvekst.",
@@ -789,10 +839,10 @@ function surfaces() {
         },
         {
           id: "kontor",
-          name: (L) => "Kontor, økonomi, personal og IT koster " + nf(bn(L)) + " milliarder",
+          name: (L) => "Kontor, økonomi, personal og IT koster " + mrdWords(bn(L)),
           rows: (r) => r.group === "stotte",
           fact: (L) =>
-            nf(L.length) + " yrker med til sammen " + nf(L.reduce((n, r) => n + (r.years["2025"] || [0, 0])[1], 0)) + " årsverk i 2025.",
+            nf(L.length) + " yrker med til sammen " + nf(L.reduce((n, r) => n + (r.years["2025"] || [0, 0])[1], 0)) + " årsverk i 2025. KI har valgt hvilke yrker som hører til.",
           read: "Dette er mye likt arbeid i alle virksomheter. Derfor er det et naturlig sted å lete etter felles løsninger. Summen er ikke en mulig innsparing.",
           ask: "Sammenlign to eller tre like virksomheter, og se hvem som løser det samme med mindre arbeid.",
         },

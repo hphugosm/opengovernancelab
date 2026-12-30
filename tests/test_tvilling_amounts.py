@@ -35,7 +35,7 @@ def _run(program: str) -> object:
 
 def _numbers() -> str:
     grunn = (SRC / "grunn.js").read_text("utf-8")
-    return "const " + grunn[grunn.index("  nf = (n, d = 0) =>"):].split("\n  },", 1)[0].strip() + "};\n"
+    return 'const LOC = "nb-NO";\nconst ' + grunn[grunn.index("  nf = (n, d = 0) =>"):].split("\n  },", 1)[0].strip() + "};\n"
 
 
 def test_a_number_that_is_not_nought_is_not_written_as_nought():
@@ -107,9 +107,25 @@ def test_what_has_no_date_is_not_given_one():
     if (SRC / "pyramide.js").is_file():
         code = _code("pyramide.js")
         assert "sessionOf()" not in code and "const L = D2.filter((d) => d != null).sort((p, z) => p - z); return { name, L, none: D2.length - L.length," in code
-        assert "r.bill?.ev[0]?.[1] ?? null)" in code and "return m ? num(m[1]) : null;" in code and 'if (q.none) write(nf(q.none) + " uten dato"' in code
+        assert "r.bill?.ev[0]?.[1] ?? null)" in code and "return m ? num(m[1]) : null;" in code and 'if (isE && q.none) write(nf(q.none) + " uten dato"' in code
         assert "map((r) => r.adopted ?? null)" in code
     if (SRC / "lovstabel.js").is_file():
         code = _code("lovstabel.js")
         assert '(yearOf(X.t) < euFrom() ? "venter: sjekket fra " + euFrom() : nf(e2.w) + " venter")' in code, "nothing is said to wait in the years no one has looked at"
         assert "venter på Norge" not in code
+
+
+def test_the_year_the_tax_was_split_is_not_shown_as_a_change_in_tax():
+    """Up to 2018 most of the tax from companies is counted with people's. "2,3 → 88 mrd. (+3 708,7 %)" was a change in the list, not in what anyone paid."""
+    code = _code("pyramide.js")
+    before = code[code.index("before = (r, k) =>"):].split("null),", 1)[0]
+    river = _code("flater.js")
+    cut = river[river.index("cut: {") + 5:].split("}[ids[0]]", 1)[0] + "}"
+    says = _run("const DATA = { money: { years: [2017, 2018, 2019, 2020] } }, CUT = " + cut + ", " + before + """null);
+const row = (id) => ({ a: [1, 2, 3, 4], cut: CUT[id] }), of = (id) => [0, 1, 2, 3].map((k) => before(row(id), k));
+console.log(JSON.stringify([of("tax_people"), of("tax_companies"), of("vat"), Object.values(CUT).map((c) => c[0])]));""")
+    assert says == [[None, 1, None, 3], [None, 1, None, 3], [None, 1, 2, 3], [2019, 2019]]
+    assert "b4 = before(x, k) > 0 ? before(x, k) : null," in code and '(x.cut?.[0] === yy4 ? " " + x.cut[1] : "")' in code, "the picture says why, and has no percentage"
+    for name in ("detaljer.js", "flere-bilder.js", "trykk.js"):
+        assert "before(r, " in _code(name) and not re.search(r"r\.a\[[ik] - 1\]", _code(name)), f"{name}: the year before is asked for in one place"
+    assert '["Siden " + y[n0], sg((r.a[n] / r.a[n0] - 1) * 100, 0) + " %"]' in _code("trykk.js"), "a long change begins the first year that holds the same thing"

@@ -42,7 +42,13 @@ PLACES: dict[tuple[str, str], tuple[str, ...]] = {
     ("legal_sources/", "/circular_requirements_by_section[]"): NOT_COPIED,
     ("legal_sources/", "/court_decisions/*[]"): NOT_COPIED,
     ("legal_sources/", "/preparatory_works/acts[]"): ("t-*.json p",),
+    ("life_events.json", "[]"): ("liv.json e",),
+    ("life_events.json", "[]/count"): ("liv.json e.n",),
+    ("life_events.json", "[]/proposals[]"): ("liv.json e.p",),
+    ("life_events.json", "[]/services[]"): ("liv.json e.s",),
     ("ministry/", "/brief"): ("six.json dept.h", "six.json dept.k"),
+    # the second list of possible duties, most of it found by AI: its counts are in kom.json (issue #1264)
+    ("more_duties.json", "[]"): ("kom.json duty", "kom.json dl"),
     ("ministry/", "/issues[]"): NOT_COPIED,
     ("ministry/", "/issues[]/topics[]/points[]/facts[]/retold"): NOT_COPIED,
     ("ministry/", "/services[]/more_by"): NOT_COPIED,

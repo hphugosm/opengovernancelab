@@ -75,6 +75,7 @@ _BODY = "the public body that owns the form or is responsible for the service"
 _MANAGES = "the public body that manages a reporting duty"
 _REPORTS_AT = "the web address where a reporting duty is met"
 _KOMMUNE = "a kommune, by SSB's name for it"
+_HOW_MANY = "how many people in the whole country, by SSB, or SSB's own names for the kinds of household"
 _WEB = "the web address of the form"
 _COMMENT = "a directorate's own comment to a section, from its published rundskriv"
 _MADE_UP = "a figure for a made-up person, whose id says so"
@@ -156,6 +157,7 @@ NAMED: dict[tuple[str, str], str] = {
     ("tvilling/data.json", "names"): "groups of services that a kommune spends money on",
     ("tvilling/lag-kabel.json", "name"): "a power link between Norway and another country",
     ("tvilling/lag-ref.json", "name"): "a series of figures, such as the electricity made each year",
+    **{("tvilling/life.json", field): _HOW_MANY for field in ("birth", "born", "fodt")},
     ("feed/changes.xml", "author"): _PROJECT,
     ("feed/changes.xml", "name"): _PROJECT,
     ("feed/changes-with-forms.xml", "author"): _PROJECT,
@@ -206,8 +208,10 @@ ADDRESSES: dict[str, str] = {
     "table form_basis_repeal": _LAW,
     "data/form_links.json": _LAW,
     "data/outdated_references.json": _LAW,
+    "data/outdated_references/*.json": _LAW,
     "table rule_fault": _LAW + " or a circular, and the names of public bodies in it",
     "data/rule_faults.json": _LAW + " or a circular, and the names of public bodies in it",
+    "data/rule_faults/*.json": _LAW + " or a circular, and the names of public bodies in it",
     "table rundskriv_comment": "a directorate's published comments to a law",
     "table form": _FORM,
     "data/forms.json": _FORM,
@@ -220,6 +224,13 @@ ADDRESSES: dict[str, str] = {
     "les/utdaterte-henvisninger*.html": _LAW,
     "les/mulige-feil*.html": _LAW + " or a circular, and the names of public bodies in it",
     "les/rapportering.html": "the purpose of a reporting duty, as Kommunalt rapporteringsregister writes it",
+    # The Markdown twin of each of those pages, made from the page itself (issue #1331): the same words, so the same addresses.
+    "les/dokument/*.md": _LAW,
+    "les/tjeneste/*.md": _LAW,
+    "les/skjemaer/*.md": _FORM,
+    "les/utdaterte-henvisninger*.md": _LAW,
+    "les/mulige-feil*.md": _LAW + " or a circular, and the names of public bodies in it",
+    "les/rapportering.md": "the purpose of a reporting duty, as Kommunalt rapporteringsregister writes it",
 }
 # One file and the one address that may stand in it. The project's owner chose to give their own, for the contact window of /tvilling/, on
 # 28 December 2026: "her er også kontakt info med min mail". Rule 3 of AGENTS.md lets a person choose to be named. Any other address in that
@@ -341,14 +352,15 @@ def table_faults(table: Any, rows: Iterable[Mapping[str, Any]], sources: Iterabl
 
 def place_of(relative: str) -> str:
     """The name one kind of exported file has here: ``data/doc/law-2005-06-17-64.json`` is ``data/doc/*.json``."""
-    for folder, prefix in (("data/doc/", ""), ("data/kommune/", ""), ("data/kommune_local/", ""), ("data/service_pages/", ""), ("data/form_preview/", ""), ("data/section_local/", ""), ("data/section_state/", ""), ("data/service_production/", ""), ("data/kostra_functions/", ""), ("data/kommune_topics/", ""), ("data/farekart/", ""), ("data/outside_text/", ""), ("data/outside_links/", ""), ("data/link_status/", ""), ("data/section_versions/", ""), ("data/earlier_law/", ""), ("data/search/", "w-"), ("data/search/", "s-"), ("data/search/", "o-"), ("data/search/", "t-"), ("data/topics/", "")):
+    for folder, prefix in (("data/doc/", ""), ("data/kommune/", ""), ("data/kommune_local/", ""), ("data/service_pages/", ""), ("data/form_preview/", ""), ("data/section_local/", ""), ("data/section_state/", ""), ("data/service_production/", ""), ("data/kostra_functions/", ""), ("data/kommune_topics/", ""), ("data/farekart/", ""), ("data/outside_text/", ""), ("data/outside_links/", ""), ("data/link_status/", ""), ("data/rule_faults/", ""), ("data/outdated_references/", ""), ("data/section_versions/", ""), ("data/earlier_law/", ""), ("data/search/", "w-"), ("data/search/", "s-"), ("data/search/", "o-"), ("data/search/", "t-"), ("data/topics/", "")):
         if relative.startswith(folder + prefix) and relative.endswith(".json"):
             return f"{folder}{prefix}*.json"
-    for folder in ("les/dokument/", "les/tjeneste/", "les/skjemaer/"):
-        if relative.startswith(folder) and relative.endswith(".html"):
-            return f"{folder}*.html"
-    if relative.startswith("les/utdaterte-henvisninger") and relative.endswith(".html"):
-        return "les/utdaterte-henvisninger*.html"
+    for suffix in (".html", ".md"):  # a plain page and its Markdown twin (issue #1331)
+        for folder in ("les/dokument/", "les/tjeneste/", "les/skjemaer/"):
+            if relative.startswith(folder) and relative.endswith(suffix):
+                return f"{folder}*{suffix}"
+        if relative.startswith("les/utdaterte-henvisninger") and relative.endswith(suffix):
+            return f"les/utdaterte-henvisninger*{suffix}"
     if re.fullmatch(r"tvilling/t-\d+\.json", relative):
         return "tvilling/t-*.json"
     if re.fullmatch(r"tvilling/skj-\d+\.json", relative):

@@ -154,7 +154,7 @@ async function drawWin(s, push, back) {
                 el(
                   "ul",
                   {},
-                  why.map((a) => el("li", {}, a.ask)),
+                  why.map((a) => el("li", {}, a.why ? asShown(a.why(v.r)) + " " : "", a.ask)),
                 ),
               )
             : null,
@@ -204,6 +204,7 @@ function toSurf(id, r, map) {
       rail();
       layout();
       mark();
+      wake();
     }
   };
   if (A.id === id) go();
