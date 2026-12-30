@@ -106,10 +106,11 @@ def stack(source: Source) -> list[list[Any]]:
 
 def eu_waiting(source: Source) -> dict[str, Any]:
     """The new EU acts no Norwegian rule names, but for those that only correct the words of one or more languages (issue #1307).
-    The last field is 1 when a decision of the EEA Joint Committee names the act, and 0 when none we have found does."""
+    The sixth field is 1 when a decision of the EEA Joint Committee names the act, and 0 when none we have found does. A seventh, ``[words, mark]``, is there when the act has a
+    Norwegian working title an AI model translated (issue #1366): the page shows it beside the official title, with the mark, and finds the act by it."""
     acts = [act for act in (source.read("eu_changes.json")["acts"] if source.has("eu_changes.json") else []) if not LANGUAGE_ONLY.search(act["subject"] or "")]
     return {"eu": [[act["designation"], act["subject"], day(act["adopted"]), act["url"], [source.number[i] for i in act["documents"] if i in source.number], int(bool(act["decisions"]))]
-                   for act in acts],
+                   + ([[no["text"], no["mark"]]] if (no := act.get("norwegian_title")) else []) for act in acts],
             "euj": sum(1 for act in acts if act["decisions"])}
 
 

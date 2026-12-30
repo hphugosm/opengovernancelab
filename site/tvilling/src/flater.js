@@ -222,6 +222,8 @@ function surfaces() {
     ...DATA.eu.map((e, k) => ({
       id: "w" + k,
       name: e[0] + ": " + e[1],
+      nb: e[6]?.[0], // a Norwegian working title AI translated, with its mark (issue #1366); the official title stays the name
+      nbm: e[6]?.[1],
       kind: 2,
       dep: new Set(e[4].map((i) => D[i][2])).size === 1 ? D[e[4][0]][2] : -1,
       guess: 1, // the ministry
@@ -636,6 +638,7 @@ function surfaces() {
       group: (r) => depName(r.dep),
       facts: (r) => [
         ["Hva skjer", r.what],
+        ...(r.nb && !EN ? [[r.nbm, r.nb]] : []),
         ["Dag", r.wait ? (r.adopted ? "Vedtatt i EU " + say(r.adopted) : "Ikke vedtatt") : say(r.changed)],
         ["Departement", depName(r.dep) + (r.guess && r.dep >= 0 ? " (gjettet av et program)" : "")],
         ["Kom fra", r.origin == null ? "Ikke lest" : FROM[r.origin]],
