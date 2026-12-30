@@ -198,7 +198,8 @@ const PERS = [
       t = L.reduce((x, v) => x + v, 0);
     return [(L[0] / t) * 100, k === "067+" ? "67 år og eldre" : k.replace(/^0+(?=\d-)/, "").replace("-", "–") + " år"];
   },
-  okN = (a) => (a < 17 ? null : LIFE.okon[a < 35 ? "17-34" : a < 67 ? "35-66" : "67+"]),
+  okAge = (a) => (a < 35 ? "17-34" : a < 67 ? "35-66" : "67+"),
+  okN = (a) => (a < 17 ? null : LIFE.okon[okAge(a)]),
   eierN = (a) => {
     const k = LIFE.eier.find(([c]) => {
       const [x, y] = ageSpan(c === "067+" ? "67+" : c);
@@ -219,7 +220,7 @@ const PERS = [
   penAt = (a) => atAge(FOLK.pen.rate, a),
   svcAt = (a) => FOLK.s.reduce((n, v) => n + atAge(v.rate, a) * v.one, 0),
   HOWL = "KI har valgt regnemåten: et helt liv slik det er i dag, alder for alder. Skatten er den direkte. Tallene er SSBs.",
-  HOWP = "KI har diktet opp personen. Tallene er SSBs for alle på samme alder.",
+  HOWP = "KI har diktet opp personen. Tallene er SSBs for alle på samme alder eller i samme aldersgruppe.",
   HOWE = "KI har valgt hendelsen, skrevet hva man trenger, og koblet den til tjenestene. Tallene er SSBs.";
 /* What one gives and gets, year by year, with a mark at an age */
 function lifeCurve(mark) {
@@ -384,7 +385,8 @@ function tellLiv(id, lev) {
         { class: "rne" },
         e.b.map((w) => el("li", {}, w)),
       );
-    if (lev === 1) return [helpNow(e.id), el("small", {}, "Det jeg trenger"), need, chainB(n, "h"), burdenFacts(n), chosenBy(e), kib(HOWB, LDAY)];
+    if (lev === 1)
+      return [helpNow(e.id), el("small", {}, "Det jeg trenger"), need, chainB(n, "h"), burdenFacts(n), chosenBy(e), kib(HOWB, LDAY)];
     if (lev === 2)
       return [
         helpNow(e.id),
@@ -447,14 +449,16 @@ function tellLiv(id, lev) {
   const [name, a, txt] = PERS[n],
     b2 = borN(a),
     ok = okN(a),
+    // SSB gives income and debt for three wide groups of ages, and not for one age
+    okWho = okAge(a) === "67+" ? "67 år og eldre" : okAge(a).replace("-", "–") + " år",
     left = LIFE.left[a],
     facts = fact([
       ["år", nf(a)],
       ["år igjen i snitt", nf(left, 1)],
       [b2[1] + " bor alene", b2[0] > 0.5 ? nf(b2[0]) + " %" : null],
       ["bor i egen eid bolig", eierN(a) ? nf(eierN(a)) + " %" : null],
-      ["median inntekt", ok ? krn(ok.inntekt) : null],
-      ["gjeld i snitt", ok ? krn(ok.gjeld_snitt) : null],
+      ["median inntekt, " + okWho, ok ? krn(ok.inntekt) : null],
+      ["gjeld i snitt, " + okWho, ok ? krn(ok.gjeld_snitt) : null],
     ]),
     walkB = el(
       "div",

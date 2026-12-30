@@ -274,7 +274,56 @@ def test_every_screen_of_a_prototype_says_that_the_case_is_thought_up():
     for name in ("liv-proto.js", "liv-full.js"):
         code = (SRC / name).read_text("utf-8")
         head = code[code.index('"header",', code.index("B.replaceChildren(")):]
-        assert "notReal()," in head[: head.index('"button"')], f"{name}: in the head, which stands on every screen"
+        assert "protoTop(" in head[:200] and "notReal()" in head[:200], f"{name}: in the head, which stands on every screen"
+
+
+def test_on_a_small_window_the_words_and_the_way_out_stay_while_the_prototype_rolls(tmp_path):
+    """Issue #1395: after a press far down, neither «Et tenkt eksempel» nor «Lukk» was in the window. The page's own head and style, in a browser."""
+    if not shutil.which("node") or run_node("require('playwright')", cwd=tmp_path).returncode:
+        pytest.skip("Playwright is not here")
+    style = next(text for name, text in served(SRC.parent)[1].items() if name.startswith("parts/reise") and name.endswith(".css"))
+    page = next(text for name, text in served(SRC.parent)[1].items() if name.startswith("parts/page-"))
+    html = tmp_path / "look.html"
+    html.write_text(f"<!doctype html><meta name=viewport content='width=device-width'><style>{page}</style><style>{style}</style><body><div id=app><div style='height:300px'></div>"
+                    "<div id=stage style='height:500px'><div id=views></div><section id=rpro></section></div><div style='height:900px'></div></div>", "utf-8")
+    head = _part("liv-proto.js", "  notReal = ", "\nconst PRO = ").strip().rstrip(";")
+    draw = """const el = (t, a, ...k) => { const n = document.createElement(t); for (const x in a) x.startsWith("on") ? (n[x] = a[x]) : n.setAttribute(x, a[x]); n.append(...k); return n; };
+const protoShut = () => {}, """ + head + """;
+const far = el("button", { id: "far", style: "margin-top:1800px" }, "Innvilg");
+document.getElementById("rpro").append(el("header", {}, protoTop("Én melding når noen dør"), notReal()), el("div", { class: "ppb" }, far));"""
+    said = _run("""const { chromium } = require("playwright");
+(async () => {
+  const browser = await chromium.launch(), said = {};
+  for (const [name, width, height] of [["phone", 390, 664], ["wide", 1440, 900]]) {
+    const page = await browser.newPage({ viewport: { width, height } });
+    await page.goto(""" + json.dumps(html.as_uri()) + """);
+    await page.evaluate(() => { document.body.style.visibility = "visible"; });
+    await page.evaluate(""" + json.dumps(draw) + """);
+    const seen = () => page.evaluate(() => Object.fromEntries([".shut", ".nrs", ".notreal", "h2"].map((q) => {
+      const e = document.querySelector("#rpro " + q), r = e.getBoundingClientRect(), at = r.height && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return [q, !!at && e.contains(at)]; })));
+    const first = await seen();
+    await page.click("#far");
+    said[name] = [first, await seen(), await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)];
+  }
+  console.log(JSON.stringify(said));
+  await browser.close();
+})();""")
+    first, rolled, fits = said["phone"]
+    assert first == {".shut": True, ".nrs": True, ".notreal": True, "h2": True} and fits
+    assert rolled == {".shut": True, ".nrs": True, ".notreal": False, "h2": True}, "the row stays, with the words in short"
+    assert said["wide"][0] == {".shut": True, ".nrs": False, ".notreal": True, "h2": True}, "on a wide screen the whole sentence is there, once"
+
+
+def test_a_person_is_called_thought_up_and_each_sum_says_which_ages_it_is_for():
+    """Issue #1395: «Thomas, 51 år» stood as a person of flesh and blood, and SSB's income for 35 to 66 years as that of everyone of 51."""
+    assert 'per: ["Tenkt person", "Tenkte personer", 4]' in (SRC / "reise.js").read_text("utf-8")
+    code = (SRC / "liv.js").read_text("utf-8")
+    ages = code[code.index("  okAge = "): code.index("  okN = ")].strip().rstrip(",")
+    who = re.search(r"okWho = (.+?),\n", code)[1]
+    assert _run(f"const {ages}; console.log(JSON.stringify([17, 34, 35, 51, 66, 67, 90].map((a) => {who})));") == ["17–34 år", "17–34 år", "35–66 år", "35–66 år", "35–66 år", "67 år og eldre", "67 år og eldre"]
+    assert '["median inntekt, " + okWho, ' in code and '["gjeld i snitt, " + okWho, ' in code
+    assert 'FP.advice ? el("p", { class: "tip" }, FP.advice)' in (SRC / "liv-full.js").read_text("utf-8") and 'advice: "Snakk med tingretten før dere velger på ordentlig."' in (SRC / "liv-dod.js").read_text("utf-8")
 
 
 def test_what_takes_time_is_unknown_without_the_register():
