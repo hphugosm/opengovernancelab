@@ -828,7 +828,7 @@ def test_the_choices_in_sim_norge_say_when_they_change_and_can_be_put_back():
     terms = re.search(r"const TERMS = (\[.*?\]);", model)[1]
     words = _upto("strommer.js", "const gapWord =", "const simSt =") + _upto("strommer.js", "const planWord =", "function simSurface()")
     said = _run(f"const simModel = {{ TERMS: {terms} }}, LEV2 = {{ power: ['', 1, ' TWh'] }}, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), nf = String;\n"
-                 "const levWord = (k, v) => nf(v) + LEV2[k][2], base = () => simModel.TERMS.map((y) => ({ power: y >= 2038 ? 1.2 : 2.4 }));\n"
+                 "const MRD = ' mrd. kr i året', mrdYear = String, levWord = (k, v) => nf(v) + LEV2[k][2], base = () => simModel.TERMS.map((y) => ({ power: y >= 2038 ? 1.2 : 2.4 }));\n"
                  "const SM = { base, reach: () => [0, 9], codeOf: (p) => JSON.stringify(p) }, st = { plan: 'base', mine: null }, simSt = () => st, simNew = () => {};\n"
                  "const simRun = () => ({ plan: st.mine ? JSON.parse(st.mine) : base() });\n"
                  + words + _upto("strommer.js", "function simSet(", "function simNew(") +
