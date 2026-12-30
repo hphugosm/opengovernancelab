@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from ogl_publish import english
+from ogl_publish import english, privacy
 from ogl_publish.build import Build, Input
 from ogl_publish.steps import lawsinenglish, modeltext, moreduties
 
@@ -78,3 +78,18 @@ def test_every_line_in_the_repository_is_marked_and_made_as_it_must_be():
     made = [json.loads(line) for line in lines]
     assert [d["id"] for d in made if lawsinenglish.made_wrong(d)] == [] and len({d["id"] for d in made}) == len(made) > 50_000
     assert len({(d["about"], d["norwegian"]) for d in made}) == len(made)
+
+
+def test_the_file_in_the_repository_passes_the_privacy_checks_of_the_build_and_the_export(tmp_path, monkeypatch):
+    """Every line of it, in the table and in the files the page reads, with no exception made for them (QA on #1358: the tests passed, and the export stopped)."""
+    lines = [json.loads(line) for line in FILE.read_text("utf-8").splitlines()]
+    rows = [{**{k: v for k, v in line.items() if k != "kind"}, "mark": lawsinenglish.mark(line)} for line in lines]
+    assert list(privacy.table_faults(lawsinenglish.LAW_IN_ENGLISH, rows)) == []
+    monkeypatch.setattr(english, "mark_of", lambda title, text: title or text)   # every section in one law, found by its mark
+    laws = {line["norwegian"]: [line["title"], line["text"]] for line in lines if line["about"] == "law"}
+    law = {"s": [[str(n), mark, None] for n, mark in enumerate(laws)], "c": [["1", mark] for mark in laws]}
+    drafts = {"generated_by": "x", "review_status": "unreviewed", "law": laws, "beside": {line["norwegian"]: line["text"] for line in lines if line["about"] == "beside"}}
+    (tmp_path / "tvilling").mkdir()
+    found = english.write_laws(lambda name, value: (tmp_path / "tvilling" / name).write_text(json.dumps(value, ensure_ascii=False), "utf-8"), {"l1": law}, {"l1": 0}, drafts)
+    assert found == (len(laws), len(laws)) and sorted(p.name for p in (tmp_path / "tvilling").iterdir()) == ["e-0.json", "e-data.json"]
+    assert privacy.folder_faults(tmp_path) == []

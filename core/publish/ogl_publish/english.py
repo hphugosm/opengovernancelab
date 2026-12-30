@@ -218,7 +218,7 @@ def write_laws(put: Callable[[str, Any], None], documents: dict[str, dict[str, A
             held[shard[k]][k] = {"s": there, "c": {j: w for j, w in headings.items() if w}}
     for n, laws in enumerate(held):
         put(f"e-{n}.json", laws)
-    put("e-data.json", drafts["beside"])
+    put("e-data.json", [[norwegian, text] for norwegian, text in drafts["beside"].items()])  # pairs, for the Norwegian text is a text and no name of a field
     return found, of
 
 
