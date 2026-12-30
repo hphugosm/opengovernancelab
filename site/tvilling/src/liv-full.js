@@ -131,6 +131,7 @@ function fullMe(R) {
   return [
     el("h3", { tabindex: "-1" }, FP.me),
     el("p", {}, FP.intro(FS, un.length)),
+    FP.advice ? el("p", { class: "tip" }, FP.advice) : null, // in sight, and not only behind AI's mark
     FS.sent && un.length
       ? el(
           "button",
@@ -337,7 +338,7 @@ function fullDraw(B) {
     el(
       "header",
       {},
-      el("div", {}, el("small", {}, "Prototype"), el("h2", { tabindex: "-1" }, fixAt(PRO.i)[0])),
+      protoTop(fixAt(PRO.i)[0]),
       notReal(),
       el(
         "span",
@@ -359,7 +360,6 @@ function fullDraw(B) {
           ),
         ),
       ),
-      el("button", { type: "button", class: "shut", onclick: protoShut }, "Lukk"),
     ),
     el(
       "div",
