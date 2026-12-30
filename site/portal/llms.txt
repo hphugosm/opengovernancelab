@@ -13,6 +13,8 @@
 
 ## How to read the site
 
+The front page sends a browser on to [tvilling/](tvilling/), the portal's new surfaces ("Tvillingen"): one page that draws everything with JavaScript from the files in `tvilling/`, with [tvilling/en.html](tvilling/en.html) in English, whose English texts are drafts by AI, unreviewed. Each page opens with a short plain intro that links here. A tool that runs no script reads the plain pages below.
+
 The portal is one HTML file with addresses after `#` (for example `#lab/…`, `#kommune/0301`), which a fetching tool cannot open. An address copied from a view that has an ordinary page names that page before the `#` (`les/kommune/0301.html#kommune/0301`) and can be fetched as it is. An address with nothing before the `#` can be made into one: `#document/law%3A1982-12-17-84` is `les/dokument/law-1982-12-17-84.html`. The main content is written as ordinary HTML pages that need no script, each linked from the one before, so that no address has to be guessed:
 
 - [les/index.html](les/index.html): where to begin, and where an address with `#` is found.

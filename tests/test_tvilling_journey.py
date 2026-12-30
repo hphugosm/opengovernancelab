@@ -218,9 +218,10 @@ def test_borgerreisen_is_one_table_with_what_two_boards_had():
 def test_the_journey_comes_when_it_is_opened_and_not_before():
     """It is a third of the code. The first page has none of it, and says so when a picture of it does not come."""
     front, later = served(SRC.parent)
-    assert sorted(re.sub(r"-[0-9a-f]{10}", "", name) for name in later) == ["parts/forbedre.css", "parts/forbedre.js", "parts/reise.css", "parts/reise.js"]
+    assert sorted(re.sub(r"-[0-9a-f]{10}", "", name) for name in later) == ["parts/forbedre.css", "parts/forbedre.js", "parts/page.css", "parts/reise.css", "parts/reise.js"]
     code = next(text for name, text in later.items() if name.endswith(".js") and "reise" in name)
-    assert "function lifeSurface()" in code and "function lifeSurface()" not in front and "#reise {" not in front
+    style = next(text for name, text in later.items() if name.startswith("parts/page-"))   # the page's own style, a file since issue #1330
+    assert "function lifeSurface()" in code and "function lifeSurface()" not in front and "#reise {" not in front + style
     own = set(re.findall(r"^(?:async )?function (\w+)", code, re.M)) - {"step", "load", "reach"}   # names the front has inside functions of its own
     used = {name for name in own if re.search(rf"(?<![\w.$]){name}\(", front)}
     assert used == {"readLife", "lifeSurface", "lifeGo", "protoOpen", "reiseDraw", "lifeTick", "lkvDraw", "lkSide", "lkWin", "nodeN", "evFlow", "nodeId"}, "what the front uses of it is used only when it is here"
