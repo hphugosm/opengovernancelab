@@ -735,6 +735,7 @@ function table() {
           el(
             "div",
             { class: "empty" },
+            helpFor(S.q),
             el("b", {}, "Ingen rader passer med filtrene"),
             ...(S.q
               ? [A.rows.filter(finder(S.q)).length].filter(Boolean).map((n) =>

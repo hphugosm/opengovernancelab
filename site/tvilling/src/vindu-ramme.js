@@ -135,6 +135,7 @@ async function drawWin(s, push, back) {
       save,
       st,
     ),
+    ...[helpNow(v.r?.e?.id)].filter(Boolean),
     el(
       "div",
       { class: "wb" },
