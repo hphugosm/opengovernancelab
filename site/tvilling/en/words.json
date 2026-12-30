@@ -1,6 +1,6 @@
 {
 "about": "The page's texts in English (issue #1285). A draft by AI: nobody has checked it.",
-"generated_by": "Claude Opus 5.6",
+"generated_by": "Claude Opus 5.6, Claude Sonnet 5.6",
 "generated_on": "2026-12-29",
 "review_status": "unreviewed",
 "text": {
@@ -2214,7 +2214,6 @@
 "Hvor mye andre passer barnet": "How much others look after the child",
 "Hvor mye av arbeidstiden er hos den som trenger hjelpen?": "How much of the working time is spent with the person who needs the help?",
 "Hvor mye av kvelden går til søknader og rapporter?": "How much of the evening goes to applications and reports?",
-"Hvor mye av lønnen er administrasjon?": "How much of the pay is administration?",
 "Hvor mye av sykdomstiden er venting på neste ledd?": "How much of the time ill is waiting for the next step?",
 "Hvor mye olje og gass er igjen, og hvor?": "How much oil and gas is left, and where?",
 "Hvor ofte endres lovene, og hvem endrer dem?": "How often are the Acts changed, and who changes them?",
@@ -3054,6 +3053,7 @@
 "Nevnt": "Mentioned",
 "Noe av det små kan være viktig for dem det gjelder.": "Some of the small things can matter to those they concern.",
 "Noe av innholdet kom ikke fram. Last siden på nytt.": "Some of the content did not load. Reload the page.",
+"Noe er fortsatt på vei. Det vises når det kommer.": "Something is still on its way. It will be shown when it comes.",
 "Noe svarer ikke. Prøver en gang til …": "Something does not answer. Trying once more …",
 "Noe har endret seg. Fagpersonen skriver det inn én gang, og resten følger etter.": "Something has changed. The professional enters it once, and the rest follows.",
 "Noe i innholdet er feil": "Something in the content is wrong",
@@ -3254,7 +3254,6 @@
 "Postene kom ikke fram. ": "The items did not load. ",
 "Prikkene er samlet etter departement.": "The dots are grouped by ministry.",
 "Prikkene er skoler, sykehjem og andre viktige bygg i en faresone. Velg en kommune for å se sonene. ": "The dots are schools, nursing homes and other important buildings in a hazard zone. Choose a municipality to see the zones. ",
-"Prikkene er yrker i det offentlige, så store som lønnen deres. Summen er området vi kan lete i, ikke en mulig innsparing.": "The dots are occupations in the public sector, as large as their pay. The sum is the area we can look in, not a possible saving.",
 "Prinsipper": "Principles",
 "Prioritert av Digdir": "Priority for Digdir",
 "Privatpersoner navngis ikke. Representanter på Stortinget står bare med navn når det er en del av tittelen på en sak.": "Private individuals are not named. Members of the Storting are named only when the name is part of the title of a case.",
@@ -3428,7 +3427,6 @@
 "SSB spør et utvalg av voksne over 18 år hvert år, og ikke alle svarer. En liten endring kan være tilfeldig.": "SSB asks a sample of adults over 18 every year, and not everyone answers. A small change may be chance.",
 "SSB spør voksne over 18 år hvert år. Barn og unge er ikke med, og ikke alle som blir spurt, svarer. Trykk på en rute for å se hva den henger sammen med. At to ting henger sammen, betyr ikke at det ene er årsaken til det andre.": "SSB asks adults over 18 every year. Children and young people are not included, and not everyone who is asked answers. Press a square to see what it is connected with. That two things are connected does not mean that one causes the other.",
 "SSB spør voksne over 18 år hvert år. Ikke alle som blir spurt, svarer.": "SSB asks adults over 18 every year. Not everyone who is asked answers.",
-"SSB tabell 11418, 09174 og 14668, tre år. KI har sortert yrkene i grupper.": "SSB tables 11418, 09174 and 14668, three years. AI has sorted the occupations into groups.",
 "SSB, Lovdata, Norsk Lovtidend, Helsedirektoratet, DSB og Norsk klimaservicesenter. KI og et program har koblet tjenester, temaer og regler. Ikke kontrollert.": "SSB, Lovdata, Norsk Lovtidend, the Norwegian Directorate of Health, DSB and the Norwegian Centre for Climate Services. AI and a program have linked services, topics and rules. Not checked.",
 "SSB, tabell ": "SSB, table ",
 "SSB, tabell 04362": "SSB, table 04362",
@@ -4237,7 +4235,6 @@
 "august": "August",
 "av alt arbeid går til helse og omsorg": "of all work goes to health and care",
 "av dem fantes ": "of these existed on ",
-"av lønnen i utvalget": "of the pay in the selection",
 "av økonomien ": "of the economy ",
 "av økonomien mangler i statsbudsjettet": "of the economy is missing in the state budget",
 "avgjør klagen": "decides the appeal",
@@ -4778,7 +4775,19 @@
 "én hvert ": "one every ",
 "én hvert minutt": "one every minute",
 "← Alle": "← All",
-"← Tilbake": "← Back"
+"← Tilbake": "← Back",
+". KI har valgt hvilke yrker som hører til.": ". AI has chosen which occupations belong.",
+"Hvor mye av lønnskostnaden er administrasjon?": "How much of the labour cost is administration?",
+"Prikkene er yrker i det offentlige, så store som lønnskostnaden deres. Kronene per yrke er vårt regnestykke av SSBs tall. Summen er området vi kan lete i, ikke en mulig innsparing.": "The dots are occupations in the public sector, as large as their labour cost. The kroner for each occupation are our own reckoning from SSB's figures. The sum is the area we can look in, not a possible saving.",
+"SSB tabell 11418 og 09174, 2023–2025. Kronene per yrke er vårt regnestykke: lønnskostnaden i staten og i kommunene er delt på yrkene etter årsverk og gjennomsnittslønn. SSB holder tilbake små yrker, så årsverkene er litt for få. SSB merker de siste årene i 09174 som foreløpige. KI har sortert yrkene i grupper.": "SSB tables 11418 and 09174, 2023–2025. The kroner for each occupation are our own reckoning: the labour cost of the state and of the municipalities is shared out on the occupations by full-time equivalents and average monthly pay. SSB holds back small occupations, so the full-time equivalents are a little too few. SSB marks the latest years in 09174 as preliminary. AI has sorted the occupations into groups.",
+"av lønnskostnaden i utvalget": "of the labour cost in the selection",
+"Yrkene samlet etter hva slags arbeid det er. Størrelsen er lønnskostnaden.": "The occupations gathered by the kind of work. The size is the labour cost.",
+"Lønnskostnad i milliarder kroner for hver gruppe.": "Labour cost in billion kroner for each group.",
+"KI har plassert hvert yrke i en gruppe. Årsverkene er SSBs egne tall. Kronene per yrke er vårt regnestykke av SSBs tall.": "AI has put each occupation in a group. The full-time equivalents are SSB's own figures. The kroner for each occupation are our own reckoning from SSB's figures.",
+"Lønnskostnaden i ": "The labour cost in ",
+" prosent, og lønnskostnaden i alt ": " per cent, and the labour cost in all ",
+" årsverk i 2025. KI har valgt hvilke yrker som hører til.": " full-time equivalents in 2025. AI has chosen which occupations belong.",
+" millioner": " million"
 },
 "shown": {
 "18-årsbrevet": "The 18th birthday letter",
@@ -10051,6 +10060,14 @@
 "én hvert 61. minutt": "one every 61 minutes",
 "én hvert 66. minutt": "one every 66 minutes",
 "én hvert 8. minutt": "one every 8 minutes",
-"én hvert 9. minutt": "one every 9 minutes"
+"én hvert 9. minutt": "one every 9 minutes",
+"Helse, skole, omsorg og beredskap": "Health, school, care and emergency services",
+"Annet fagarbeid og forsvar": "Other professional work and defence",
+"Drift, bygg, mat og renhold": "Operations, building, food and cleaning",
+"Yrket er ikke oppgitt": "The occupation is not stated",
+"Saksbehandling og rådgivning": "Case handling and advice",
+"Kontor, økonomi, personal og IT": "Office, finance, HR and IT",
+"Ledelse": "Management",
+"Hva slags arbeid det offentlige betaler for, yrke for yrke": "What kind of work the public sector pays for, occupation by occupation"
 }
 }

@@ -918,7 +918,7 @@ const openLink = (r) => {
   const u = r.links?.find(Boolean) || "",
     m = /#(lov|forskrift)\/([\d-]+)$/.exec(u),
     d = DATA.docs[(r.o || r).i],
-    s = /#service-types\/([\w-]+)$/.exec(u) || (!u && d?.[1] === 3 && /^service_type:([\w-]+)$/.exec(d[4]));
+    s = /#service-type\/service_type%3A([\w-]+)$/.exec(u) || (!u && d?.[1] === 3 && /^service_type:([\w-]+)$/.exec(d[4]));
   return m ? LES + (m[1] === "lov" ? "law-" : "forskrift-") + m[2] : s ? LES.replace("dokument/", "tjeneste/") + s[1] : u;
 };
 function context() {
