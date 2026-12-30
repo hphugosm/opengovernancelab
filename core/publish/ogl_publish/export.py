@@ -124,6 +124,7 @@ from . import (  # one to a line, in alphabetical order (issue #620)
     buildbasis,
     consequence,
     earlierlaw,
+    english,
     ministry,
     outsidelinks,
     plainpages,
@@ -155,6 +156,8 @@ HEADERS = """/*
   Cache-Control: public, max-age=300
   Access-Control-Allow-Origin: *
 /parts/*
+  Cache-Control: public, max-age=31536000, immutable
+/tvilling/parts/*
   Cache-Control: public, max-age=31536000, immutable
 /feed/*
   Content-Type: application/atom+xml; charset=utf-8
@@ -1208,14 +1211,17 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
         for name, text in later.items():
             (out / name).parent.mkdir(exist_ok=True)
             (out / name).write_text(text, "utf-8")
+    laws_in_english = english.laws_of(db)  # shown on /tvilling/en.html only, so they are not a file of data/
     db.close()
     new_surfaces: dict[str, Any] = {}
     if site is not None and tvilling.has_page(site.parent / tvilling.FOLDER):  # the new surfaces at /tvilling/ (issue #1153), made from the files above
-        new_surfaces = {tvilling.FOLDER: tvilling.write(out, site.parent / tvilling.FOLDER, site, tvilling_pack)}
+        new_surfaces = {tvilling.FOLDER: tvilling.write(out, site.parent / tvilling.FOLDER, site, tvilling_pack, laws_in_english)}
         if "files" in new_surfaces[tvilling.FOLDER]:
             (out / "index.html").write_text(tvilling.lead_front_here((out / "index.html").read_text("utf-8")), "utf-8")
         if writer.files + plain + new_surfaces[tvilling.FOLDER].get("files", 0) > MAX_FILES:
             raise ExportError(f"the folder would hold more than {MAX_FILES} files")
+    if site is not None:  # what a tool looks for first, in the sitemap too (issue #1330)
+        plainpages.add_to_sitemap(out, [name for name, there in (("llms.txt", (out / "llms.txt").is_file()), (f"{tvilling.FOLDER}/", "files" in new_surfaces.get(tvilling.FOLDER, {}))) if there])
     links = outsidelinks.rows(outsidelinks.collect(out))  # after the site's own files, whose links count too
     parts, texts = outsidelinks.in_parts(links)
     for name, text in texts.items():

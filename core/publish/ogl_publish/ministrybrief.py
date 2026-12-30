@@ -52,6 +52,34 @@ _AS_GRADE = (
 )
 
 
+def rests_on(decision: Mapping[str, Any], brief: Mapping[str, Any]) -> list[list[str]]:
+    """``[publisher, title, address]`` of each source the facts of a decision's why rest on, each once (issue #1312).
+
+    The page links a suggestion to the first of these and to nothing else, never to another report of the same ministry. A source whose publisher the
+    why names comes first, then the other outside sources, then the figures of the build. Empty when the why rests on no fact with an address.
+    """
+    facts = {f["id"]: f for f in brief.get("facts", [])}
+    why = decision.get("why") or {}
+    own = [facts[name] for name in why.get("facts", []) if name in facts and facts[name].get("url")]
+    out: dict[str, list[str]] = {}
+    for f in sorted(own, key=lambda f: (not (f.get("publisher") and f["publisher"] in why.get("text", "")), f["from"] == "build")):
+        out.setdefault(f["url"], [f.get("publisher") or "", f.get("title") or f["statement"], f["url"]])
+    return list(out.values())
+
+
+AUDITOR = "Riksrevisjonen"
+
+
+def link_faults(brief: Mapping[str, Any]) -> list[str]:
+    """The decisions whose link would not be the source they rest on: one with no source, or one whose why names Riksrevisjonen and does not rest on a report of it first."""
+    faults = []
+    for d in brief.get("decisions", []):
+        sources = rests_on(d, brief)
+        if not sources or (AUDITOR in (d.get("why") or {}).get("text", "") and sources[0][0] != AUDITOR):
+            faults.append(d["title"])
+    return faults
+
+
 def _said(part: Any) -> Iterator[str]:
     if isinstance(part, str):
         yield part
