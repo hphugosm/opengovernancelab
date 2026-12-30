@@ -53,6 +53,43 @@ const askFirst = (e) => {
    langOf for a text that stands alone, langIn for the section or the heading of a law that holds it (vindu.js, inEnglish). */
 const langOf = (t) => (EN && !Object.hasOwn(DRAFT, (t || "").trim()) ? "nb" : null),
   langIn = (s) => (EN && !s?.no ? "nb" : null);
+/* A file of data. One that is asked for may never be answered, on a train or by a lost packet, and the page waited for it for ever (issue #1361). So a file is given up when nothing
+   has come for GIVEUP, neither of this one nor of another: a slow line that still brings something is let be. It is asked for once more, and then it is one that did not come. */
+const GIVEUP = 8000,
+  CAME = { at: 0 };
+async function askFile(name, step) {
+  for (let again = true; ; again = false) {
+    const stop = new AbortController(),
+      came = () => (CAME.at = performance.now());
+    came();
+    const watch = setInterval(() => performance.now() - CAME.at > GIVEUP && stop.abort(), GIVEUP / 16);
+    let no = false;
+    try {
+      const r = await fetch(name, { signal: stop.signal });
+      came();
+      if (!r.ok) {
+        no = true; // an answer, and it is no
+        throw Object.assign(Error(name), { answered: true });
+      }
+      const rd = r.body.getReader(),
+        p = [];
+      for (let n = 0; ; ) {
+        const { done, value } = await rd.read();
+        if (done) break;
+        came();
+        p.push(value);
+        n += value.length;
+        step?.(n);
+      }
+      return JSON.parse(await new Blob(p).text());
+    } catch (e) {
+      if (no || !again) throw e;
+      if ($("lt")) $("lt").textContent = "Noe svarer ikke. Prøver en gang til …";
+    } finally {
+      clearInterval(watch);
+    }
+  }
+}
 const $ = (i) => document.getElementById(i),
   el = (t, a = {}, ...k) => {
     const e = document.createElement(t);

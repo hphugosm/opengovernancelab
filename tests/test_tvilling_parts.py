@@ -30,12 +30,12 @@ def test_no_part_asks_another_service():
 
 def test_what_a_part_fetches_is_named_where_it_is_fetched():
     """An address in a variable, or a picture from elsewhere, would pass the test above. So each fetch begins with a file of our own in quotation
-    marks, and nothing is drawn from an address. ``getF`` (vindu.js) is the one that takes a name, and its callers are held to the same."""
+    marks, and nothing is drawn from an address. ``askFile`` (grunn.js) and ``getF`` (vindu.js) are the ones that take a name, and their callers are held to the same."""
     for name in (n for n in PARTS if n.endswith(".js")):
         code = _squeezed(_code(name))
-        for call, first in re.findall(r"\b(fetch|getF)\( ?([^\s,)]+)", code):
+        for call, first in re.findall(r"\b(fetch|askFile|getF)\( ?([^\s,)]+)", code):
             ours = re.match(r'"(?!\w+:|//)[\w./-]+"?', first)
-            assert ours or (name, call, first) in {("vindu.js", "fetch", "n"), ("vindu.js", "getF", "n"), ("samme-tid.js", "getF", "f")}, f"{name}: {call}({first}"
+            assert ours or (name, call, first) in {("grunn.js", "askFile", "name"), ("grunn.js", "fetch", "name"), ("vindu.js", "askFile", "n"), ("vindu.js", "getF", "n"), ("samme-tid.js", "getF", "f")}, f"{name}: {call}({first}"
         if name == "senere.js":   # the page's own parts, by the names the build wrote; no other name comes in there
             code = code.replace('el("link", { rel: "stylesheet", href: at }) : el("script", { src: at })', "")
         assert not re.search(r"\.src ?=(?!=)|new (?:Image|Audio|Worker|XMLHttpRequest|EventSource|WebSocket)\b|\bel\( ?[\"'`](?:img|script|link|object|embed|video|audio|source|frame)[\"'`]", code, re.I), name

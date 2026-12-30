@@ -35,7 +35,7 @@ async function getFolk() {
   if (FOLK) return;
   FOLK = { wait: 1, say: "Henter folkene …" };
   try {
-    const d = await (await fetch("lag-folk.json")).json(),
+    const d = await askFile("lag-folk.json"),
       N = d.cuts.length,
       all = Object.values(d.k)[0].map(() => Array(N).fill(0));
     for (const c in d.k) d.k[c].forEach((b, y) => b.forEach((n, i) => (all[y][i] += n)));

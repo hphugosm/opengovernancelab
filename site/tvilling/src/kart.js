@@ -90,12 +90,7 @@ async function getMap() {
   asked = true;
   try {
     // Without the background there is still a map: the kommuner stand on plain ground, and the page says what is missing.
-    const [m, B] = await Promise.all([
-        fetch("map.json").then((r) => r.json()),
-        fetch("base.json")
-          .then((r) => r.json())
-          .catch(() => NOBASE),
-      ]),
+    const [m, B] = await Promise.all([askFile("map.json"), askFile("base.json").catch(() => NOBASE)]),
       shapes = (o, l) => Object.entries(o).forEach(([c, R]) => (MAP.s[l + c] = { p: area(R), b: span2(R) }));
     MAP = {
       s: {},
@@ -226,7 +221,7 @@ async function getFare(c) {
   if (fare[c] !== undefined || !MAP.files.has(c)) return;
   fare[c] = null;
   try {
-    const f = await (await fetch("../data/farekart/" + c + ".json")).json(),
+    const f = await askFile("../data/farekart/" + c + ".json"),
       [ox, oy] = f.origin,
       sh = (R) => {
         const p = new Path2D();
@@ -290,7 +285,7 @@ async function getOil() {
 }
 let OIL = null;
 async function loadOil() {
-  return OIL || (OIL = await (await fetch("oil.json")).json());
+  return OIL || (OIL = await askFile("oil.json"));
 }
 const oilR = (r, s) => clamp(Math.sqrt(r.left / 576) * clamp(17 + s * 5, 17, 46), 2.4, 46);
 function offshore(c, rect, taken, lev, s) {

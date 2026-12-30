@@ -114,7 +114,7 @@ async function getLag(k) {
   LAG[k] = { L: [], wait: 1 };
   NOLAG.delete(k);
   try {
-    const get = async (f) => (await fetch("lag-" + f + ".json")).json(),
+    const get = (f) => askFile("lag-" + f + ".json"),
       raw = await get(k),
       dot = (o, q) => ({ k, x: q[1], y: q[2], name: q[0], ...o }),
       shape = (R, o) => ({ k, p: area(R), b: span2(R), ...o });
@@ -291,7 +291,7 @@ async function getRef() {
   if (REF) return;
   REF = {};
   try {
-    REF = await (await fetch("lag-ref.json")).json();
+    REF = await askFile("lag-ref.json");
   } catch {}
   lagInfo();
 }
