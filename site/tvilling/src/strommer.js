@@ -7,7 +7,10 @@ const waitApart = (rows, kind) => {
   },
   lawsApart = (rows, on, l, t) => {
     const a = on.filter((r) => amends(r) && (bornOf(r) ?? -1e9) <= t).length;
-    return waitApart(rows, 0) + (a ? ". " + nf(a) + " av de " + nf(l) + " bare endrer, opphever eller setter i kraft andre lover, etter navnet å dømme" : "");
+    return (
+      waitApart(rows, 0) +
+      (a ? ". " + nf(a) + " av de " + nf(l) + " bare endrer, opphever eller setter i kraft andre lover, etter navnet å dømme" : "")
+    );
   };
 function sixSurfaces() {
   const T = U.find((u) => u.id === "tvillingen"),
@@ -669,6 +672,7 @@ function sixSurfaces() {
       title: m.n,
       about: m.h ? "" : "Pengene, reglene og tjenestene departementet har ansvar for.",
       lead: m.h,
+      leadOn: m.hs, // what the sentence rests on, with the figures (issue #1367)
       when,
       src: bY("Stortingets budsjettvedtak for {Y}, SSB tabell 12623, Lovdata, regjeringen.no og Riksrevisjonen."),
       rows: [...ch, ...L],
@@ -732,6 +736,7 @@ function sixSurfaces() {
           // Data from before #1348 has no fifth item: then there is no link, and the page does not stop.
           src: q[4]?.[0] ? [(q[4][0][1].startsWith(q[4][0][0]) ? "" : q[4][0][0] + ": ") + q[4][0][1], q[4][0][2]] : null,
           read: q[2],
+          on: q[5],
           alts: q[3],
         })),
         {
@@ -739,8 +744,8 @@ function sixSurfaces() {
           name: (L) => oldName(L.length),
           rows: isOld,
           fact: (L) => oldFact(L.length, d.regs),
-          read: "Noen er trolig fullført eller ute av bruk.",
-          ask: "Gå gjennom dem samlet, og opphev dem som ikke trengs.",
+          read: "Alder er ingen grunn til å ta bort en regel. Mange av de viktigste har stått urørt lenge.",
+          ask: "Se under Forenkle i Lovverk. Der er det andre tegn som teller.",
         },
         {
           id: "nyttar",

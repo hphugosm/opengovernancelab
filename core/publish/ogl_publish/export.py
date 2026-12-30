@@ -33,6 +33,7 @@ API answers from is also written as a folder of JSON files, shaped by what the p
     data/build_basis/{service}.json and .md   everything for building one service, and the same as a Markdown brief
     data/service_types.json    one draft list of the services of kommuner, each with its legal basis and the sources it comes from (unreviewed)
     data/explore.json          the slice Utforsk reads its latest changes and services' sections from: service types, their sections and laws, regulations, references, latest changes
+    data/simplification.json   where the law could be simpler: signs a program found, and an AI model's proposals, unreviewed
     data/lab_cases.json        the cases in Lovlab: one goal, the sections that decide it and an AI model's proposal, unreviewed
     data/scenario_laws.json    the choices in the simulator with the sections each touches, an AI model's ties, for the scenarios in Lovlab
     data/budget_ties.json      which posts of the state budget pay for what a law or a section is about, an AI model's pairs, for the money in Lovlab
@@ -64,6 +65,7 @@ API answers from is also written as a folder of JSON files, shaped by what the p
     data/rule_faults/<body>.json  the same rows, by the first body that can see to a correction; data/rule_faults/index.json names the parts (issue #1332)
     data/outdated_references/<kind>[-<n>].json  the rows of data/outdated_references.json, those in lover and those in forskrifter, in parts with an index.json (issue #1332)
     data/changed_sections/, data/service_types/, data/more_duties/  the rows of the whole files of those names in the same way: by lover and forskrifter, by level, and by lover and forskrifter (issue #1332)
+    data/state_demands.json    what acts of the last years added to or took from what a kommune must do, what the state said about the money, and the ministry's table of changes in the general grant (unreviewed)
     data/change_alternatives.json  what a language model says for and against each kind of alternative to a change in the law (unreviewed)
     data/section_alternatives.json  by section: what a language model says an alternative could be there, with what speaks for and against it (unreviewed)
     data/background_texts.json  what a language model says for and against each thing Stortinget can do about a section, and questions to the minister (unreviewed)
@@ -606,6 +608,8 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
         # The slice Utforsk reads its latest changes from (issue #185): the same function the API's /v1/explore answers with.
         writer.write("data/explore.json", {"build": manifest["build_id"], **api.explore_graph(db)})
 
+    if api._has_table(db, "simplification_finding"):  # where the law could be simpler
+        writer.write("data/simplification.json", api.simplification_of(db))
     if api._has_table(db, "lab_case"):  # the cases in Lovlab
         writer.write("data/lab_cases.json", api.lab_cases_of(db))
     if api._has_table(db, "scenario_choice"):  # the scenarios in Lovlab
@@ -724,6 +728,9 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
     has_life_events = api._has_table(db, "life_event")
     if has_life_events:
         writer.write("data/life_events.json", api.life_events_of(db))
+    has_demands = api._has_table(db, "state_demand")
+    if has_demands:
+        writer.write("data/state_demands.json", api.state_demands_of(db))
     has_prototypes = api._has_table(db, "service_prototype")
     if has_prototypes:
         prototypes = api.service_prototypes_of(db)
@@ -901,6 +908,7 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
         "service_ideas": ([api.SERVICE_IDEAS_ARE] if has_ideas else []),
         **({name: [api.CHECKLIST_POINTS_ARE, api.CHECKLIST_READINGS_ARE, api.CHECKLIST_DOUBTS_ARE] for name in ("building_checklists", "section_checklist_points")} if has_checklists else {}),
         **({"life_events": [api.LIFE_EVENTS_ARE]} if has_life_events else {}),
+        **({"state_demands": [api.STATE_DEMANDS_ARE]} if has_demands else {}),
         **({"service_prototypes": [api.PROTOTYPES_ARE]} if has_prototypes else {}),
         **({"form_previews": [api.FORM_PREVIEWS_ARE]} if has_previews else {}),
         **({"state_services": [api.STATE_MORE_ARE]} if has_state_more else {}),
@@ -941,6 +949,7 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
         "forms_outside": [api.FORMS_NOT_IN_PACK, api.FORMS_ARE, *repeals_say, api.FORMS_HOURS],
         "form_links": [api.FORMS_ARE, api.FORMS_NOT_IN_PACK, *repeals_say, api.FORMS_HOURS],
         "explore": [api.EXPLORE_IS, api.SERVICE_TYPES_ARE, api.CURRENT_LAW_ONLY],
+        **({"simplification": [api.SIMPLIFICATION_IS]} if api._has_table(db, "simplification_finding") else {}),
         **({"lab_cases": [api.LAB_CASES_ARE]} if api._has_table(db, "lab_case") else {}),
         **({"scenario_laws": [api.SCENARIO_LAWS_ARE]} if api._has_table(db, "scenario_choice") else {}),
         **({"budget_ties": [api.BUDGET_TIES_ARE]} if api._has_table(db, "budget_tie") else {}),
@@ -983,6 +992,7 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
                        **({"rule_faults": provenance(*api.RULE_FAULT_TABLES)} if has_rule_faults else {}),
                        **({name: provenance(*api.CHECKLIST_TABLES) for name in ("building_checklists", "section_checklist_points")} if has_checklists else {}),
                        **({"life_events": provenance(*[t for t in api.LIFE_EVENT_TABLES if api._has_table(db, t)])} if has_life_events else {}),
+                       **({"state_demands": provenance(*[t for t in api.STATE_DEMAND_TABLES if api._has_table(db, t)])} if has_demands else {}),
                        **({"service_prototypes": provenance(*api.PROTOTYPE_TABLES)} if has_prototypes else {}),
                        **({"form_previews": provenance(*api.FORM_PREVIEW_TABLES)} if has_previews else {}),
                        **({"state_services": provenance(*api.STATE_MORE_TABLES)} if has_state_more else {}),
@@ -1030,6 +1040,7 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
                        **({"reference_series": provenance(*api.REFERENCE_TABLES)} if reference else {}),
                        **({"simulator": provenance(*api.SIMULATOR_TABLES)} if simulated else {}),
                        **({"simulator_map": provenance(simulator.MAP)} if on_map else {}),
+                       **({"simplification": provenance(*(t for t in ("simplification_finding", "simplification_sign", "simplification_rule_proposal") if api._has_table(db, t)))} if api._has_table(db, "simplification_finding") else {}),
                        **({"lab_cases": provenance("lab_case", "lab_case_section", "section", "document")} if api._has_table(db, "lab_case") else {}),
                        **({"scenario_laws": provenance("scenario_choice", "scenario_law", "section", "document")} if api._has_table(db, "scenario_choice") else {}),
                        **({"budget_ties": provenance("budget_tie")} if api._has_table(db, "budget_tie") else {}),
@@ -1184,9 +1195,11 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
             "service_type": api.CURATED_TYPES,
             "service_types": api.CURATED_TYPES,
             "service_use": api.SERVICE_USE_STATEMENTS,
+            "simplification": api.SIMPLIFICATION_STATEMENTS,
             "simulator": api.SIMULATOR_STATEMENTS,
             "simulator_map": api.SIMULATOR_STATEMENTS,
             "state_budget": api.STATE_BUDGET_STATEMENTS,
+            "state_demands": api.STATE_DEMAND_STATEMENTS,
             "state_services": api.STATE_MORE_STATEMENTS,
             "supervision_powers": api.SUPERVISION_SUGGESTED,
             "topic_kommuner": api.TOPIC_STATEMENTS,
