@@ -37,7 +37,7 @@ let A = null, S = { only: "" }, U = [], minAt = "", store = { s: {} }, CTX = {},
 const surf = (id) => U.find((u) => u.id === id), surfN = (id) => PART[id] || id, ctx0 = () => (store.lock ? { place: store.lock } : {}),
   snapV = () => JSON.parse(JSON.stringify(snap)), keep = {}, places = () => [], readyMin = async () => made.push("ready"), minName = () => {},
   putMin = async (c) => { made.push(c); U = U.filter((u) => u.id !== "min"); if (c) U.push({ id: "min" }); minAt = c; },
-  putMany = async (C) => { made.push(C.join()); minAt = C.join(); }, lifeGate = async () => {},
+  putMany = async (C) => { made.push(C.join()); minAt = C.join(); }, lifeGate = async () => {}, isImp = () => false, impGate = async () => true, IMPROVE = 0,
   open = (id) => { opened.push(id); A = surf(id) || { id: "tvillingen" }; }, location = { hash: "" }, history = { replaceState: (a, b, h) => (location.hash = h) },
   copy = async (text, done) => { copied.push(text); toast(done); };
 let toast = (...n) => said.push(n.map((x) => (typeof x === "string" ? x : x.k?.[0])).join(" | "));

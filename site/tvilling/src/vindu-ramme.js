@@ -204,6 +204,7 @@ function toSurf(id, r, map) {
       rail();
       layout();
       mark();
+      wake();
     }
   };
   if (A.id === id) go();

@@ -167,11 +167,13 @@ function nodeN(id) {
   const n = id.slice(1);
   switch (id[0]) {
     case "d":
-      return lawN2(DATA.docs[+n][0]);
+      return lawN2(docRow(+n).name);
     case "p": {
       const [i, j] = parOf(id),
-        s = secN(i, j);
-      return parN(s?.[0] ?? "") + (s?.[1] ? " " + s[1] : "");
+        s = secN(i, j),
+        n2 = parN(s?.[0] ?? "") + (s?.[1] ? " " + s[1] : "");
+      if (langIn(s)) ASIS.add(n2);
+      return n2;
     }
     case "h":
       return LIV[+n].w;
@@ -242,7 +244,7 @@ async function readLaw(i) {
   if (!RDOC.has(i)) RDOC.set(i, await lawFile(WK(0, DATA.docs[i])).catch(() => null));
   return RDOC.get(i);
 }
-const times = (n, one, many) => nf(n) + " " + (n === 1 ? one : many);
+const times = (n, one, many) => nf(n) + " " + asShown(n === 1 ? one : many);
 /* The paragraphs a paragraph names in its own words: "§ 10" in the same law, and "opplæringslova § 4-7" in one that has that short name. Read by a program: a name that
    more than one law answers to is left out, and so is a "§" that says it stands in another act. */
 let RNAME = null;
@@ -260,7 +262,7 @@ const rname = () => {
 };
 function refsOf(i, j) {
   const L = RDOC.get(i),
-    t = L?.s[j]?.[2] || "",
+    t = noOf(L?.s[j])[1] || "",
     R2 = [];
   let last = null,
     end = 0;
@@ -334,7 +336,7 @@ async function ties(id, deep = true) {
       const q = WD.tj[k].law.filter((x) => docOf(x[0]) === n);
       add(
         "s" + k,
-        q.length ? "bygger på " + parN(q[0][1]) + (q.length > 1 ? " med flere" : "") : "bygger på loven",
+        q.length ? "bygger på " + parN(q[0][1]) + (q.length > 1 ? " med flere" : "") : "bygger på den",
         q.length + (G2.svcKom.get(k)?.length || 0) / 1e3,
         1,
         F ? q.map((x) => F.s.findIndex((s) => s[0] === x[1])).filter((j) => j >= 0) : null,
@@ -348,7 +350,12 @@ async function ties(id, deep = true) {
     if (d[2] >= 0) depTie(d[2], "har ansvaret");
     KOM.law.forEach((R2, i) => {
       const q = R2.find((x) => x[0] === n);
-      if (q) add("k" + komCode(i), times(q[1], "tjeneste bygger på loven", "tjenester bygger på loven"), q[1] + (isMine(i) ? 1e4 : 0), 1);
+      if (q)
+        add(
+          "k" + komCode(i),
+          times(q[1], "lokal forskrift bygger på den", "lokale forskrifter bygger på den"),
+          q[1] + (isMine(i) ? 1e4 : 0),
+        );
     });
   }
   function depTie(d, why) {
@@ -423,7 +430,7 @@ async function ties(id, deep = true) {
   if (id[0] === "k") {
     const i = DATA.kom.rows.findIndex((_, z) => "k" + komCode(z) === id);
     for (const [k, L2] of G2.svcKom) if (L2.includes(i)) add("s" + k, "på nettsidene til kommunen", L2.length);
-    for (const [d, c] of KOM.law[i] || []) doc(d, times(c, "tjeneste bygger på den", "tjenester bygger på den"), c);
+    for (const [d, c] of KOM.law[i] || []) doc(d, times(c, "lokal forskrift bygger på den", "lokale forskrifter bygger på den"), c);
     if (G2.post0.has("outkommuner")) add("ooutkommuner", "penger fra staten", 1);
     const me = KS.rows.find((r) => r.id === id);
     for (const r of G2.kom0) if (r !== me && r.fylke === me.fylke) add(r.id, "samme fylke", r.people);
@@ -529,21 +536,22 @@ const some = (n) => (n ? nf(n) : null),
     return Array.from({ length: 10 }, (_, i) => [String(y1 - 9 + i), hits.filter((h) => h <= TODAY && yearOf(h) === y1 - 9 + i).length]);
   },
   /* The beginning of a text, whole paragraphs until there is enough to say what it is about */
-  start3 = (t) => {
+  start3 = (t, s) => {
     const L = (t || "").split("\n");
     let n = 1;
     while (n < L.length && L.slice(0, n).join("").length < 160) n++;
-    return prose(L.slice(0, n).join("\n"));
+    return prose(L.slice(0, n).join("\n"), s);
   },
-  prose = (t) => (t || "").split("\n").map((p) => el("p", {}, p));
+  /* s: the section the text is from */
+  prose = (t, s) => (t || "").split("\n").map((p) => el("p", { lang: langIn(s) }, p));
 function lawText(i, F) {
   return F.s.map((s, j) =>
     el(
       "section",
       {},
-      s[4] !== F.s[j - 1]?.[4] && F.c[s[4]] ? el("h3", {}, F.c[s[4]][1]) : null,
-      el("h4", {}, rgo("p" + i + "." + j, parN(s[0]) + (s[1] ? " " + s[1] : ""))),
-      prose(s[2]),
+      s[4] !== F.s[j - 1]?.[4] && F.c[s[4]] ? el("h3", { lang: langIn(F.c[s[4]]) }, F.c[s[4]][1]) : null,
+      el("h4", { lang: langIn(s) }, rgo("p" + i + "." + j, parN(s[0]) + (s[1] ? " " + s[1] : ""))),
+      prose(s[2], s),
     ),
   );
 }
@@ -561,7 +569,7 @@ function tiles(i, F) {
       el(
         "div",
         { class: "rch" },
-        by.size > 1 ? el("b", {}, F.c[k]?.[1] || "") : null,
+        by.size > 1 ? el("b", { lang: langIn(F.c[k]) }, F.c[k]?.[1] || "") : null,
         el(
           "div",
           {},
@@ -571,6 +579,7 @@ function tiles(i, F) {
               {
                 type: "button",
                 "data-go": "p" + i + "." + j,
+                lang: langIn(F.s[j]),
                 title: parN(F.s[j][0]) + " " + (F.s[j][1] || ""),
                 style: "--h:" + Math.round(Math.sqrt((c.get(j) || 0) / top) * 100) + "%",
                 onclick: () => ride("p" + i + "." + j),
@@ -584,6 +593,13 @@ function tiles(i, F) {
     ),
   );
 }
+/* The first day a change applies from. Some are adopted before the day is set. */
+const firstDay = (K) => {
+  const d = K.map((k) => k[0])
+    .filter(Boolean)
+    .sort()[0];
+  return d ? "Den første fra " + say(num(d)) + "." : "Dagen er ikke fastsatt.";
+};
 async function tell(id, lev) {
   const t = nodeT(id),
     n = +id.slice(1),
@@ -599,19 +615,21 @@ async function tell(id, lev) {
       dn = (G2.down.get(n) || []).length,
       f = fact([
         ["paragrafer", F ? nf(F.s.length) : null],
-        ["regler under", d[1] === 0 && dn ? nf(dn) : null],
+        ["dokumenter under", d[1] === 0 && dn ? nf(dn) : null],
         ["regler viser hit", F?.r.length ? nf(F.r.length) : null],
         ["tjenester", G2.svc.get(n) ? nf(G2.svc.get(n).length) : null],
         ["skjemaer", G2.form.get(n) ? nf(G2.form.get(n).length) : null],
       ]),
-      aim = F?.s.find((s) => /formål/i.test(s[1] || "")) || F?.s[0];
+      aim = F?.s.find((s) => /formål/i.test(noOf(s)[0] || "")) || F?.s[0];
     if (lev === 1) return [f];
     if (lev === 2)
       return [
         f,
         lawChain(n, dn, F),
         usesOf(n).length ? kib(HOWF) : G2.post.has(n) ? kib("KI har koblet loven til posten på budsjettet.") : null,
-        aim ? el("blockquote", {}, start3(aim[2]), el("small", {}, parN(aim[0]) + (aim[1] ? " " + aim[1] : ""))) : null,
+        aim
+          ? el("blockquote", {}, start3(aim[2], aim), el("small", { lang: langIn(aim) }, parN(aim[0]) + (aim[1] ? " " + aim[1] : "")))
+          : null,
         el("p", { class: "rl" }, depName(d[2]), r.changed != null ? ". Sist endret " + say(r.changed) + "." : "."),
         r.hits.length ? el("div", {}, el("small", {}, "Endringer per år"), r_cols2(years10(r.hits))) : null,
         F?.k.length
@@ -619,7 +637,8 @@ async function tell(id, lev) {
               "p",
               { class: "rl" },
               el("b", {}, times(F.k.length, "endring er vedtatt", "endringer er vedtatt")),
-              " og gjelder senere. Den første fra " + say(num(F.k[0][0])) + ".",
+              " og gjelder senere. ",
+              firstDay(F.k),
             )
           : null,
       ];
@@ -653,13 +672,19 @@ async function tell(id, lev) {
             : null,
         ],
       ]),
-      L2 = el("p", { class: "rl" }, rgo("d" + i, lawN2(DATA.docs[i][0])), s[4] != null && F.c[s[4]] ? ", " + F.c[s[4]][1] : "");
+      L2 = el(
+        "p",
+        { class: "rl" },
+        rgo("d" + i, lawN2(DATA.docs[i][0])),
+        s[4] != null && F.c[s[4]] ? el("span", { lang: langIn(F.c[s[4]]) }, ", " + F.c[s[4]][1]) : "",
+      );
     if (lev === 1) return [L2, f];
-    if (lev === 2) return [L2, f, el("blockquote", {}, start3(s[2]))];
-    if (lev === 3) return [L2, el("div", { class: "rtx" }, prose(s[2]))];
+    if (lev === 2) return [L2, f, el("blockquote", {}, start3(s[2], s))];
+    if (lev === 3) return [L2, el("div", { class: "rtx" }, prose(s[2], s))];
     return [
       L2,
-      el("div", { class: "rtx" }, prose(s[2])),
+      el("div", { class: "rtx" }, prose(s[2], s)),
+      s.no ? el("div", { lang: "nb" }, el("h4", { lang: "en" }, "The Norwegian text, the one that applies"), prose(s.no[1])) : null,
       s[6]?.length
         ? el(
             "div",
@@ -668,7 +693,7 @@ async function tell(id, lev) {
             el(
               "ul",
               {},
-              s[6].map((x) => el("li", {}, x)),
+              s[6].map((x) => el("li", { lang: langOf(x) }, x)),
             ),
           )
         : null,
@@ -706,7 +731,7 @@ async function tell(id, lev) {
           el(
             "blockquote",
             {},
-            el("p", {}, w),
+            el("p", { lang: langOf(w) }, w),
             P2?.[0] ? el("small", {}, rgo("d" + docOf(P2[0][0]), lawN2(P2[0][4] || "") + " " + parN(P2[0][1]))) : null,
           ),
         ),
@@ -868,7 +893,7 @@ async function tell(id, lev) {
     return [
       ki,
       r.wrong ? el("p", { class: "big" }, r.wrong) : null,
-      lev > 1 && r.q ? el("blockquote", {}, r.q) : null,
+      lev > 1 && r.q ? el("blockquote", { lang: langOf(r.q) }, r.q) : null,
       lev > 1 && r.why ? el("p", {}, el("b", {}, "Hvorfor det betyr noe: "), r.why) : null,
       lev > 2 && r.fix ? el("p", {}, el("b", {}, "Forslag: "), r.fix) : null,
     ];

@@ -59,6 +59,32 @@ const ASP = ["Tjenester", "Lover", "Økonomi", "Demografi", "Forenkling", "Annet
   };
 let KOM = null,
   KLINK = null;
+/* Which lists of possible duties KOM.duty holds (issue #1264). The build sends the totals in kom.json as dl: [first list, second list, of the second found by AI].
+   No section is on both lists, so the build adds them; the second is null when the build did not have it.
+   AI found most of the second list, so the count is AI's too (rule 4): dutyAI gives [when, models] from om.json, and null when AI found none. */
+const dutyAI = () => (KOM?.dl?.[2] ? madeBy("kom.json duty", null, null) : null),
+  dutyKi = () => (dutyAI() ? 1 : 0),
+  dutyByAI = () => {
+    const [when, model] = dutyAI() || [];
+    return model ? "KI (" + model + ", " + when + ")" : "KI";
+  },
+  dutyBy = () => (dutyAI() ? "funnet av et program og av " + dutyByAI() + ". Ikke validert." : "funnet av et program. Ikke validert."),
+  dutyWho = () => (dutyAI() ? "et program eller KI" : "et program"),
+  dutyLists = () => {
+    const [a, b, ki] = KOM?.dl || [],
+      n = (x) => nf(x).replace(/ /g, "\u00a0"); // a number is not broken across two lines
+    if (a == null) return "";
+    return b == null
+      ? "Tallet teller bare den første listen over mulige plikter, " + n(a) + " paragrafer. Den andre listen var ikke med da tallene ble laget."
+      : "Tallet teller begge listene over mulige plikter: " +
+          n(a) +
+          " paragrafer fra den første og " +
+          n(b) +
+          " fra den andre. " +
+          (ki ? n(ki) + " av dem på den andre listen er funnet av " + dutyByAI() + ". Ikke validert. " : "") +
+          "Ingen paragraf står på begge listene. Et funn på den andre listen er tatt ut når ordene allerede står i et kapittel rundt eller inni som er på den første. " +
+          "I noen forskrifter står både et kapittel og kapitler i det på samme liste, så noen ord kan være talt mer enn én gang.";
+  };
 const aspOf = (c) => c.g || (c.g = ASP.find((a) => GMAP[a]?.includes(c.h)) || "Annet");
 function addAspects() {
   if (!KOM) return;
@@ -115,8 +141,10 @@ function addAspects() {
     num1("Mulige plikter for kommuner", "Lover", (r) => (r.i == null ? null : KOM.duty[r.i] || null), 0, {
       wd: 140,
       pr: 1,
+      ki: dutyKi(),
+      kw: dutyBy,
       star: 1,
-      tip: "Paragrafer der et program har funnet at en kommune skal gjøre noe. Bare den første av to lister er talt opp. Begge står under «Mulige plikter for kommuner» i detaljene. Ikke komplett, og ikke kontrollert av noen.",
+      tip: "Paragrafer der " + dutyWho() + " har funnet at en kommune skal gjøre noe. " + dutyLists() + " Begge står under «Mulige plikter for kommuner» i detaljene. Ikke komplett, og ikke kontrollert av noen.",
     }),
     num1(
       "Kommuner som bruker den",
@@ -236,7 +264,6 @@ function addAspects() {
   );
   V.cols.filter((c) => ["Hvem er den for", "Utfører", "Klage til", "Tilsyn", "Område"].includes(c.h)).forEach((c) => (c.star = 1));
   /* ministries */
-  surf("departement").rows.forEach((r) => (r.svcs = V.rows.filter((q) => q.dep === r.m.d).length));
   const Dp = surf("departement"),
     qw = () => (A === Dp ? qOf()?.w : null),
     w0 = Dp.weight,
@@ -299,8 +326,11 @@ function addAspects() {
       {
         star: 1,
         pr: 1,
+        ki: dutyKi(),
+        kw: dutyBy,
         wd: 140,
-        tip: "Paragrafer i lover og forskrifter departementet eier, der et program har funnet at en kommune skal gjøre noe. Bare den første av to lister er talt opp. Ikke komplett, og ikke kontrollert.",
+        tip:
+          "Paragrafer i lover og forskrifter departementet eier, der " + dutyWho() + " har funnet at en kommune skal gjøre noe. " + dutyLists() + " Ikke komplett, og ikke kontrollert.",
       },
     ),
     num1("EU-regler som venter", "Lover", euD, 0, { star: 1, off: 0, wd: 140 }),
@@ -591,7 +621,7 @@ function aspBar() {
   if (A.id === "kommune") {
     if (places().length) return itemChips(b);
   }
-  if (A.alt || A.dept || A.id === "tvillingen" || A.id === "borgerreisen") return kindChips(b);
+  if (A.alt || A.dept || A.id === "tvillingen" || A.id === "borgerreisen" || isImp(A.id)) return kindChips(b);
   if (rowsMode()) return altChips(b);
   b.className = "";
   const has = ASP.slice(2, -1).filter((a) => aspCols(a).length); // one theme alone is no choice
@@ -604,7 +634,7 @@ function aspBar() {
           class: "chip",
           "aria-pressed": aspOn(a),
           style: "--c:var(--" + ASPI[a] + ")",
-          title: (aspOn(a) ? "Skjul" : "Vis") + " det viktigste om " + a.toLowerCase(),
+          title: (aspOn(a) ? "Skjul" : "Vis") + " det viktigste om " + asShown(a).toLowerCase(),
           onclick: () => toggleAsp(a),
         },
         a,

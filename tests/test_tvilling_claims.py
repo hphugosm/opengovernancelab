@@ -18,20 +18,24 @@ def _between(code: str, begins: str, ends: str) -> str:
     return code[code.index(begins): code.index(ends, code.index(begins))]
 
 
-HELPERS = _between(FLATER, '/* "Hvorfor se på denne"', "function surfaces() {")
+HELPERS = _between(FLATER, '/* "Hvorfor se på denne"', "/* The ministry of an EU rule")
+# the page's own rule for 30 years, which both counts build on
+BORN = _between((SRC / "roller.js").read_text("utf-8"), "const bornOf =", "  NODAY =").rstrip().rstrip(",") + ";"
 
 FRAME = """
-const nf = (n) => String(n), OLD = 100, NY = 500, iso = (t) => (t === OLD ? "1997-01-01" : "?"), NYW = () => "1. januar 2027",
+const num = (x) => Date.parse(x) / 864e5, asShown = (t) => t;
+const nf = (n) => String(n), OLD = num("1997-01-01"), NY = 500, iso = (t) => (t === OLD ? "1997-01-01" : "?"), NYW = () => "1. januar 2027",
   out = (u, w) => ({ a: u, w });
 let A = { rows: [], actions: [] };
 const actOf = (a) => A.rows.filter(a.rows);
 const DATA = {
   docs: [["Gammel", 1, 0, 50, "1950-01-01-1"], ["Uten endring", 1, 0, null, "1927-05-20-3729"], ["Ny uten endring", 1, 0, null, "2001-01-01-1"],
-         ["Endres", 0, 0, 300, "2005-01-01-1"], ["Begynner", 0, 0, null, "2025-04-25-12"], ["Begge", 1, 0, 300, "2010-01-01-1"]],
+         ["Endres", 0, 0, 300, "2005-01-01-1"], ["Begynner", 0, 0, null, "2025-04-25-12"], ["Begge", 1, 0, 20000, "2010-01-01-1"]],
   coming: [[500, 3, "a", ["change"]], [500, 4, "b", ["starts"]], [500, 5, "c", ["starts"]], [500, 5, "d", ["repeal"]], [600, 4, "e", ["change"]]],
   eu: [["Forordning (EU) 2024/1", "amending X", 10, "https://eur-lex.europa.eu/1", [3], 1], ["Direktiv (EU) 2024/2", "amending Y", 11, "https://eur-lex.europa.eu/2", [3, 5], 0]],
 };
 const rowOf = (d, i) => ({ id: "d" + i, i, kind: d[1], changed: d[3] });
+%s
 %s
 const text = (w) => (w || []).map((x) => (typeof x === "string" ? x : x.w + " <" + x.a + ">")).join("");
 const say = {};
@@ -43,7 +47,7 @@ console.log(JSON.stringify(say));
 def _run(steps: str) -> dict:
     if not shutil.which("node"):
         pytest.skip("node is not here")
-    done = run_node(FRAME % (HELPERS, steps))
+    done = run_node(FRAME % (BORN, HELPERS, steps))
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)
 

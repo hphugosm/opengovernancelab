@@ -28,7 +28,7 @@ const WT2 = {
                 },
               },
               el("option", { value: "" }, "Gå til kapittel"),
-              chs.map((c) => el("option", { value: c }, [L.c[c][0], L.c[c][1]].filter(Boolean).join(". "))),
+              chs.map((c) => el("option", { value: c, lang: langIn(L.c[c]) }, [L.c[c][0], L.c[c][1]].filter(Boolean).join(". "))),
             )
           : null;
     const draw = () => {
@@ -38,15 +38,15 @@ const WT2 = {
       let c = -1,
         m = 0;
       for (const s of L.s) {
-        if (w && !(parN(s[0]) + " " + (s[1] || "") + " " + s[2]).toLowerCase().includes(lw)) continue;
+        if (w && !(parN(s[0]) + " " + (s[1] || "") + " " + s[2] + " " + noOf(s).join(" ")).toLowerCase().includes(lw)) continue;
         m++;
         if (s[4] !== c && s[4] != null) {
           c = s[4];
-          H.push(el("h3", { "data-c": c }, [L.c[c][0], L.c[c][1]].filter(Boolean).join(". ")));
+          H.push(el("h3", { "data-c": c, lang: langIn(L.c[c]) }, [L.c[c][0], L.c[c][1]].filter(Boolean).join(". ")));
         }
         H.push(parBox(L, s, w));
       }
-      box.replaceChildren(...H);
+      box.replaceChildren(...H.filter(Boolean));
       n.textContent = w
         ? nf(m) + " av " + nf(L.s.length) + " paragrafer"
         : nf(L.s.length) + (L.s.length === 1 ? " paragraf" : " paragrafer");
@@ -70,14 +70,19 @@ const WT2 = {
         el(
           "article",
           { class: "ev" },
-          el("h3", {}, (c[0] ? dn(c[0]) : "Dagen er ikke fastsatt") + ": " + (c[2] || "Hele teksten")),
-          el("p", {}, (what[c[1]] || "Endres") + ". ", el("span", { class: "soft" }, c[3] || "")),
+          el(
+            "h3",
+            {},
+            (c[0] ? dn(c[0]) : "Dagen er ikke fastsatt") + ": ",
+            c[2] ? el("span", { lang: langOf(c[2]) }, c[2]) : "Hele teksten",
+          ),
+          el("p", {}, (what[c[1]] || "Endres") + ". ", el("span", { class: "soft", lang: langOf(c[3]) }, c[3] || "")),
           c[4].map(([sy, wo]) =>
             el(
               "div",
               { class: "new" },
-              el("p", { class: "soft" }, sy),
-              wo.map((p) => el("p", {}, p)),
+              el("p", { class: "soft", lang: langOf(sy) }, sy),
+              wo.map((p) => el("p", { lang: langOf(p) }, p)),
             ),
           ),
           c[5] && ltUrl(c[5]) ? out(ltUrl(c[5]), c[6] || act2(c[5])) : null,
@@ -90,7 +95,12 @@ const WT2 = {
         "article",
         { class: "ev" + (own ? " now" : "") },
         el("h3", {}, dn(a[0])),
-        el("p", {}, a[2] || act2(a[1]), ltUrl(a[1]) ? [" ", out(ltUrl(a[1]), "Endringen hos Lovdata")] : null),
+        el(
+          "p",
+          {},
+          a[2] ? el("span", { lang: langOf(a[2]) }, a[2]) : act2(a[1]),
+          ltUrl(a[1]) ? [" ", out(ltUrl(a[1]), "Endringen hos Lovdata")] : null,
+        ),
         a[3].length
           ? el(
               "p",
@@ -110,16 +120,17 @@ const WT2 = {
         o ? storting(o, L.p[a[1]]) : null,
       );
     });
+    const nl = nextLaw(i);
     const first = L.o[(isLaw ? "lov/" : "forskrift/") + x.k.slice(1)],
       orig = first
         ? el(
             "article",
             { class: "ev" },
             el("h3", {}, dn(x.k.slice(1, 11)) + ": Vedtatt"),
-            el("p", {}, first[0]),
+            el("p", { lang: langOf(first[0]) }, first[0]),
             storting(first, L.p["lov/" + x.k.slice(1)]),
           )
-        : el("article", { class: "ev" }, el("h3", {}, dn(x.k.slice(1, 11)) + ": Vedtatt"), el("p", {}, L.t));
+        : el("article", { class: "ev" }, el("h3", {}, dn(x.k.slice(1, 11)) + ": Vedtatt"), el("p", { lang: langOf(L.t) }, L.t));
     function storting(o, p) {
       return [
         el("p", { class: "soft" }, [o[3] ? "Foreslått av " + o[3] + "." : "", o[4] || ""].filter(Boolean).join(" ")),
@@ -200,9 +211,25 @@ const WT2 = {
         [
           "kommer",
           "Det som kommer",
-          L.k.length,
-          com.length
-            ? [el("p", { class: "soft" }, "Endringer som er vedtatt, men ikke gjelder ennå."), ...com]
+          L.k.length + (nl ? 1 : 0),
+          com.length || nl
+            ? [
+                nl
+                  ? el(
+                      "article",
+                      { class: "ev now" },
+                      el("h3", {}, "En ny lov med samme navn er vedtatt"),
+                      el(
+                        "p",
+                        {},
+                        nl[1] == null ? "Dagen den begynner å gjelde, er ikke fastsatt." : "Den begynner å gjelde " + say(nl[1]) + ".",
+                      ),
+                      el("p", {}, rowLink(docRow(nl[0]))),
+                    )
+                  : null,
+                com.length ? el("p", { class: "soft" }, "Endringer som er vedtatt, men ikke gjelder ennå.") : null,
+                ...com,
+              ]
             : [el("p", { class: "soft" }, "Vi har ikke funnet vedtatte endringer som ennå ikke gjelder.")],
         ],
         [
@@ -267,9 +294,15 @@ const WT2 = {
   },
   async svc(x) {
     WD ||= await getF("win.json");
+    try {
+      KLINK ||= await getF("kom-lenker.json");
+    } catch {}
     const V = surf("tjenester"),
       r = V.rows[x.k],
       t = WD.tj[x.k],
+      kid = KOM.stid.indexOf(t.id),
+      // where a kommune has both a page and a form, the address may be to either, so the link says only whose it is
+      withForm = kid < 0 ? [] : DATA.kom.rows.flatMap((q, i) => (KOM.form[i].includes(kid) ? [[komName(q[0]), KLINK?.[q[0]]?.[kid]]] : [])),
       ro = { duty: "Plikt", right: "Rett", may: "Kan gis", procedure: "Slik skal saken behandles", fee: "Gebyr", control: "Kontroll" },
       sols = [
         t.demo ? { n: "Prototype: " + WD.demo[t.demo].t, s: { t: "sol", ref: "demo", v: t.demo } } : null,
@@ -317,7 +350,14 @@ const WT2 = {
       name: r.name,
       ai: V.mark,
       src: t.src[0]
-        ? [t.src[0][1], /brreg/.test(t.src[0][1]) ? "Åpne hos Brønnøysund" : "Åpne tjenestens side"]
+        ? [
+            t.src[0][1],
+            /brreg/.test(t.src[0][1])
+              ? "Åpne hos Brønnøysund"
+              : /regel-ide\/kommunetjenester\/$/.test(t.src[0][1])
+                ? "Åpne Regel-IDEs liste over kommunetjenester"
+                : "Åpne tjenestens side",
+          ]
         : t.pg[0]
           ? [t.pg[0][2], "Se den hos " + t.pg[0][0]]
           : null,
@@ -326,7 +366,7 @@ const WT2 = {
         ["Departement", t.st ? t.st[1] : depName(r.dep)],
         ["For", r.who],
         ["Gir", r.result || t.res],
-        ["Regler bak", nf(t.law.length)],
+        ["Paragrafer bak", nf(t.law.length)],
         ["Kommuner med skjema", t.kom == null ? null : nf(t.kom)],
       ],
       go: [
@@ -346,7 +386,7 @@ const WT2 = {
                   el(
                     "div",
                     { class: "says" },
-                    el("p", {}, p[0]),
+                    el("p", { lang: langOf(p[0]) }, p[0]),
                     el(
                       "p",
                       { class: "soft" },
@@ -416,10 +456,12 @@ const WT2 = {
         [
           "hvem",
           "Kommuner og kilder",
-          t.pg.length + t.src.length,
+          t.pg.length + t.src.length + withForm.length,
           [
             t.pg.length ? el("h3", {}, "Slik beskriver kommunene den") : null,
             t.pg.length ? ulist(t.pg, (p) => [out(p[2], p[0]), el("span", { class: "soft" }, " " + p[1])]) : null,
+            withForm.length ? el("h3", {}, "Kommuner der vi har funnet et skjema") : null,
+            withForm.length ? ulist(withForm, ([n, u]) => (u ? out(u, n) : n)) : null,
             el("h3", {}, "Kilder"),
             ulist(t.src, (s) => out(s[1], s[0])),
           ],
@@ -588,7 +630,7 @@ const WT2 = {
                 "section",
                 { class: "card" },
                 el("h3", {}, "Slik står det nå"),
-                s ? parBox(L, s, hq) : [el("blockquote", {}, r.q), out(url, "Åpne stedet")],
+                s ? parBox(L, s, hq) : [el("blockquote", { lang: langOf(r.q) }, r.q), out(url, "Åpne stedet")],
               ),
               el(
                 "section",
@@ -603,8 +645,8 @@ const WT2 = {
                   ? el(
                       "div",
                       { class: "diff" },
-                      el("p", {}, el("span", { class: "soft" }, "Nå: "), el("del", {}, r.was || r.q)),
-                      el("p", {}, el("span", { class: "soft" }, "Nytt: "), el("ins", {}, r.b)),
+                      el("p", {}, el("span", { class: "soft" }, "Nå: "), el("del", { lang: langOf(r.was || r.q) }, r.was || r.q)),
+                      el("p", {}, el("span", { class: "soft" }, "Nytt: "), el("ins", { lang: langOf(r.b) }, r.b)),
                     )
                   : null,
               ),
@@ -615,7 +657,7 @@ const WT2 = {
                 "section",
                 { class: "card" },
                 el("h4", {}, a[0] + " " + (a[1] || "")),
-                el("blockquote", {}, a[2]),
+                el("blockquote", { lang: langOf(a[2]) }, a[2]),
                 el(
                   "div",
                   { class: "acts" },
@@ -642,7 +684,7 @@ const WT2 = {
                   ),
                   el("h3", {}, "Klar til å lime inn i et utkast"),
                 ),
-                el("blockquote", {}, e[2]),
+                el("blockquote", { lang: langOf(e[2]) }, e[2]),
                 e[3] ? el("p", {}, e[3]) : null,
               ]
             : [el("p", { class: "soft" }, "KI har ikke skrevet en ferdig endringstekst for denne."), e[3] ? el("p", {}, e[3]) : null],
@@ -686,12 +728,7 @@ const WT2 = {
           [...r.ev]
             .reverse()
             .map((e) =>
-              el(
-                "article",
-                { class: "ev" + (e[1] >= TODAY ? " now" : "") },
-                el("h3", {}, say(e[1])),
-                el("p", {}, Z.facts(r).find((z) => z[1] === say(e[1]))?.[0] || e[2]),
-              ),
+              el("article", { class: "ev" + (e[1] >= TODAY ? " now" : "") }, el("h3", {}, say(e[1])), el("p", {}, EV[e[0]] || e[2])),
             ),
         ],
         ["dok", "Dokumentene", b[0].length, [ulist(b[0], (d) => out(d[1].replace(/^http:/, "https:"), d[0]))]],
@@ -942,12 +979,17 @@ const WT2 = {
             el(
               "div",
               { class: "cards" },
-              el("section", { class: "card" }, el("h3", {}, "Slik står det nå"), s ? parBox(L, s, r.q) : el("blockquote", {}, r.q)),
+              el(
+                "section",
+                { class: "card" },
+                el("h3", {}, "Slik står det nå"),
+                s ? parBox(L, s, r.q) : el("blockquote", { lang: langOf(r.q) }, r.q),
+              ),
               el(
                 "section",
                 { class: "card aib" },
                 el("div", { class: "aih" }, kib(...Z.mark.slice(1)), el("h3", {}, r.b ? "Forslag" : "Kan stå som den er")),
-                r.b ? el("p", {}, r.b) : null,
+                r.b ? el("p", { lang: langOf(r.b) }, r.b) : null,
                 r.pro ? el("p", {}, el("b", {}, "For: "), r.pro) : null,
                 r.con ? el("p", {}, el("b", {}, "Mot: "), r.con) : null,
                 r.prot ? el("p", {}, el("b", {}, "Verner: "), r.prot) : null,
