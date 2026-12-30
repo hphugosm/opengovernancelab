@@ -87,7 +87,7 @@ async function drawWin(s, push, back) {
       ),
     ),
   );
-  const why = v.r && v.A === A ? A.actions.filter((a) => actOf(a).includes(v.r)) : [],
+  const why = v.r && v.A === A ? whyOf(v.r) : [],
     go = (v.go || []).filter((g) => g && (g[2] !== undefined || g.length === 2) && surf(g[1])),
     onMap = v.r?.places && v.A && surf("tvillingen").rows.includes(v.r);
   const save = el(
@@ -154,7 +154,7 @@ async function drawWin(s, push, back) {
                 el(
                   "ul",
                   {},
-                  why.map((a) => el("li", {}, a.why ? asShown(a.why(v.r)) + " " : "", a.ask)),
+                  why.map((w) => el("li", {}, ...w)),
                 ),
               )
             : null,
