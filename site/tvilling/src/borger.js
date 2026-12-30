@@ -73,7 +73,7 @@ function lifeSurface() {
         T
           ? [
               about(yr("sum")(T)),
-              "steg i året " + (T.e.id === "dod" ? "ved " : "når man ") + low(T.name) + ". Det er flest, slik KI teller",
+              "steg i året har alle til sammen " + (T.e.id === "dod" ? "ved " : "når de ") + low(T.name) + ". Det er flest, slik KI teller",
               null,
               "form",
             ]
@@ -201,7 +201,7 @@ function lifeSurface() {
             .map(([w]) => w)
             .join(", "),
         ],
-        ["Klagen går til", ev(r).kl.join(", ") || null],
+        ["Klagen går til", ev(r).K.length ? klSay(ev(r)) : null],
       ].filter((f) => f[1]),
     lists: (r) => [
       ["Tjenester man møter", ev(r).K.map((k) => surf("tjenester").rows[k])],

@@ -12,7 +12,10 @@ function langLink() {
       hreflang: EN ? "nb" : "en",
       href: EN ? "./" : "en.html",
       title: EN ? "Les siden på norsk" : "Read in English. Unofficial translation by AI, and there may be errors",
-      onclick: (ev) => (ev.currentTarget.href = (EN ? "./" : "en.html") + (/^#[\w-]*$/.test(location.hash) ? location.hash : "")),
+      onclick: (ev) => {
+        sameKommune();
+        ev.currentTarget.href = (EN ? "./" : "en.html") + (/^#[\w-]*$/.test(location.hash) ? location.hash : "");
+      },
     },
     el("i", { "aria-hidden": "true" }),
     el("span", {}, EN ? "Norsk" : "English"),
@@ -61,7 +64,8 @@ if (EN) {
   // The longer texts beside the laws stand in a file of their own. The page does not wait for them.
   setTimeout(() =>
     getF("e-data.json").then(
-      (more) => {
+      (pairs) => {
+        const more = Object.fromEntries(pairs);
         Object.assign(DRAFT, more);
         Object.assign(WORDS, more);
         put(document.body);

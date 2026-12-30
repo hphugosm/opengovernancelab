@@ -264,7 +264,6 @@ function addAspects() {
   );
   V.cols.filter((c) => ["Hvem er den for", "Utfører", "Klage til", "Tilsyn", "Område"].includes(c.h)).forEach((c) => (c.star = 1));
   /* ministries */
-  surf("departement").rows.forEach((r) => (r.svcs = V.rows.filter((q) => q.dep === r.m.d).length));
   const Dp = surf("departement"),
     qw = () => (A === Dp ? qOf()?.w : null),
     w0 = Dp.weight,
@@ -622,7 +621,7 @@ function aspBar() {
   if (A.id === "kommune") {
     if (places().length) return itemChips(b);
   }
-  if (A.alt || A.dept || A.id === "tvillingen" || A.id === "borgerreisen") return kindChips(b);
+  if (A.alt || A.dept || A.id === "tvillingen" || A.id === "borgerreisen" || isImp(A.id)) return kindChips(b);
   if (rowsMode()) return altChips(b);
   b.className = "";
   const has = ASP.slice(2, -1).filter((a) => aspCols(a).length); // one theme alone is no choice

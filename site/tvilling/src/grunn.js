@@ -6,11 +6,16 @@ const DRAFT = {}, // the English drafts of whole texts of law that stand outside
   ASIS = new Set(); // names made of a law's own words, for the pictures: they are never changed
 const LOC = EN ? "en-GB" : "nb-NO";
 const asShown = (t) => {
-  if (!EN || typeof t !== "string" || ASIS.has(t)) return t;
+  if (!EN || typeof t !== "string" || (ASIS.has(t) && !Object.hasOwn(DRAFT, t.trim()))) return t;
   const k = t.trim(),
     one = (s) => (Object.hasOwn(WORDS, s) ? WORDS[s] : /\p{L}/u.test(s) ? null : s);
   if (!k) return t;
   let to = one(k);
+  // a label with its colon, and a list with its full stop
+  if (to == null && /[^.:][.:]$/.test(k)) {
+    const u = one(k.slice(0, -1));
+    if (u != null) to = u + k.at(-1);
+  }
   if (to == null) {
     const k0 = k.split(/( · |, |: | \(|\)|\s?…$| ↗$| (?=[\d−+–])|(?<=\d) )/);
     const P = k0.map((s, i) => (i % 2 ? s : one(s)));
@@ -18,12 +23,73 @@ const asShown = (t) => {
     const n = P.filter((s) => s == null).length;
     to = !n ? P.join("") : k.length < 200 && n * 4 <= P.length + 1 ? P.map((s, i) => s ?? k0[i]).join("") : null;
   }
-  return to == null || to === k ? t : t.replace(k, () => to);
+  if (to == null || to === k) return t.replace(/(\d)\s%/gu, "$1%");
+  return t.replace(k, () => to).replace(/(\d)\s%/gu, "$1%");
+};
+/* Most of the page is drawn anew at each choice, and the button that was pressed is then gone. The one that takes its place gets the focus, or one who uses the keys starts at the top again. */
+{
+  const fill = Element.prototype.replaceChildren;
+  Element.prototype.replaceChildren = function (...k) {
+    const a = document.activeElement,
+      name = (e) => e.tagName + "|" + (e.id || e.getAttribute("aria-label") || e.textContent),
+      n = a && a !== this && this.contains(a) ? name(a) : "",
+      row = n && a.closest("tr")?.dataset.id;
+    fill.apply(this, k);
+    if (n && !a.isConnected)
+      [...this.querySelectorAll(a.tagName)]
+        .find((e) => name(e) === n && e.closest("tr")?.dataset.id === row)
+        ?.focus({ preventScroll: true });
+  };
+}
+/* A closed list takes the first arrow or letter as a choice, and here a choice changes the whole page. So the key opens it, and Enter chooses. */
+const askFirst = (e) => {
+  if (!/^(Arrow(Up|Down)|\p{L})$/u.test(e.key) || e.altKey || e.ctrlKey || e.metaKey || !e.target.showPicker) return;
+  try {
+    e.target.showPicker();
+    e.preventDefault();
+  } catch {}
 };
 /* The law's words are the law's. On the English page they are marked as Norwegian, and nothing in them is changed (sprak.js), unless the whole text has a draft:
    langOf for a text that stands alone, langIn for the section or the heading of a law that holds it (vindu.js, inEnglish). */
 const langOf = (t) => (EN && !Object.hasOwn(DRAFT, (t || "").trim()) ? "nb" : null),
   langIn = (s) => (EN && !s?.no ? "nb" : null);
+/* A file of data. One that is asked for may never be answered, on a train or by a lost packet, and the page waited for it for ever (issue #1361). So a file is given up when nothing
+   has come for GIVEUP, neither of this one nor of another: a slow line that still brings something is let be. It is asked for once more, and then it is one that did not come. */
+const GIVEUP = 8000,
+  CAME = { at: 0 };
+async function askFile(name, step) {
+  for (let again = true; ; again = false) {
+    const stop = new AbortController(),
+      came = () => (CAME.at = performance.now());
+    came();
+    const watch = setInterval(() => performance.now() - CAME.at > GIVEUP && stop.abort(), GIVEUP / 16);
+    let no = false;
+    try {
+      const r = await fetch(name, { signal: stop.signal });
+      came();
+      if (!r.ok) {
+        no = true; // an answer, and it is no
+        throw Object.assign(Error(name), { answered: true });
+      }
+      const rd = r.body.getReader(),
+        p = [];
+      for (let n = 0; ; ) {
+        const { done, value } = await rd.read();
+        if (done) break;
+        came();
+        p.push(value);
+        n += value.length;
+        step?.(n);
+      }
+      return JSON.parse(await new Blob(p).text());
+    } catch (e) {
+      if (no || !again) throw e;
+      if ($("lt")) $("lt").textContent = "Noe svarer ikke. Prøver en gang til …";
+    } finally {
+      clearInterval(watch);
+    }
+  }
+}
 const $ = (i) => document.getElementById(i),
   el = (t, a = {}, ...k) => {
     const e = document.createElement(t);

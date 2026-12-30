@@ -809,7 +809,7 @@ function drawIlls() {
     g.strokeStyle = C.line;
     g.lineWidth = 1;
     g.stroke();
-    const pill = o.from === null ? ["Løst", C.guide] : o.from <= yi + 1 ? ["Nå", C.dep] : ["Fra " + (y0 + o.from), C.form];
+    const pill = o.from === null ? ["Løst", C.guide] : o.from <= yi ? ["Nå", C.dep] : ["Fra " + (y0 + o.from), C.form];
     write(o.n, x + 16, y + (sm ? 20 : 26), { b: 1, z: sm ? 13 : 14, halo: C.panel, w: w - 110 });
     g.font = "600 12px system-ui,sans-serif";
     const pw = g.measureText(pill[0]).width + 20;
@@ -884,11 +884,7 @@ function drawStream() {
     const byK = new Set((A.only ? base : vis).map((r) => r.kind)).size > 1 && A.kinds.length > 1,
       key = (r) => (byK ? r.kind : A.area ? A.area(r) : r.dep),
       cnt = new Map(),
-      qq = S.q.toLowerCase(),
-      FF = S.focus.size ? new Set(focus().flatMap(actOf)) : null,
-      R = (A.only ? base.filter((r) => (!qq || r.name.toLowerCase().includes(qq)) && (!FF || FF.has(r))) : vis).filter(
-        (r) => r.hits.length && !r.side,
-      );
+      R = (A.only ? found : vis).filter((r) => r.hits.length && !r.side);
     const yrs = (S.to - S.from) / 365.25 > 4,
       b0 = new Date(T0 + S.from * 864e5),
       b1 = new Date(T0 + S.to * 864e5),
@@ -1156,7 +1152,7 @@ function moreViews() {
         if (!u.views.some((v) => v[1] === k)) u.views.push(u.measures || u.sim ? (k === "work" ? V[k].slice() : own(k)) : V[k].slice());
     },
     all = ["weave", "rooms", "land", "calc", "cross"];
-  V.calendar = ["Kalender", "calendar", "Hver prikk er en endring, på måneden den begynte å gjelde."];
+  V.calendar = ["Kalender", "calendar", "Hvert tegn er en rad som er endret. Det står på måneden for den siste endringen."];
   V.who = ["Hvem gjør hva", "who", ""];
   V.groups = ["Grupper", "groups", "Hver prikk er en rad i tabellen."];
   V.bars = ["Fordeling", "bars", "Hvor mange det er i hver gruppe."];
@@ -1168,7 +1164,7 @@ function moreViews() {
   add2("lovlab", ["groups", "tree"]);
   add2("skjemaer", ["groups"]);
   add2("departement", ["groups"], [...all, "work"]);
-  add2("kommune", ["bars", "tree"]);
+  add2("kommune", ["tree"]);
   add2("lover", ["stream", "stack", "tree"]);
   add2("lovendringer", ["stream"]);
   add2("feil", ["tree"]);

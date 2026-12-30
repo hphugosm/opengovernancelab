@@ -911,7 +911,8 @@ function refText() {
 }
 /* A heading or a row that is copied out says in words who filled it, for the sign does not come with it */
 const BYAI = " (laget av KI, ikke validert)",
-  headW = (c) => c.h + (c.ki ? BYAI : c.pr ? " (funnet av et program, ikke validert)" : "");
+  prOn = (c, rows) => c.pr && (!c.prIf || rows.some(c.prIf)),
+  headW = (c, rows) => c.h + (c.ki ? BYAI : prOn(c, rows) ? " (funnet av et program, ikke validert)" : "");
 /* The address of a row that a program can read: our own page for a law or a regulation needs a script, and the one under les/ does not. */
 const openLink = (r) => {
   const u = r.links?.find(Boolean) || "",
@@ -966,7 +967,9 @@ function context() {
       ") og ikke validert av et menneske.\n- Tomme felt betyr at kilden ikke sier det, ikke at det er null." +
       refText() +
       "\n\n## Rader\n| Navn | " +
-      V.map(headW).concat("Lenke").join(" | ") +
+      V.map((c) => headW(c, L))
+        .concat("Lenke")
+        .join(" | ") +
       " |\n|" +
       " --- |".repeat(V.length + 2) +
       "\n" +
@@ -1180,6 +1183,7 @@ async function route() {
     try {
       const o = await unpack64(h);
       if (o.i === "borgerreisen") await lifeGate();
+      if (isImp(o.i || "")) await impGate(o.i);
       if (!A) open(o.i);
       putView(o);
     } catch {
@@ -1188,6 +1192,7 @@ async function route() {
     }
   } else {
     if (h === "borgerreisen") await lifeGate();
+    if (isImp(h) && !(await impGate(h))) return void (location.hash = h.startsWith("sak-") && IMPROVE ? "forbedring" : "tvillingen");
     open(h);
   }
 }
@@ -1394,7 +1399,7 @@ function sheet() {
   return (
     "\ufeff" +
     [
-      ["Navn", ...V.map(headW), "Lenke"],
+      ["Navn", ...V.map((c) => headW(c, L)), "Lenke"],
       ...L.map((r) => [
         r.name + (r.ai && !A.mark ? BYAI : ""),
         ...V.map((c) => (c === SOURCE ? srcName(r.links?.[1] || r.links?.[0] || "") : val2(c, r))),
@@ -1509,7 +1514,7 @@ const near = (e) => {
     d = 1e9;
   for (const p of pos.values())
     if (p.a > 0.4 && p.row) {
-      const q = Math.hypot(p.x - x, p.y - y) - p.r;
+      const q = p.bar ? Math.max(Math.abs(p.x - x) - p.bar[0] / 2, Math.abs(p.y - y) - p.bar[1] / 2) : Math.hypot(p.x - x, p.y - y) - p.r;
       if (q < d) {
         d = q;
         m = p.row;
@@ -1824,6 +1829,14 @@ addEventListener("fullscreenchange", () => {
     wake();
   }
 });
+/* By the keys: the details take the focus when they open, Escape shuts them and goes back to the row */
+for (const id of ["det", "rows"])
+  $(id).addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !sel || e.defaultPrevented) return;
+    const k = sel.id;
+    $("dx").click();
+    ($("rows").querySelector('tr[data-id="' + CSS.escape(k) + '"] .nm button') || $("rows")).focus({ preventScroll: true });
+  });
 $("dx").onclick = () => (osel ? pickLag(osel.k === "oil" ? { oil: OS.rows.find((r) => r.name === osel.name) } : osel) : sel && choose(sel));
 sign2($("full"), "full", "Fullskjerm");
 function paint() {
@@ -1904,7 +1917,7 @@ const FITD = new Map(),
   dots = (c) => FITD.get(c) || [Math.round(c.clientWidth * DPR), Math.round(c.clientHeight * DPR)];
 const fit = new ResizeObserver((E) => {
   const was = DPR;
-  DPR = Math.min(4, devicePixelRatio || 1);
+  DPR = Math.min(innerWidth < 761 ? 2 : 4, devicePixelRatio || 1);
   for (const e of E) {
     const b = e.devicePixelContentBoxSize?.[0];
     if (b && Math.abs(b.inlineSize - e.target.clientWidth * DPR) < 2) FITD.set(e.target, [b.inlineSize, b.blockSize]);
@@ -1921,6 +1934,7 @@ const fit = new ResizeObserver((E) => {
     if (A) hist();
   }
   if (a !== W || b !== H || was !== DPR) {
+    if (A && a !== W) mini(); // fewer years where there is less room
     W = a;
     H = b;
     [pic.width, pic.height] = dots(pic);
@@ -1932,7 +1946,7 @@ const fit = new ResizeObserver((E) => {
 const NAV = [
     ["Tvillingen", ["tvillingen"]],
     ["Borgerreisen", ["borgerreisen"]],
-    ["Lovverk", ["lover", "lovendringer", "stortinget", "feil", "lovlab"]],
+    ["Lovverk", ["lover", "lovendringer", "stortinget", "forbedring", "feil", "prototyper", "lovlab"]],
     ["Tjenester", ["tjenester", "skjemaer", "losninger"]],
     ["Forvaltningen", ["departement"]],
     ["Kommune", ["kommune"]],
@@ -1947,6 +1961,10 @@ const NAV = [
     tjenester: "Tjenester",
     skjemaer: "Skjemaer",
     losninger: "Løsninger",
+    borgerreisen: "Livshendelsene",
+    departement: "Departementene",
+    forbedring: "Alle forbedringer",
+    prototyper: "Prototyper",
   },
   ROLES = [
     [
@@ -1983,7 +2001,7 @@ const NAV = [
   ];
 let SIX = null,
   SM = null;
-const partOf = (id) => (id.startsWith("dep-") ? "departement" : id),
+const partOf = (id) => (id.startsWith("dep-") ? "departement" : id.startsWith("sak-") ? "forbedring" : id),
   slug = (n) =>
     n
       .toLowerCase()

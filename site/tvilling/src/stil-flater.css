@@ -353,6 +353,10 @@ pre {
   #app.full {
     display: grid;
     height: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #app.full #stage {
+    height: auto;
   }
   #rail {
     border: 0;
@@ -390,8 +394,10 @@ pre {
     height: 96px;
     flex: none;
   }
+  /* what lies over the picture stays under the bar that stands still at the top */
   #stage {
     height: 460px;
+    isolation: isolate;
   }
   #stage.folk {
     height: 760px;
@@ -416,7 +422,7 @@ pre {
     max-width: calc(100% - 70px);
   }
   #note {
-    top: 58px;
+    top: 92px;
     bottom: auto;
     left: 8px;
     right: auto;
@@ -694,6 +700,20 @@ td .kib {
     background: light-dark(#e6f7f4, #0d3a3c);
     color: var(--ink);
     border: 1px solid #0d9488;
+  }
+  #app:is(.norail, .full) #hva:not([hidden]) {
+    left: 10px;
+    top: 10px;
+    bottom: auto;
+    transform: none;
+  }
+  /* over a map the place is taken by the choice of map, and the box it leads to stands just above the picture */
+  #stage.map #hva:not([hidden]) {
+    display: none;
+  }
+  /* the mark on what AI has made has the first right to the place */
+  #stage:has(#say .saym) #hva:not([hidden]) {
+    display: none;
   }
 }
 @media (min-width: 761px) {
@@ -2458,7 +2478,7 @@ td .kib {
   font-weight: 400;
   color: #dbe6f5;
 }
-@media (max-width: 1100px) {
+@media (max-width: 1360px) {
   #top #fbb span {
     display: none;
   }
@@ -2962,4 +2982,10 @@ th .kim {
 }
 #app:has(#subk:not([hidden])) {
   --th: clamp(256px, 33vh, 366px);
+}
+/* The parts of "Forbedre", under the switch. Errors and Lovlab are here before the rest of it is */
+#sub .seg.in {
+  margin-top: 6px;
+  background: none;
+  border-style: dashed;
 }

@@ -63,15 +63,17 @@ const OVER = [
       [
         "dep",
         "Kjente forekomster",
-        ["NGU", "https://geo.ngu.no/kart/mineralressurser_mobil/?lang=nor"],
-        (L) => nf(L.length) + " forekomster. Størrelsen er hvor viktig NGU mener de er. Trykk for å se hva som er igjen.",
+        ["NGU, datasettet i Geonorge", "https://kartkatalog.geonorge.no/metadata/5a887d78-07ef-44c6-8941-cb8017c6328c"],
+        (L) => nf(L.length) + " forekomster. Størrelsen er hvor viktig NGU mener de er. Trykk for å se hva det er.",
         [],
       ],
       [
         "min",
-        "Alle funn av kritiske mineraler",
-        ["NGU", "https://geo.ngu.no/kart/mineralressurser_mobil/?lang=nor"],
-        (L) => nf(L.length) + " funnsteder. Et funn er ikke det samme som en gruve.",
+        "Funn av kritiske mineraler",
+        ["NGU, datasettet i Geonorge", "https://kartkatalog.geonorge.no/metadata/5a887d78-07ef-44c6-8941-cb8017c6328c"],
+        (L) =>
+          nf(L.length) +
+          " funn NGU har registrert. Hovedråstoffet er et av dem NGU har med i kartet sitt over kritiske mineraler. NGU har med kvarts og kvartsitt til silisium. Her er all kvarts og kvartsitt med, for kilden sier ikke hva som er til silisium. Et funn er ikke det samme som en gruve.",
         [],
       ],
       [
@@ -114,7 +116,7 @@ async function getLag(k) {
   LAG[k] = { L: [], wait: 1 };
   NOLAG.delete(k);
   try {
-    const get = async (f) => (await fetch("lag-" + f + ".json")).json(),
+    const get = (f) => askFile("lag-" + f + ".json"),
       raw = await get(k),
       dot = (o, q) => ({ k, x: q[1], y: q[2], name: q[0], ...o }),
       shape = (R, o) => ({ k, p: area(R), b: span2(R), ...o });
@@ -217,13 +219,9 @@ async function getLag(k) {
             facts: [
               ["Slags", ["Metall", "Industrimineral", "Naturstein"][q[3]]],
               ["Hva", q[5]],
-              ["Kommune", q[6] || "Ikke oppgitt"],
-              ["Betydning", ["Ikke vurdert", "Lokal", "Regional", "Nasjonal", "Internasjonal"][q[4]]],
+              ["Betydning, sier NGU", q[6]],
               ["Virksomhet, nå eller før", q[7] || "Ikke oppgitt"],
-              ["Igjen", q[8] != null ? nf(q[8] / 1000, q[8] < 1e4 ? 2 : 0) + " mill. tonn" : "Ikke oppgitt"],
-              ["Tatt ut til nå", q[9] != null ? nf(q[9] / 1000, q[9] < 1e4 ? 2 : 0) + " mill. tonn" : "Ikke oppgitt"],
             ],
-            link: "https://geo.ngu.no/api/faktaark/mineralressurser2/visImiNasOreOmr.php?objid=" + q[10],
           },
           q,
         ),
@@ -291,7 +289,7 @@ async function getRef() {
   if (REF) return;
   REF = {};
   try {
-    REF = await (await fetch("lag-ref.json")).json();
+    REF = await askFile("lag-ref.json");
   } catch {}
   lagInfo();
 }
@@ -341,7 +339,11 @@ const tale = (x) =>
 // The day a layer was read: the hazard map has its own, the others came with the pack of outside sources.
 const HAZ4 = ["flood", "slide", "clay", "surge"],
   dayRead = (d) => (d ? "Lest " + say(num(d)) + "." : "Vi mangler dato for når det ble lest."),
-  lagRead = (k) => dayRead(HAZ4.includes(k) ? MAP?.read : ABOUT?.outside_files?.["lag-" + k + ".json"] || ABOUT?.outside_read_on);
+  // The day a source says its own file is from, when it says one
+  lagEd = (d) => (d ? "Utgaven er fra " + say(num(d)) + ". " : ""),
+  lagRead = (k) =>
+    lagEd(ABOUT?.outside_editions?.["lag-" + k + ".json"]) +
+    dayRead(HAZ4.includes(k) ? MAP?.read : ABOUT?.outside_files?.["lag-" + k + ".json"] || ABOUT?.outside_read_on);
 /* The file each layer is drawn from. A layer whose file this build lacks is left out of the menu, and is back by itself when the file is. */
 const lagFile = (k) =>
     HAZ4.includes(k) ? "../data/farekart/*.json" : k === "oil" ? "oil.json" : KR[k] ? "krets-*.json" : "lag-" + k + ".json",

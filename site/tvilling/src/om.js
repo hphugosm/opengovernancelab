@@ -149,24 +149,26 @@ function omBody(t) {
         [
           "send",
           "E-post",
-          el("a", { href: "mailto:" + OMAIL }, OMAIL),
-          el(
-            "button",
-            {
-              type: "button",
-              class: "btn",
-              onclick: async (e) => {
-                const k = e.currentTarget;
-                try {
-                  await navigator.clipboard.writeText(OMAIL);
-                  k.textContent = "Kopiert";
-                } catch {
-                  k.textContent = "Marker og kopier";
-                }
+          // The owner has given their address for the Norwegian page only, and the build takes it out of the English one (english.py)
+          OMAIL ? el("a", { href: "mailto:" + OMAIL }, OMAIL) : out("./", "The address is on the Norwegian page, under Om and Kontakt"),
+          !!OMAIL &&
+            el(
+              "button",
+              {
+                type: "button",
+                class: "btn",
+                onclick: async (e) => {
+                  const k = e.currentTarget;
+                  try {
+                    await navigator.clipboard.writeText(OMAIL);
+                    k.textContent = "Kopiert";
+                  } catch {
+                    k.textContent = "Marker og kopier";
+                  }
+                },
               },
-            },
-            "Kopier",
-          ),
+              "Kopier",
+            ),
         ],
         ["aud", "LinkedIn", out(LINKIN, "Jan Eivind Raa Danielsen")],
         ["insta", "Instagram", out("https://www.instagram.com/yazzamanz/", "@yazzamanz")],
@@ -847,29 +849,15 @@ function setDay() {
   b.setAttribute("aria-label", b.title);
 }
 (async () => {
-  const sixFile = fetch("six.json").then((r) => r.json());
-  sixFile.catch(() => {});
-  const aboutFile = fetch("om.json")
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null);
-  const komFile = fetch("kom.json").then((r) => r.json()),
-    orgFile = fetch("org.json").then((r) => r.json());
-  komFile.catch(() => {});
-  orgFile.catch(() => {});
+  let lost = false; // a file that did not come: what depends on it is missing, and the reader is told
+  const gone = (e) => ((lost ||= !e?.answered), null); // one the build has not made is told of elsewhere (om.json)
+  const sixFile = askFile("six.json"),
+    aboutFile = askFile("om.json").catch(gone),
+    komFile = askFile("kom.json"),
+    orgFile = askFile("org.json");
+  for (const f of [sixFile, komFile, orgFile]) f.catch(() => {}); // each is waited for below, where a file that did not come is told of
   try {
-    const r = await fetch("data.json");
-    if (!r.ok) throw 0;
-    const rd = r.body.getReader(),
-      p = [];
-    let n = 0;
-    for (;;) {
-      const { done, value } = await rd.read();
-      if (done) break;
-      p.push(value);
-      n += value.length;
-      $("lt").textContent = "Henter dataene … " + nf(n / 1e6, 1) + " MB";
-    }
-    DATA = JSON.parse(await new Blob(p).text());
+    DATA = await askFile("data.json", (n) => ($("lt").textContent = "Henter dataene … " + nf(n / 1e6, 1) + " MB"));
   } catch {
     $("lt").textContent = "Dataene kom ikke fram. Last siden på nytt.";
     $("app").style.display = "none"; // nothing in it works, so nothing in it can be reached by the keyboard either
@@ -882,7 +870,6 @@ function setDay() {
   DEP = DATA.dep;
   CLOCK.money = DATA.money.years.map(String);
   [QS, GMAP, ASET, ASRT].forEach(fillYears);
-  let lost = false; // a file that did not come: what depends on it is missing, and the reader is told
   // The administration view is shown only when the build has the occupations, and then it stands under Forvaltningen.
   U = surfaces().filter((u) => u.id !== "administrasjon" || u.rows.length);
   if (U.some((u) => u.id === "administrasjon")) {
@@ -894,7 +881,9 @@ function setDay() {
   try {
     await loadOil();
     oilSurface();
-  } catch {}
+  } catch (e) {
+    gone(e);
+  }
   try {
     SIX = await sixFile;
     await readSol();
@@ -938,7 +927,7 @@ function setDay() {
           type: "button",
           "data-u": w,
           onclick: (e) => {
-            if (e.currentTarget.hasAttribute("aria-current") && FG[w]) return navPop(e.currentTarget);
+            if (e.currentTarget.hasAttribute("aria-current") && FG[w] && !IMPS.includes(partOf(A.id))) return navPop(e.currentTarget);
             if (w === "Forvaltningen" && depOne()) {
               location.hash = depOne().id;
               return;
@@ -990,7 +979,8 @@ function setDay() {
     } catch {
       fit.observe(c); // Safari does not have it
     }
-  await route();
+  // A part of the page is a script, and may be left without an answer too: the surface is shown, and says itself what it waits for
+  await Promise.race([route(), new Promise((r) => setTimeout(() => r((lost = true)), 2 * GIVEUP))]);
   $("load").remove();
   if (lost) toast("Noe av innholdet kom ikke fram. Last siden på nytt.");
   addEventListener("hashchange", route);
