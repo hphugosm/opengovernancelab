@@ -1,5 +1,6 @@
 /* ---- Details: the same for a dot and for a row ---- */
 function choose(r) {
+  if (isEasy()) return ezOpen(r);
   if (r.imp) return caseGo(r); // an improvement is a work surface of its own
   if ((A.id === "min" || A.alt) && innerWidth > 760) {
     if (sel === r && $("app").classList.contains("det")) {

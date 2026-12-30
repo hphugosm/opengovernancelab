@@ -3288,6 +3288,9 @@ SCENARIO_LAWS_ARE = ("The choices are the simulator's. An AI model read which se
                      "The ties are unreviewed and not complete: a section that is not named can still be touched, in a law or a regulation. No legal advice.")
 LAB_CASES_ARE = ("A case in Lovlab is written by an AI model before the build: what the rules protect today, which of them it would change to reach a goal, the new words, and the ways to go. It is unreviewed and no lawyer has read it. "
                  "The words of the sections are looked up in this build; the words of published reports were copied on the day that stands beside them. It is a proposal and no legal advice. People decide.")
+SIMPLIFICATION_IS = ("These are possible ways to make the rules simpler. A program found each sign in the text, the header or a register, and nobody has reviewed them. How often each sign is right is measured by two AI models on small samples, "
+                     "and no lawyer has read them. How old a rule is, is shown and is no reason. What can be done, and what speaks for and against, is written by an AI model. No finding says that a rule is without use or repealed. People decide.")
+SIMPLIFICATION_STATEMENTS = {"link_class": "computed", "review_status": "unreviewed", "meaning": "possible simplifications found by a program; the texts of signs and proposals are an AI model's, and generated_by names it"}
 LAB_CASE_STATEMENTS = {"link_class": "curated", "review_status": "unreviewed", "meaning": "a reading and a proposal made by an AI model; generated_by names it"}
 SCENARIO_LAW_STATEMENTS = {"link_class": "curated", "review_status": "unreviewed", "meaning": "ties between a choice in the simulator and a section, made by an AI model; generated_by names it"}
 BUDGET_TIE_STATEMENTS = {"link_class": "curated", "review_status": "unreviewed", "meaning": "pairs of law and state budget made by an AI model; generated_by names it"}
@@ -3321,6 +3324,31 @@ def lab_cases(request: Request) -> Answer:
     if not _has_table(request.db, "lab_case"):
         raise ApiError(404, "this build has no cases for Lovlab")
     return Answer(lab_cases_of(request.db), ("lab_case", "lab_case_section", "section", "document"), statements=LAB_CASE_STATEMENTS, caveats=(LAB_CASES_ARE,))
+
+
+def simplification_of(db: sqlite3.Connection) -> dict[str, Any]:
+    """The signs with their counts, the proposals an AI model wrote, and every finding with the numbers of its sections."""
+    def opened(row: sqlite3.Row, names: Iterable[str]) -> dict[str, Any]:
+        return {**dict(row), **{k: json.loads(row[k]) for k in names}}
+
+    findings = [opened(r, ("section_ids", "quotes", "facts", "guards", "also")) for r in db.execute('SELECT * FROM "simplification_finding" ORDER BY sign, document_id, id')]
+    wanted = {i for f in findings for i in (*f["section_ids"], *(a["section_id"] for a in f["also"] if a.get("section_id")))}
+    number = {r[0]: r[1] for r in db.execute('SELECT id, number FROM "section"') if r[0] in wanted}
+    for f in findings:
+        f["section_numbers"] = [number.get(i) for i in f["section_ids"]]
+        f["also"] = [{**a, "number": number.get(a["section_id"])} if a.get("section_id") else a for a in f["also"]]
+    return {
+        "signs": [opened(r, ("sample", "generated_by")) for r in db.execute('SELECT * FROM "simplification_sign" ORDER BY sign')] if _has_table(db, "simplification_sign") else [],
+        "proposals": [opened(r, ("quotes", "sources", "findings", "documents", "generated_by")) for r in db.execute('SELECT * FROM "simplification_rule_proposal" ORDER BY place')] if _has_table(db, "simplification_rule_proposal") else [],
+        "findings": findings,
+    }
+
+
+def simplification(request: Request) -> Answer:
+    """Where the law could be simpler: signs a program found, and what an AI model proposes from them."""
+    if not _has_table(request.db, "simplification_finding"):
+        raise ApiError(404, "this build has not looked for ways to make the rules simpler")
+    return Answer(simplification_of(request.db), tuple(t for t in ("simplification_finding", "simplification_sign", "simplification_rule_proposal") if _has_table(request.db, t)), statements=SIMPLIFICATION_STATEMENTS, caveats=(SIMPLIFICATION_IS,))
 
 
 def scenario_laws_of(db: sqlite3.Connection) -> list[dict[str, Any]]:
@@ -4679,6 +4707,8 @@ NORWEGIAN: dict[str, str] = {
                            "Det er mennesker som bestemmer."),
     SCENARIO_LAWS_ARE: ("Valgene er simulatorens. KI har lest hvilke paragrafer et valg berører, og om loven må endres, kanskje må endres, åpner for det i dag, lar Stortinget bestemme det hvert år eller er bundet av en internasjonal avtale. "
                         "Ingen har validert koblingene, og de er ikke komplette: En paragraf som ikke er nevnt, kan likevel bli berørt. Dette er ikke juridisk rådgivning."),
+    SIMPLIFICATION_IS: ("Dette er mulige måter å gjøre reglene enklere på. Et program har funnet hvert tegn i teksten, i hodet på regelen eller i et register, og ingen har validert dem. Hvor ofte hvert tegn har rett, er målt av to KI-modeller på små utvalg, "
+                        "og ingen jurist har lest dem. Alderen på en regel vises, men er aldri en grunn. Hva som kan gjøres, og hva som taler for og imot, er skrevet av KI. Ingen av funnene sier at en regel er uten bruk eller opphevet. Mennesker bestemmer."),
     BUDGET_TIES_ARE: ("KI har koblet lover, kapitler i lover og paragrafer til de postene i statsbudsjettet som betaler for det de handler om. Ingen har validert koblingene. Beløpet gjelder hele posten og er aldri det en paragraf koster. "
                       "De fleste lovene er ikke koblet, og det betyr ikke at de er gratis. En kobling er utelatt når posten har fått et annet navn i det nyeste budsjettet."),
     TOPICS_ARE: ("Temaene er prosjektets egen inndeling av KOSTRA-funksjoner og lover. Tallene er SSBs. De fleste er nøkkeltall kommunene selv rapporterer (KOSTRA). Der det står at vi har regnet, har vi delt tallet på antall innbyggere eller på et annet av SSBs tall. "
@@ -5293,6 +5323,7 @@ NORWEGIAN_SHORT: dict[str, str] = {
     CHANGE_ALTERNATIVES_ARE: "Hva som taler for og mot alternativene, er skrevet av KI og ikke validert av noen.",
     BACKGROUND_TEXTS_ARE: "Spørsmålene og hva som taler for og mot, er skrevet av KI og ikke validert av noen.",
     SCENARIO_LAWS_ARE: "Koblingen mellom valg og paragraf er laget av KI, er ikke validert og er ikke komplett.",
+    SIMPLIFICATION_IS: "Mulige forenklinger er funnet av et program og skrevet ut av KI, og ingen av dem er validert.",
     BUDGET_TIES_ARE: "Koblingen mellom lov og statsbudsjett er laget av KI og er ikke validert, og beløpet gjelder hele posten.",
     TOPICS_ARE: "Tallene er SSBs, størrelsesgruppene er prosjektets, og høyt eller lavt er ingen dom over kommunen.",
     TOPIC_TEXTS_ARE: "Spørsmålene og hva som taler for og mot, er skrevet av KI for alle kommuner og ikke validert av noen.",
@@ -5507,6 +5538,7 @@ ROUTES: tuple[Route, ...] = (
     Route("/v1/kommuner/{code}/service-forms", "The forms Regel-IDE found on one kommune's own site, by service: tied by AI, unreviewed (issue #866)", kommune_service_forms, (), (*REGELIDE_KOMMUNE_TABLES, "service_type_source")),
     Route("/v1/kommuner/{code}/service-pages", "The services a language model found on one kommune's own website, each with its pages, unreviewed (issue #866)", kommune_service_pages, (), KOMMUNE_PAGES_TABLES),
     Route("/v1/kommuner/{code}/local-regulations", "One kommune's regulations as Norsk Lovtidend avd. II announced them since 2001, newest first (issue #276)", kommune_local_regulations, (), LOCAL_REGULATION_TABLES),
+    Route("/v1/simplification", "Where the law could be simpler: signs a program found in laws, regulations and forms, and what an AI model proposes, unreviewed", simplification, (), ("simplification_finding", "simplification_sign", "simplification_rule_proposal")),
     Route("/v1/lab-cases", "The cases in Lovlab: one goal, the sections that decide it today, and what an AI model proposes to change, unreviewed", lab_cases, (), ("lab_case", "lab_case_section")),
     Route("/v1/scenario-laws", "The choices in the simulator, each with the sections it touches and how: an AI model's ties, unreviewed", scenario_laws, (), ("scenario_choice", "scenario_law")),
     Route("/v1/budget-ties", "Which posts of the state budget pay for what a law, a chapter of it or a section is about: an AI model's pairs, unreviewed", budget_ties, (), ("budget_tie",)),

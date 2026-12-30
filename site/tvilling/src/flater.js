@@ -527,8 +527,8 @@ function surfaces() {
           name: (L) => oldName(L.length),
           rows: isOld,
           fact: (L) => oldFact(L.length),
-          read: "Mange kan være fullført eller ute av bruk. Det gjør regelverket større enn det trenger å være.",
-          ask: "Be departementet si hvilke som fortsatt trengs. Vi vet ikke om de er i bruk.",
+          read: "Alder er ingen grunn til å ta bort en regel. Mange av de viktigste har stått urørt lenge.",
+          ask: "Se under Forenkle i Lovverk. Der er det andre tegn som teller.",
         },
         {
           id: "nyttar",
