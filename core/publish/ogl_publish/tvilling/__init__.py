@@ -14,7 +14,7 @@ from typing import Any
 
 from .. import english
 from ..portal import served, split
-from . import bodies, kommuner, lifeevents, lists, maps, marks, money, rules, texts, topics
+from . import bodies, kommuner, lifeevents, lists, maps, marks, money, occupations, rules, texts, topics
 from .common import Files, Source, TvillingError
 from .pack import Pack
 
@@ -85,8 +85,9 @@ def write(out: Path, site: Path, portal_site: Path, pack_folder: Path | None = N
 
     every = kommuner.Kommuner(source)
     bydeler = pack.parts.get("bydeler") or {}
+    occ, groups = occupations.rows(pack.parts.get("occupations") or [])
     files.write("data.json", {**rules.parts(source, documents), "money": money.flows(source), **money.ministries(source), "pay": money.paid_by_law(source),
-                              "kom": kommuner.kom(every, pack.parts), "geo": kommuner.geo(every, documents, pack.parts), "occ": [], "spend": {}, "groups": {}})
+                              "kom": kommuner.kom(every, pack.parts), "geo": kommuner.geo(every, documents, pack.parts), "occ": occ, "spend": {}, "groups": groups})
     money.write_lines(files, source)
     kommuner.write_regulations(files, every)
     folk = kommuner.folk(source, pack.parts)
@@ -101,7 +102,7 @@ def write(out: Path, site: Path, portal_site: Path, pack_folder: Path | None = N
     if not source.has("farekart.json"):
         missing.append({"file": "../data/farekart/*.json", "what": "Farekartet: flom, skred, kvikkleire og stormflo", "source": "NVE og Kartverket", "why": None})
     pack.copy(files, source, folk and folk["cuts"])
-    files.write("om.json", {"law_read_to": source.last_day.isoformat(), "outside_read_on": pack.read_on, "outside_files": pack.file_days, "outside_editions": pack.editions, "read_on": read_on(source), "missing": missing, "sources": pack.sources, "ai": marks.of(source) + pack.ai, "read": sorted(source.seen)})
+    files.write("om.json", {"law_read_to": source.last_day.isoformat(), "outside_read_on": pack.read_on, "outside_files": pack.file_days, "outside_editions": pack.editions, "read_on": read_on(source), "missing": missing, "sources": pack.sources, "ai": marks.of(source) + pack.ai + ([occupations.MARK] if occ else []), "read": sorted(source.seen)})
 
     page, later = served(site)
     files.put("index.html", page.encode("utf-8"))

@@ -870,7 +870,13 @@ function setDay() {
   DEP = DATA.dep;
   CLOCK.money = DATA.money.years.map(String);
   [QS, GMAP, ASET, ASRT].forEach(fillYears);
-  U = surfaces().filter((u) => u.id !== "administrasjon");
+  // The administration view is shown only when the build has the occupations, and then it stands under Forvaltningen.
+  U = surfaces().filter((u) => u.id !== "administrasjon" || u.rows.length);
+  if (U.some((u) => u.id === "administrasjon")) {
+    NAV.find((n) => n[0] === "Forvaltningen")[1].push("administrasjon");
+    PARTI.administrasjon = ["Administrasjon", "form"];
+    PART.administrasjon = "Administrasjon";
+  }
   U.push(kommuneSurface());
   try {
     await loadOil();
