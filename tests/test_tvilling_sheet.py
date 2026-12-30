@@ -35,21 +35,24 @@ COLS = """[
   { h: "Kommuner som bruker den", n: 1, u: () => "av " + 357, v: (r) => r.k, f: (r) => r.k + " av 357" },
   { h: "Endring fra 2026", n: 1, u: "%", v: (r) => (r.b ? 3 : 0), f: (r) => (r.b ? "+3 %" : "Nytt") },
   { h: "Sist endret", n: 1, t: "day", v: (r) => 0, f: (r) => "1. januar 1970" },
+  { h: "Forskrifter", n: 1, zero: 1, v: (r) => r.regs, f: (r) => (r.regs ? String(r.regs) : "–") },
 ]"""
 
 
 def sheet(shown: list[int], rows: list[dict[str, Any]], money_only: bool = False) -> list[list[str]]:
     """The sheet of the made-up surface, as cells, with the columns ``shown`` chosen in that order."""
     script = f"""const iso = (t) => new Date(t * 864e5).toISOString().slice(0, 10), srcName = (u) => u, kiWords = () => "KI", WHEN = "", MIXED = "", SOURCE = {{}};
+const surfN = (id) => id, HOMEURL = "https://x/", readOn = () => "", chosen = () => [], tipOf = () => null;
 const checked = new Set(), rows = {json.dumps(rows)}, cols = {COLS};
-const A = {{ cols, rows: rows.map((r, i) => ({{ id: i, links: [], ...r }})) }}, tabRows = () => A.rows;
+const A = {{ id: "t", title: "T", src: "S", cols, rows: rows.map((r, i) => ({{ id: i, links: [], ...r }})) }}, tabRows = () => A.rows;
 const shownCols = () => ({json.dumps(money_only)} ? cols.map((c, i) => i).filter((i) => cols[i].mo || i === 0) : {json.dumps(shown)});
 {HEADS}
 {SHEET}
 console.log(JSON.stringify(sheet().replace("\\ufeff", "").split("\\r\\n").map((l) => l.split(";"))));"""
     done = run_node(script)
     assert done.returncode == 0, done.stderr[-800:]
-    return json.loads(done.stdout)
+    lines = json.loads(done.stdout)
+    return lines[: lines.index([""])]   # the rows; what is said of the file stands under them after an empty line (#1322)
 
 
 ROW = {"name": "Oljefondet", "type": "Penger", "kr": 569.2, "side": "inn", "up": 24.6, "share": 0.155, "own": 320, "k": 4, "b": 1}
@@ -79,6 +82,12 @@ def test_a_heading_that_says_its_unit_is_not_given_it_twice_and_a_count_says_of_
 def test_what_the_table_shows_as_missing_or_in_words_is_not_a_figure_in_the_sheet():
     _, row, *_ = sheet([3, 6, 7], [{**ROW, "share": None, "b": 0}])
     assert row[1:4] == ["", "Nytt", "1970-01-01"]   # not −900 % from the stand-in for sorting, nor a growth of 0
+
+
+@needs_node
+def test_a_count_of_nought_is_still_written_as_0():
+    """The table shows «–» for it, but nought is a count (issue #1322)."""
+    assert sheet([8], [{**ROW, "regs": 0}])[1][1] == "0" and sheet([8], [{**ROW, "regs": None}])[1][1] == ""
 
 
 @needs_node
