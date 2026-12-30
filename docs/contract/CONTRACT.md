@@ -500,6 +500,14 @@ One line per table, route or export, so that pull requests that add one touch di
     The colour is an estimate (three characters to a token): green to 50,000 tokens, yellow to 150,000, red above.
     The limits are the project's own. A red file can be downloaded too.
     The text is fetched by itself for up to 40 documents, after a press for up to 1,000, and not above that.
+  - **The two files from a table** (issue #1322, `context()` and `sheet()` in `site/tvilling/src/pyramide.js`):
+    the file for AI and the spreadsheet (CSV, `;`). Both say the surface, the day of the download, the period (only where the surface has a timeline; Min kommune has none), the ministry, the kinds, the search, each filter, the figure on the map with its year and source, and the number of rows.
+    Both have one line for each column with a tip: the column's own words, with the year and the table where it has them;
+    the map's figure and its first year are named by the figure chosen.
+    In the spreadsheet these stand under the rows after an empty line, so that the first line is still the headings, with the address and when the sources were read.
+    On Kommune the column of the map's source is called «Kilde for tallet på kartet».
+    In Min kommune a figure has its year in the column «År». A count of what we have linked to a law or regulation (Forskrifter, Veiledere, Tjenester, Skjemaer, Venter) is written as 0 when it is nought, and left empty only for a row that is not a law or regulation;
+    the table shows «–» for both. The download window finds the laws behind a law row of Min kommune by its `di`, and behind a service row by the service's `base`.
   - `data.json`: `dep` (the ministries by a short name, in the order a row's ministry number means),
     `grantm` (the same by their whole name), `docs` (`[name, kind, ministry, day changed, id, address or shelf at Lovdata]`),
     `links`, `changes` and `coming` (days counted from 1 January 2014; a row of `coming` is `[day, document, act, kinds of change, date, title of the act, parts]`: the last two (issue #1365) are the amending act's title, `act_title` of `data/coming_changes.json`, which is the act's own title in Lovdata's packs and "" when the act is not in this build's packs (or no act is named), and `[part, title of the section]` for each part the act changes, once each in the document's order and in Lovdata's words ("§ 7-5 a", a chapter's heading, "Tittelen"), the title null when the part is no section or the section has no title of its own, and an empty list for a header that only says when the document begins or ends; the page shows them as the column «Paragrafer» and in the details, where an act without a title is said not to be in the data),
