@@ -525,3 +525,13 @@ def test_the_bill_rows_six_json_gets_end_with_the_committee(tmp_path: Path, read
     assert [r[6] for r in rows] == shown and all(len(r) == 7 for r in rows)
     assert rows[0][:6] == ["Lov", "Prop. 1 L", [["FREMMET", "2026-12-01", "Lovforslag"]], False, "https://www.stortinget.no/x", "in_storting"]
     assert "bills = _bill_rows(source)" in Path(lists.__file__).read_text("utf-8")   # the rows write_six writes are these
+
+
+def test_the_first_list_of_duties_has_its_place(tmp_path: Path):
+    """QA's gate on 3133e98: krav.json p began to read data/duties.json (#1359), whose rows a program found and nobody has reviewed."""
+    put(tmp_path / "data", "duties.json", [{"id": "d1", "method": "rules", "review_status": "unreviewed"}])
+    source = Source(tmp_path)
+    source.read("duties.json")
+    said = {"ai": marks.of(source), "read": sorted(source.seen)}
+    assert marks.faults(tmp_path / "data", said) == []
+    assert [(r["file"], r["part"], r["generated_by"]) for r in said["ai"] if r["from"] == "data/duties.json[]"] == [("krav.json", "p", [marks.PROGRAM])]
