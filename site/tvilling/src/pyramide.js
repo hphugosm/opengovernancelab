@@ -1015,8 +1015,16 @@ const pack64 = async (o) => {
       s = await new Response(z).text();
     if (s.length > 2e5) throw 0;
     const o = JSON.parse(s);
-    if (o?.i === EASY) await readyEasy();
-    if (!o || typeof o !== "object" || typeof o.s !== "object" || !(kOk(o) || surf(o.i))) throw 0;
+    if (!o || typeof o !== "object" || typeof o.i !== "string" || !o.s || typeof o.s !== "object") throw 0;
+    return o;
+  },
+  /* The surfaces that are loaded late (the journey, the workbench, the simplifications) are made first, then the view is checked against them.
+     A fresh browser has none of them yet (issue #1391). */
+  viewGate = async (o) => {
+    if (o.i === EASY) await readyEasy();
+    if (o.i === "borgerreisen") await lifeGate();
+    if (isImp(o.i)) await impGate(o.i);
+    if (!(kOk(o) || surf(o.i))) throw 0;
     return o;
   },
   /* A view of Min kommune names its kommune or kommuner by number, so that it is the same for whoever opens it (issue #1301) */
@@ -1234,9 +1242,7 @@ async function route() {
   const h = location.hash.slice(1);
   if (h.startsWith("v-")) {
     try {
-      const o = await unpack64(h);
-      if (o.i === "borgerreisen") await lifeGate();
-      if (isImp(o.i || "")) await impGate(o.i);
+      const o = await viewGate(await unpack64(h));
       if (!A) open(o.i);
       putView(o);
     } catch {
@@ -1276,7 +1282,7 @@ function viewsMenu() {
       placeholder: "Lim inn lenken her",
       oninput: async (e) => {
         try {
-          const o = await unpack64(e.target.value);
+          const o = await viewGate(await unpack64(e.target.value));
           p.hidePopover();
           putView(o);
         } catch {
