@@ -3,6 +3,9 @@ let KMD = null,
   KMX = {},
   deskKey = "";
 const lockR = () => (store.lock ? KS.rows.find((r) => r.id === "k" + store.lock) || null : null),
+  /* The kommune Min kommune is made for. From a shared link it is the link's, and the reader's own choice stays as it was (issue #1301). */
+  minC = () => (minAt && !minAt.includes(",") ? minAt : store.lock || ""),
+  minR = () => (minC() ? KS.rows.find((r) => r.id === "k" + minC()) || null : null),
   isDesk = () => (A.id === "min" || A.id === "krav") && A.views[S.view][1] === "desk",
   ctx0 = () => (store.lock ? { place: store.lock } : {}),
   kmOf = (c) => KMX[c.slice(0, 2)]?.[c] || null,
@@ -239,8 +242,8 @@ function deskDraw() {
   if (!on) return;
   if (A.id === "krav") return kravDraw(B);
   B.setAttribute("aria-label", "Kommunen din");
-  const c = store.lock,
-    r = lockR();
+  const c = minC(),
+    r = minR();
   if (!r) {
     deskKey = "";
     B.replaceChildren(
@@ -920,7 +923,7 @@ const readLok = async (c) => {
 const notRead = () => el("p", {}, "Forskriftene kom ikke fram. Lukk vinduet og åpne det igjen for å prøve på nytt.");
 /* The figures in the left bar are the kommune's own when one is locked */
 function deskKpis() {
-  const r = lockR(),
+  const r = minR(),
     c = r.code,
     m = DATA.kom.m,
     i = komAt(c),

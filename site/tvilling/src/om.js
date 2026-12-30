@@ -64,7 +64,7 @@ function omBody(t) {
           [nf(DATA.services.length), "offentlige tjenester"],
           [nf(cnt(4)), "skjemaer"],
           [nf(DATA.kom.rows.length), "kommuner"],
-          [nf(DATA.eu.length), "EU-regler som venter"],
+          [nf(DATA.eu.length), "nye EU-regler som ingen norsk regel nevner"],
         ].map(([a, w]) => el("li", {}, el("b", {}, a), el("span", {}, w))),
       ),
       h("Slik leser du merkene"),
