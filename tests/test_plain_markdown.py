@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import json
 import posixpath
 import re
 from pathlib import Path
 
-from ogl_publish import plainmarkdown, plainpages
-from ogl_publish.export import HEADERS
+import pytest
 
-from test_plain_pages import folder  # noqa: F401  (the module's built folder)
+from ogl_publish import plainmarkdown, plainpages
+from ogl_publish.export import HEADERS, ExportError, export
+from ogl_publish.store import load
+
+from test_plain_pages import SITE, folder  # noqa: F401  (the module's built folder)
+from test_publish import make_build, small_graph
 
 ROOT = Path(__file__).resolve().parents[1]
 MARKS = ("Ikke validert", "mulige feil", "Mulige feil", "Forslag fra KI", "Analyse fra KI", "Gjengitt av KI", "Oppsummert av KI", "Skrevet av KI")
@@ -27,13 +32,51 @@ def test_every_page_has_a_twin_with_the_same_marks_dates_and_sections(folder):
         where = page.relative_to(folder).as_posix()
         for mark in MARKS:
             assert html.count(mark) == md.count(mark), f"{where}: {mark}"
-        # the model's names and the days stand as they do on the page, and the footer's dates with them
+        for model in models(folder):   # the model's names stand as they do on the page (AGENTS.md rule 4)
+            assert html.count(model) == md.count(model), f"{where}: {model}"
+        # the days stand as they do on the page, and the footer's dates with them
         assert re.findall(r"\b\d{1,2}\.\d{1,2}\.\d{4}\b", html) == re.findall(r"\b\d{1,2}\.\d{1,2}\.\d{4}\b", md), where
         assert re.search(r"Lover per \S+, forskrifter per \S+\.", md), where
         for heading in ("Kilder", "Forbehold"):
             assert (f"<h2>{heading}</h2>" in html) == (f"\n## {heading}\n" in md), f"{where}: {heading}"
         assert plainmarkdown.TWIN_LINE.format(page=page.name) in md
         assert "<script" not in md and "<style" not in md
+
+
+def models(folder: Path) -> set[str]:
+    """Every model the data names in a ``generated_by``, as the pages write it, "model version"."""
+    found: set[str] = set()
+
+    def walk(value) -> None:
+        if isinstance(value, dict):
+            by = value.get("generated_by")
+            if isinstance(by, dict) and isinstance(by.get("model"), str):
+                found.add(f"{by['model']} {by['version']}" if by.get("version") else by["model"])
+            for v in value.values():
+                walk(v)
+        elif isinstance(value, list):
+            for v in value:
+                walk(v)
+
+    for path in (folder / "data").rglob("*.json"):
+        walk(json.loads(path.read_text("utf-8")))
+    return found
+
+
+def test_the_model_check_has_models_to_check(folder):
+    """The check above is not empty: the models the data names stand on pages, and in the twins as often."""
+    shown = {m for m in models(folder) if any(m in p.read_text("utf-8") for p in pages(folder))}
+    assert shown
+    for model in shown:
+        assert sum(p.read_text("utf-8").split("<body>", 1)[1].count(model) for p in pages(folder)) == sum(p.with_suffix(".md").read_text("utf-8").count(model) for p in pages(folder)), model
+
+
+def test_the_export_refuses_a_twin_with_a_private_address(tmp_path, monkeypatch):
+    """The privacy check reads the twins: one with an address that its page may not have stops the build (issue #1331)."""
+    twin = plainmarkdown.page
+    monkeypatch.setattr(plainpages, "markdown_twin", lambda html, here: twin(html, here) + ("\nSkriv til kari@example.org.\n" if here == "kommuner.html" else ""))
+    with pytest.raises(ExportError, match=r"les/kommuner\.md: holds an e-mail address"):
+        export(load(make_build(tmp_path, small_graph()).write(tmp_path / "builds"), tmp_path / "served"), tmp_path / "dist", SITE, site_url="https://example.org/")
 
 
 def test_never_feil_where_the_page_says_mulige_feil(folder):
