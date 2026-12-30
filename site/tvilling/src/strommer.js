@@ -910,13 +910,18 @@ const AS1 = {
   " ganger SSBs hovedbane": "Som SSBs hovedbane",
   " ganger i dag": "Som i dag",
 };
-const levWord = (k, v) => (v === 1 && AS1[LEV2[k][2]]) || nf(v, LEV2[k][1]) + LEV2[k][2];
+// Milliards of kroner a year. Under half a milliard it is said in millions, so that a small amount never reads as 0 (issue #1351).
+// Nothing chosen is "ingenting", and with no amount there are no words, so the line is left out.
+const MRD = " mrd. kr i året",
+  mrdYear = (v) =>
+    !Number.isFinite(v) ? "" : v <= 0 ? "ingenting" : (v < 0.5 ? nf(v * 1000, v < 0.01 ? 1 : 0) + " mill. kr" : nf(v, 1) + " mrd. kr") + " i året";
+const levWord = (k, v) => (LEV2[k][2] === MRD ? mrdYear(v) : (v === 1 && AS1[LEV2[k][2]]) || nf(v, LEV2[k][1]) + LEV2[k][2]);
 /* What is chosen, and from which year it ends up as something else */
 const planWord = (k) => {
   const L = simRun().plan.map((t) => t[k]),
     z = L.at(-1),
     i = L.findLastIndex((v) => v !== z) + 1;
-  return levWord(k, L[0]) + (L[0] === z ? "" : ", " + nf(z, LEV2[k][1]) + " fra " + simModel.TERMS[i]);
+  return levWord(k, L[0]) + (L[0] === z ? "" : ", " + (LEV2[k][2] === MRD ? mrdYear(z) : nf(z, LEV2[k][1])) + " fra " + simModel.TERMS[i]);
 };
 function simSurface() {
   const { START, END, YEARS } = simModel, // the first and the last year of the model
@@ -1010,12 +1015,13 @@ function simSurface() {
     group: (r) => r.g,
     geo: ["old", "people", "rt"],
     over: ["oil", "hydro", "grid"],
-    facts: (r) => [
-      ["Område", r.g],
-      ["Valgt nå", planWord(r.k)],
-      ["I dag", levWord(r.k, SM.today[r.k])],
-      ["Endre", slider(r.k, "d")],
-    ],
+    facts: (r) =>
+      [
+        ["Område", r.g],
+        ["Valgt nå", planWord(r.k)],
+        ["I dag", levWord(r.k, SM.today[r.k])],
+        ["Endre", slider(r.k, "d")],
+      ].filter(([, v]) => v !== ""),
     lists: () => [],
     mark: [
       "Bygger på antakelser fra KI",
