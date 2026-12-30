@@ -264,7 +264,6 @@ function addAspects() {
   );
   V.cols.filter((c) => ["Hvem er den for", "Utfører", "Klage til", "Tilsyn", "Område"].includes(c.h)).forEach((c) => (c.star = 1));
   /* ministries */
-  surf("departement").rows.forEach((r) => (r.svcs = V.rows.filter((q) => q.dep === r.m.d).length));
   const Dp = surf("departement"),
     qw = () => (A === Dp ? qOf()?.w : null),
     w0 = Dp.weight,

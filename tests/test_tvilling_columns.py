@@ -30,7 +30,7 @@ OWN = {
     "forbedring-sak.js": {'"Hvordan den henger sammen"': 1},
     "strommer.js": {'"Hva saken er"': 1},
 }
-FOUND = {"strommer.js": {'"Kan angå kommuner"': 1}, "temaer.js": {'"Mulige plikter for kommuner"': 2}, "samme-tid.js": {'"Mulige plikter"': 1},
+FOUND = {"flater.js": {'"Departement"': 1}, "strommer.js": {'"Kan angå kommuner"': 1}, "temaer.js": {'"Mulige plikter for kommuner"': 2}, "samme-tid.js": {'"Mulige plikter"': 1},
          "rader.js": {'"Endrer"': 1, '"Kan angå kommuner"': 1}, "hvem-hvor.js": {'"Brukergrupper"': 1}}
 
 
@@ -373,10 +373,10 @@ def test_what_is_copied_out_of_the_table_says_what_ai_and_programs_made():
     if not (SRC / "pyramide.js").is_file():
         pytest.skip("comes with a later part")
     code = _code("pyramide.js")
-    assert 'BYAI = " (laget av KI, ikke validert)", headW = (c) => c.h + (c.ki ? BYAI : c.pr ? " (funnet av et program, ikke validert)" : "");' in code
+    assert 'BYAI = " (laget av KI, ikke validert)", prOn = (c, rows) => c.pr && (!c.prIf || rows.some(c.prIf)), headW = (c, rows) => c.h + (c.ki ? BYAI : prOn(c, rows) ? " (funnet av et program, ikke validert)" : "");' in code
     text, sheet = code[code.index("function context()"): code.index("const HOMEURL")], code[code.index("function sheet()"): code.index("const PANE = ")]
     for part in (text, sheet):
-        assert part.count("V.map(headW)") == 1 and 'r.name + (r.ai && !A.mark ? BYAI : "")' in part and ".map((c) => c.h)" not in part
+        assert part.count("V.map((c) => headW(c, L))") == 1 and 'r.name + (r.ai && !A.mark ? BYAI : "")' in part and ".map((c) => c.h)" not in part
         assert 'A.mark[1] + " " + kiWords(A.mark[2] || undefined, A.mark[3])' in part, "a surface AI filled whole"
     assert '["Det som er merket KI: " + kiWords(WHEN, MIXED)]' in sheet and '" + MIXED + ") og ikke validert av et menneske.' in text
     folk = code[code.index("function folkTable()"): code.index("function sheet()")]
@@ -648,7 +648,8 @@ def test_the_mark_beside_a_picture_is_there_on_a_small_screen():
         for names, rule in re.findall(r"([^{}]*)\{([^{}]*)\}", re.sub(r"/\*.*?\*/|\s+", " ", sheet.read_text("utf-8"), flags=re.S)):
             if re.search(r"\.(?:kib|kig|kiw|saym|kim)\b|#kip\b", names) and hides.search(rule):
                 found.add(re.sub(r"\s+", " ", names).strip())
-    assert found == {".saym .how", "#say:has(.saym) > :not(.saym)", "td .kiw, .omk .kiw", "#say:has(.saym), .folk #say:has(.saym)"}
+    # And one rule that hides a button so that the mark beside the picture can stand there.
+    assert found - {"#stage:has(#say .saym) #hva:not([hidden])"} == {".saym .how", "#say:has(.saym) > :not(.saym)", "td .kiw, .omk .kiw", "#say:has(.saym), .folk #say:has(.saym)"}
     assert "#lead, .omd footer { flex-wrap: wrap;" in style, "the summary over a ministry stands beside its sign, with the words under both"
 
 
@@ -684,3 +685,143 @@ dropLags(); console.log(JSON.stringify([none, unread, ...now()]));"""
     boot = _code("om.js")
     assert boot.index("ABOUT = await aboutFile;") < boot.index("dropLags();") < boot.index("U = surfaces()"), "before the first surface asks which layers it opens with"
     assert "if (on && !ov(k)) return;" in _code("kart-filter.js") and 'k === "grid" && ov("kabel") &&' in _code("kart-filter.js") and "new Set(A.over.filter(ov))" in _code("tilstand.js")
+
+
+def _piece(name: str, start: str, end: str) -> str:
+    text = (SRC / name).read_text("utf-8")
+    at = text.index(start)
+    return text[at:text.index(end, at) + len(end)]
+
+
+def _upto(name: str, begins: str, ends: str) -> str:
+    return _piece(name, begins, ends)[: -len(ends)]
+
+
+def _run(program: str) -> object:
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    done = run_node(program, timeout=30)
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+def test_a_share_changes_by_percentage_points_and_nothing_is_reckoned_from_below_nought():
+    code = _piece("samme-tid.js", "const sinceOf =", "\n};")
+    said = _run(code + """
+      console.log(JSON.stringify([sinceOf([-1, 0.5], true), sinceOf([0, 2], true), sinceOf([-1, 0.5], false), sinceOf([0, 2], false),
+        sinceOf([100, 150], false), sinceOf([null, 2], true), sinceOf([], false)]));""")
+    assert said == [1.5, 2, None, None, 50, None, None]
+    assert '" prosentpoeng"' in _code("samme-tid.js")
+
+
+def test_a_sign_on_the_map_is_said_in_the_unit_of_its_layer():
+    code = _piece("kart.js", "const VSAY =", "VSAY[o.k];")
+    said = _run("const nf = (n, d = 0) => n.toFixed(d);" + code + """
+      console.log(JSON.stringify([["skole", 451], ["bhg", 40], ["tilf", 5600], ["farm", 780], ["hydro", 12.5], ["wind", 90]].map(([k, v]) => vSay({ k, v }))));""")
+    assert said == ["451 elever", "40 barn", "5600 plasser", "780 tonn", "12.5 MW", "90.0 MW"]
+    assert "o.v && VSAY[o.k]" in _code("kart.js"), "a fire station has no figure"
+
+
+def test_every_year_on_the_map_is_a_class_of_its_own_and_the_oldest_stands_out():
+    code = _piece("olje.js", "      const u = [...new Set(all)],", "String(u[0]);")
+    step = _piece("olje.js", "step = (v) => {\n      const b = m().breaks;\n      if (v == null)", "\n    };")
+    said = _run("""
+      const classes = (all) => { const m = {};""" + code + """
+        return m; };
+      const out = [[2022, 2022, 2023, 2024, 2025, 2025, 2026], [2024, 2025], [2018, 2019, 2022, 2023, 2024, 2025]].map((all) => {
+        const M = { ...classes(all), unit: "år" }, m = () => M; const """ + step + """
+        return [M.first, all.map(step), step(null)];
+      });
+      console.log(JSON.stringify(out));""")
+    assert said == [
+        ["2022", ["m5", "m5", "m4", "m3", "m2", "m2", "m1"], "m0"],
+        ["2024", ["m5", "m4"], "m0"],
+        ["2021 eller før", ["m5", "m5", "m4", "m3", "m2", "m1"], "m0"],
+    ]
+    assert '6 - i : i' in _code("kart.js"), "the legend turns the colours the same way"
+
+
+def test_a_kommune_alone_in_its_group_is_shown_with_others():
+    code = _piece("hvem-hvor.js", "const kgOf =", "\n};")
+    said = _run("""
+      const ORG = { kg: { "0301": 13, 4601: 12, 5001: 12, 4216: 1, 4217: 1 } },
+        DATA = { kom: { rows: [["0301", "", "", 700], ["4601", "", "", 290], ["5001", "", "", 210], ["4216", "", "", 5], ["4217", "", "", 6]] } };
+      """ + code + """
+      console.log(JSON.stringify(["0301", "4601", "4216"].map(kgOf)));""")
+    assert said == [12, 12, 1]
+    everywhere = " ".join(_code(p.name) for p in SRC.glob("*.js"))
+    assert "=== ORG.kg[S.place]) return" not in everywhere and "=== ORG.kg[c])" not in _code("flere-valg.js")
+    assert '"midt blant de " + nf(L.length) + " i utvalget i "' in _code("olje.js"), "the middle of some kommuner is not the middle of the country"
+
+
+def test_only_what_kommuner_do_is_counted_as_found_at_a_kommune():
+    code = _piece("kommune.js", "const svcOf =", "\n};")
+    said = _run("""
+      const KOM = { stid: ["a", "b", "c", "d"], page: [[0, 1], [1]], form: [[0, 2], []] },
+        DATA = { services: ["a", "b", "c", "d"].map((s) => [0, 0, 0, 0, s]) },
+        surf = () => ({ rows: [0, 1, 2, 3].map((kind) => ({ kind })) });
+      """ + code + """
+      console.log(JSON.stringify([svcOf(0), svcOf(1)]));""")
+    assert said == [2, 0]
+
+
+def test_the_economy_begins_with_savings_result_and_debt_and_has_the_cost_of_every_service():
+    side = _code("samme-tid.js")
+    assert 'ECON1 = ["sparepenger", "driftsresultat", "gjeld"]' in side and "order: (r) => (ECON1.includes(r.fid)" in side
+    assert 'id.startsWith("brukt-") && T.n !== ECON ? [T.n, ECON] : [T.n]' in side
+    assert "v: A.order ||" in _code("tilstand.js") and 'k.sort === "*" ? -2' in _code("tilstand.js")
+
+
+def test_the_buildings_in_a_zone_are_named_with_the_way_to_them():
+    code = _piece("kart.js", "const inZone =", "\n}\n")
+    said = _run("""
+      const LAYERS = [["flood", "Flom"], ["clay", "Kvikkleire"]], el = (t, o, w) => w, mapTo = () => 0,
+        MAP = { in: [[1, 2, "Skole", "1", ["flood", "clay"]], ...[1, 2, 3, 4].map(() => [1, 2, "Skole", "2", ["flood"]])] },
+        fare = { 3: { places: [{ name: "Skole: A", h: { flood: "in" } }, { name: "Skole: B", h: { flood: "open" } }] } };
+      """ + code + """
+      console.log(JSON.stringify(["1", "2", "3"].map(zoneSpots)));""")
+    assert said == [["Skole (flom og kvikkleire)"], [], ["Skole: A (flom)"]]
+
+
+def test_a_bill_that_is_voted_on_is_not_one_the_reader_can_still_influence():
+    """A tester, 29 December 2026: a bill voted on 11 December stood among those still open, and two the committee had finished stood as "I komité"."""
+    steps = [[["SENDT", 10, "Komitebehandling"], ["VOTLOV1", 20, "Første behandling"]],
+             [["VOTLOV1", 20, "Første behandling"], ["PLBEH2", 40, "Andre behandling"]],
+             [["SENDT", 10, "Komitebehandling"], ["AVGITT", 20, "Komitebehandling"], ["PLBEHS", 40, "Første behandling"]],
+             [["SENDT", 10, "Komitebehandling"]]]
+    made = "const " + _upto("strommer.js", "bills = SIX.bills.map(", "  const stortinget = {")
+    said = _run(f"const TODAY = 30, num = (x) => x, SIX = {{ bills: {json.dumps(steps)}.map((e) => ['Lov', '', e, false, '']) }};\n{made}"
+                 "console.log(JSON.stringify(bills.map((b) => [b.done, b.st])))")
+    assert said == [[True, "Behandlet i salen"], [False, "Første behandling"], [False, "Innstilling avgitt"], [False, "Komitebehandling"]]
+    assert "E.rows = E.rows.filter((r) => !(r.wait && r.kind === 3 && by.get(nz(r.name))?.[0].done));" in _code("rader.js")
+
+
+def test_an_old_rule_without_a_day_of_change_is_counted_and_one_that_waits_is_not_in_force():
+    docs = [["", 1, 0, None, "1982-04-23-777"], ["", 1, 0, None, "2020-01-01-1"], ["", 0, 0, None, "2025-06-20-81"]]
+    begins = _upto("roller.js", "const bornOf =", "  longW =").rstrip().rstrip(",")
+    said = _run(f"const DATA = {{ docs: {json.dumps(docs)}, coming: [[null, 2, '', ['starts']], [50, 1, '', ['starts']], [null, 0, '', ['change']]] }},\n"
+                 "  num = (x) => Date.parse(x) / 864e5, OLD = num('1997-01-01');\n" + begins + ";\n"
+                 "console.log(JSON.stringify([[{ i: 0, changed: null }, { i: 0, changed: OLD + 9 }, { i: 1, changed: null }, { changed: null }].map(unchanged30),"
+                 " [0, 1, 2].map((i) => begun(40)({ i })), begun(60)({ i: 1 })]))")
+    assert said == [[True, False, False, False], [True, False, False], True]
+    for name, times in (("flater.js", 1), ("rader.js", 1), ("strommer.js", 2)):
+        assert _code(name).count("unchanged30") == times and "< OLD" not in _code(name), name
+
+
+def test_the_choices_in_sim_norge_say_when_they_change_and_can_be_put_back():
+    model = (SRC.parents[1] / "portal" / "src" / "sim_model.js").read_text("utf-8")
+    terms = re.search(r"const TERMS = (\[.*?\]);", model)[1]
+    words = _upto("strommer.js", "const gapWord =", "const simSt =") + _upto("strommer.js", "const planWord =", "function simSurface()")
+    said = _run(f"const simModel = {{ TERMS: {terms} }}, LEV2 = {{ power: ['', 1, ' TWh'] }}, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), nf = String;\n"
+                 "const levWord = (k, v) => nf(v) + LEV2[k][2], base = () => simModel.TERMS.map((y) => ({ power: y >= 2038 ? 1.2 : 2.4 }));\n"
+                 "const SM = { base, reach: () => [0, 9], codeOf: (p) => JSON.stringify(p) }, st = { plan: 'base', mine: null }, simSt = () => st, simNew = () => {};\n"
+                 "const simRun = () => ({ plan: st.mine ? JSON.parse(st.mine) : base() });\n"
+                 + words + _upto("strommer.js", "function simSet(", "function simNew(") +
+                 "const out = [planWord('power')]; simSet('power', 1.3); out.push(st.plan, planWord('power')); simSet('power', 1.2); out.push(st.plan, planWord('power'));\n"
+                 "console.log(JSON.stringify([...out, gapWord(0.5), gapWord(-4.3)]))")
+    assert said == ["2.4 TWh, 1.2 fra 2038", "mine", "1.3 TWh", "base", "2.4 TWh, 1.2 fra 2038", "over det handlingsregelen tillater", "under det handlingsregelen tillater"]
+
+
+def test_a_problem_is_marked_as_here_only_in_a_year_that_has_it():
+    code = _code("flere-bilder.js")
+    assert "j >= yi && v > least" in code and 'o.from <= yi ? ["Nå"' in code

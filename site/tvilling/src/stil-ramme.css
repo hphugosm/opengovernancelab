@@ -49,9 +49,9 @@
   --in: light-dark(#b45f06, #f0a35e);
   --out: light-dark(#2a6fb8, #6fa8dc);
   --mute: light-dark(#8794a6, #6c7f99);
-  --m0: light-dark(#dfe4ea, #26334a);
-  --m1: light-dark(#d9e8f8, #1d3a5f);
-  --m2: light-dark(#aacdf0, #26608f);
+  --m0: light-dark(#e6e3dc, #3a3d44);
+  --m1: light-dark(#c6ddf5, #1d3a5f);
+  --m2: light-dark(#98c2ec, #26608f);
   --m3: light-dark(#6aa6e2, #3287c4);
   --m4: light-dark(#2873c6, #67b6ee);
   --m5: light-dark(#0a4485, #c9e8ff);
@@ -2178,7 +2178,6 @@ input[role="switch"]:checked::before {
 }
 @media (max-width: 760px) {
   #rows .cb,
-  #rows .nm,
   #rows .ac {
     left: auto !important;
     right: auto !important;
@@ -2189,8 +2188,10 @@ input[role="switch"]:checked::before {
   .srch {
     flex: 1 1 100%;
   }
+  /* the figures belong to the names, so the names stay when the table is moved */
   #rows .nm {
-    position: static;
+    position: sticky;
+    left: 0 !important;
   }
   #rows .cb {
     position: static;

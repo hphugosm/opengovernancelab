@@ -6,18 +6,18 @@ const LES = "https://forvaltningstvilling.no/les/dokument/",
   tokensOf = (chars) => Math.round(chars / 3),
   // Our own limits, in tokens. A chat needs room for the questions and the answers as well as the file.
   FITS = [
-    [5e4, "g", "Liten", "Passer i en chat", "Last den opp som vedlegg i chatten, eller kopier den rett inn."],
+    [5e4, "g", "Liten fil", "Passer i en chat", "Last den opp som vedlegg i chatten, eller kopier den rett inn."],
     [
       15e4,
       "y",
-      "Middels",
+      "Middels fil",
       "Kan bli for stor",
       "Noen chatter tar imot alt, andre leser bare deler av den. Spør KI-en om den har lest hele filen, eller ta ut noe under.",
     ],
     [
       1 / 0,
       "r",
-      "Stor",
+      "Stor fil",
       "Trolig for stor for en vanlig chat",
       "Du kan laste den ned likevel. Da trenger du en KI som leser filer på din egen maskin, litt om gangen. Det er litt mer å sette opp.",
     ],
@@ -382,21 +382,13 @@ addEventListener("keydown", (e) => e.key === "Escape" && tipHide());
 const GOT = new Map(); // what has been fetched and written out, for as long as the page is open
 async function fetchDoc(i) {
   const id = fileId(i).replace(":", "-"),
-    r = await fetch("../data/doc/" + id + ".json");
-  if (!r.ok) throw Error(id);
-  const d = await r.json();
+    d = await askFile("../data/doc/" + id + ".json");
   let asks = null,
     loose = null;
-  if ((d.outside_texts || []).some((t) => t.characters && !t.withheld)) {
-    const o = await fetch("../data/outside_text/" + id + ".json");
-    if (!o.ok) throw Error(id);
-    loose = (await o.json()).texts;
-  }
-  if ((d.legal_sources || []).includes("circular_requirements")) {
-    const s = await fetch("../data/legal_sources/" + id + ".json");
-    if (!s.ok) throw Error(id);
-    asks = (await s.json()).circular_requirements;
-  }
+  if ((d.outside_texts || []).some((t) => t.characters && !t.withheld))
+    loose = (await askFile("../data/outside_text/" + id + ".json")).texts;
+  if ((d.legal_sources || []).includes("circular_requirements"))
+    asks = (await askFile("../data/legal_sources/" + id + ".json")).circular_requirements;
   const name = (x) => {
     const k = docOf(x.replace(/^law:/, "l").replace(/^forskrift:/, "f"));
     return k == null ? null : lawN2(DATA.docs[k][0]);

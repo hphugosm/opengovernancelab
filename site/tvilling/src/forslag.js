@@ -55,6 +55,7 @@ const kim = () => {
             w = p.offsetWidth;
           p.style.left = clamp(b.left, 8, Math.max(8, innerWidth - w - 8)) + "px";
           p.style.top = (b.bottom + h + 12 < innerHeight ? b.bottom + 6 : Math.max(8, b.top - h - 6)) + "px";
+          p.onkeydown = (e) => e.key === "Tab" && p.hidePopover(); // the note is last in the page: the focus goes back to the sign, and on from there
           p.focus();
         },
       },
@@ -122,8 +123,13 @@ function act() {
         ),
       ),
     ),
-    el("button", { type: "button", class: "pri", onclick: () => suggest() }, S.focus.size ? "Endre utvalget" : "Velg hva du vil følge opp"),
+    el(
+      "button",
+      { type: "button", class: "pri", onclick: () => suggest() },
+      S.focus.size ? "Endre utvalget" : acts().some((a) => !a.idea) ? "Velg hva du vil følge opp" : "Se forslagene",
+    ),
   );
+  if (A.id === "feil" && S.dep !== "") $("act").append(el("p", { class: "soft" }, "Tallene her gjelder alle departementene."));
   const N = $("ain");
   N.hidden = !A.mark;
   if (A.mark) N.replaceChildren(kib(...A.mark.slice(1)), el("span", {}, A.mark[0]));
@@ -172,9 +178,14 @@ function suggest(one) {
     follow(chosen());
   };
   say2();
+  const tick = acts().some((a) => !a.idea);
   $("dlg").replaceChildren(
     el("div", { class: "aih" }, kib(), el("h2", {}, "KI-hypoteser")),
-    el("p", { class: "soft" }, "Dette tror KI kan være verdt å undersøke. Kryss av for det du vil følge opp."),
+    el(
+      "p",
+      { class: "soft" },
+      "Dette tror KI kan være verdt å undersøke. " + (tick ? "Kryss av for det du vil følge opp." : "Prøv forslagene i modellen."),
+    ),
     ...picks.map(([a, c]) => {
       const L = actOf(a),
         // What KI says it has found is KI's, never a fact (AGENTS.md, rule 4; issue #1314): it stands in the KI block, with model and date, and not under "Fakta".
@@ -192,8 +203,14 @@ function suggest(one) {
             ? el(
                 "dl",
                 {},
-                el("dt", {}, "Fakta"),
-                el("dd", {}, a.fact(L), " ", a.src ? out(a.src[1], a.src[0]) : el("span", { class: "soft" }, "Talt i dataene på siden.")),
+                el("dt", {}, a.model ? "Modellens framskriving" : "Fakta"),
+                el(
+                  "dd",
+                  {},
+                  a.fact(L),
+                  " ",
+                  a.src ? out(a.src[1], a.src[0]) : a.model ? null : el("span", { class: "soft" }, "Talt i dataene på siden."),
+                ),
               )
             : null,
           el(
@@ -264,6 +281,9 @@ function suggest(one) {
 // The choices at left that would hide the rows are let go, and the period is made wide enough to hold them.
 function follow(list) {
   S.focus = new Set(list.map((a) => a.id));
+  const own = qOf()?.kinds;
+  // Without a suggestion the question's own kinds hold again
+  if (!list.length && own) S.kinds = new Set(own.map((n) => A.kinds.findIndex((k) => k[0] === n)).filter((i) => i >= 0));
   if (list.length) {
     S.kinds = new Set(A.kinds.map((_, i) => i));
     S.cf = {};

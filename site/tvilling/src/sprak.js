@@ -12,7 +12,10 @@ function langLink() {
       hreflang: EN ? "nb" : "en",
       href: EN ? "./" : "en.html",
       title: EN ? "Les siden på norsk" : "Read in English. Unofficial translation by AI, and there may be errors",
-      onclick: (ev) => (ev.currentTarget.href = (EN ? "./" : "en.html") + (/^#[\w-]*$/.test(location.hash) ? location.hash : "")),
+      onclick: (ev) => {
+        sameKommune();
+        ev.currentTarget.href = (EN ? "./" : "en.html") + (/^#[\w-]*$/.test(location.hash) ? location.hash : "");
+      },
     },
     el("i", { "aria-hidden": "true" }),
     el("span", {}, EN ? "Norsk" : "English"),

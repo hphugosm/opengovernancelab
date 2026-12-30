@@ -393,17 +393,17 @@ function seatLiv(L, top, bot, per, w, h, gap) {
   const O = [];
   L.forEach((x, i) => {
     const e = LIV[+x.id.slice(1)],
-      want = clamp(lifeX(e.a), w / 2 + 8, rW - w / 2 - 8);
+      want = clamp(lifeX(e.a), w / 2 + 12, rW - w / 2 - 12);
     let best = null;
     rows.forEach((r, k) => {
       const last = r[1].at(-1),
         sx = Math.max(want, last == null ? 0 : last + w + gap),
         d = Math.abs(sx - want) + (k > 3 ? 14 : 0) + ((i + k) % 2 ? 9 : 0);
-      if (sx <= rW - w / 2 - 8 && (!best || d < best.d)) best = { r, sx, d };
+      if (sx <= rW - w / 2 - 12 && (!best || d < best.d)) best = { r, sx, d };
     });
     if (!best) return;
     best.r[1].push(best.sx);
-    O.push({ ...x, sx: best.sx, sy: best.r[0], d: 9 });
+    O.push({ ...x, sx: best.sx, sy: best.r[0], d: 26 });
   });
   return O;
 }

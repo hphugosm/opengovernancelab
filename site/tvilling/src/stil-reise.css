@@ -76,7 +76,6 @@
   outline: none;
   border-color: var(--c);
   background: color-mix(in srgb, var(--c) 24%, #0a1a34);
-  box-shadow: 0 0 22px color-mix(in srgb, var(--c) 45%, transparent);
   z-index: 2;
 }
 .rn > span:last-child {
@@ -1095,7 +1094,7 @@
 @media (max-width: 760px) {
   #rcard {
     top: 118px;
-    max-height: calc((100% - 212px) * 0.5);
+    max-height: calc((100% - 212px) * 0.6);
     padding: 11px 12px 8px;
   }
   #reise:is([data-lev="3"], [data-lev="4"]) #rcard {
@@ -1279,6 +1278,7 @@
   display: none;
 }
 #rpro > header {
+  flex-wrap: wrap;
   display: flex;
   gap: 18px;
   align-items: center;
@@ -1538,6 +1538,7 @@
 }
 /* The full prototype: a child is seriously ill */
 #rpro > header .seg2 button {
+  white-space: nowrap;
   border: 0;
   background: none;
 }
@@ -2123,4 +2124,13 @@
 #rpro .ppw .lnk2 {
   color: #9fd0ff;
   text-decoration: underline;
+}
+/* Where the keys are is seen in one way, and it is not the way a chosen law looks */
+#reise :is(button, a, select, [tabindex]):not([tabindex="-1"]):focus-visible {
+  outline: 3px solid #fff !important;
+  outline-offset: 2px;
+}
+#rpro > header .seg2 {
+  flex: none;
+  max-width: 100%;
 }
