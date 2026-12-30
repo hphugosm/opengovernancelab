@@ -98,7 +98,7 @@ function act() {
   $("hva").hidden = !on || !L.length;
   $("hvan").textContent = innerWidth < 761 ? "Hva nå?" : "Hva nå? " + L.length + " forslag fra KI";
   $("act").replaceChildren(
-    el("div", { class: "aih" }, kib(), el("h2", {}, on ? "Hva nå? KI foreslår" : "KI-hypoteser")),
+    el("div", { class: "aih" }, kib(null, L[0]?.when), el("h2", {}, on ? "Hva nå? KI foreslår" : "KI-hypoteser")),
     ...(on ? [el("p", { class: "soft" }, "Dette tror KI er verdt å undersøke. Du bestemmer.")] : []),
     ...(me
       ? [
@@ -180,7 +180,7 @@ function suggest(one) {
   say2();
   const tick = acts().some((a) => !a.idea);
   $("dlg").replaceChildren(
-    el("div", { class: "aih" }, kib(), el("h2", {}, "KI-hypoteser")),
+    el("div", { class: "aih" }, kib(null, picks[0]?.[0].when), el("h2", {}, "KI-hypoteser")),
     el(
       "p",
       { class: "soft" },

@@ -739,8 +739,8 @@ function sixSurfaces() {
           name: (L) => oldName(L.length),
           rows: isOld,
           fact: (L) => oldFact(L.length, d.regs),
-          read: "Noen er trolig fullført eller ute av bruk.",
-          ask: "Gå gjennom dem samlet, og opphev dem som ikke trengs.",
+          read: "Alder er ingen grunn til å ta bort en regel. Mange av de viktigste har stått urørt lenge.",
+          ask: "Se under Forenkle i Lovverk. Der er det andre tegn som teller.",
         },
         {
           id: "nyttar",

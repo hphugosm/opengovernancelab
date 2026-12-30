@@ -33,6 +33,7 @@ API answers from is also written as a folder of JSON files, shaped by what the p
     data/build_basis/{service}.json and .md   everything for building one service, and the same as a Markdown brief
     data/service_types.json    one draft list of the services of kommuner, each with its legal basis and the sources it comes from (unreviewed)
     data/explore.json          the slice Utforsk reads its latest changes and services' sections from: service types, their sections and laws, regulations, references, latest changes
+    data/simplification.json   where the law could be simpler: signs a program found, and an AI model's proposals, unreviewed
     data/lab_cases.json        the cases in Lovlab: one goal, the sections that decide it and an AI model's proposal, unreviewed
     data/scenario_laws.json    the choices in the simulator with the sections each touches, an AI model's ties, for the scenarios in Lovlab
     data/budget_ties.json      which posts of the state budget pay for what a law or a section is about, an AI model's pairs, for the money in Lovlab
@@ -607,6 +608,8 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
         # The slice Utforsk reads its latest changes from (issue #185): the same function the API's /v1/explore answers with.
         writer.write("data/explore.json", {"build": manifest["build_id"], **api.explore_graph(db)})
 
+    if api._has_table(db, "simplification_finding"):  # where the law could be simpler
+        writer.write("data/simplification.json", api.simplification_of(db))
     if api._has_table(db, "lab_case"):  # the cases in Lovlab
         writer.write("data/lab_cases.json", api.lab_cases_of(db))
     if api._has_table(db, "scenario_choice"):  # the scenarios in Lovlab
@@ -946,6 +949,7 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
         "forms_outside": [api.FORMS_NOT_IN_PACK, api.FORMS_ARE, *repeals_say, api.FORMS_HOURS],
         "form_links": [api.FORMS_ARE, api.FORMS_NOT_IN_PACK, *repeals_say, api.FORMS_HOURS],
         "explore": [api.EXPLORE_IS, api.SERVICE_TYPES_ARE, api.CURRENT_LAW_ONLY],
+        **({"simplification": [api.SIMPLIFICATION_IS]} if api._has_table(db, "simplification_finding") else {}),
         **({"lab_cases": [api.LAB_CASES_ARE]} if api._has_table(db, "lab_case") else {}),
         **({"scenario_laws": [api.SCENARIO_LAWS_ARE]} if api._has_table(db, "scenario_choice") else {}),
         **({"budget_ties": [api.BUDGET_TIES_ARE]} if api._has_table(db, "budget_tie") else {}),
@@ -1036,6 +1040,7 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
                        **({"reference_series": provenance(*api.REFERENCE_TABLES)} if reference else {}),
                        **({"simulator": provenance(*api.SIMULATOR_TABLES)} if simulated else {}),
                        **({"simulator_map": provenance(simulator.MAP)} if on_map else {}),
+                       **({"simplification": provenance(*(t for t in ("simplification_finding", "simplification_sign", "simplification_rule_proposal") if api._has_table(db, t)))} if api._has_table(db, "simplification_finding") else {}),
                        **({"lab_cases": provenance("lab_case", "lab_case_section", "section", "document")} if api._has_table(db, "lab_case") else {}),
                        **({"scenario_laws": provenance("scenario_choice", "scenario_law", "section", "document")} if api._has_table(db, "scenario_choice") else {}),
                        **({"budget_ties": provenance("budget_tie")} if api._has_table(db, "budget_tie") else {}),
@@ -1190,6 +1195,7 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
             "service_type": api.CURATED_TYPES,
             "service_types": api.CURATED_TYPES,
             "service_use": api.SERVICE_USE_STATEMENTS,
+            "simplification": api.SIMPLIFICATION_STATEMENTS,
             "simulator": api.SIMULATOR_STATEMENTS,
             "simulator_map": api.SIMULATOR_STATEMENTS,
             "state_budget": api.STATE_BUDGET_STATEMENTS,

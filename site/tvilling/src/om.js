@@ -913,6 +913,7 @@ function setDay() {
     addBills();
     addWho();
     addAlts();
+    if (ABOUT?.missing?.some((m) => m.file === "forenkling.json")) for (const n of NAV) n[1] = n[1].filter((id) => id !== EASY);
     if (store.lock) await putMin(store.lock);
     else if (store.last?.Kommune === "min") await readyMin();
   } catch (e) {

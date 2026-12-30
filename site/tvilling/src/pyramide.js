@@ -1015,6 +1015,7 @@ const pack64 = async (o) => {
       s = await new Response(z).text();
     if (s.length > 2e5) throw 0;
     const o = JSON.parse(s);
+    if (o?.i === EASY) await readyEasy();
     if (!o || typeof o !== "object" || typeof o.s !== "object" || !(kOk(o) || surf(o.i))) throw 0;
     return o;
   },
@@ -1248,6 +1249,7 @@ async function route() {
     open("kommune");
     toast("Velg en kommune, så ser du det som gjelder den.");
   } else {
+    if (h === EASY) await readyEasy();
     if (h === "borgerreisen") await lifeGate();
     if (isImp(h) && !(await impGate(h))) return void (location.hash = h.startsWith("sak-") && IMPROVE ? "forbedring" : "tvillingen");
     open(h);
@@ -2003,7 +2005,7 @@ const fit = new ResizeObserver((E) => {
 const NAV = [
     ["Tvillingen", ["tvillingen"]],
     ["Borgerreisen", ["borgerreisen"]],
-    ["Lovverk", ["lover", "lovendringer", "stortinget", "forbedring", "feil", "prototyper", "lovlab"]],
+    ["Lovverk", ["lover", "lovendringer", "stortinget", "forbedring", "feil", "forenkling", "prototyper", "lovlab"]],
     ["Tjenester", ["tjenester", "skjemaer", "losninger"]],
     ["Forvaltningen", ["departement"]],
     ["Kommune", ["kommune"]],
@@ -2014,6 +2016,7 @@ const NAV = [
     lovendringer: "Endringer",
     stortinget: "I Stortinget",
     feil: "Feil",
+    forenkling: "Forenkle",
     lovlab: "Lovlab",
     tjenester: "Tjenester",
     skjemaer: "Skjemaer",
