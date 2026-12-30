@@ -1220,6 +1220,8 @@ def export(database: Path, out: Path, site: Path | None = None, site_url: str | 
             (out / "index.html").write_text(tvilling.lead_front_here((out / "index.html").read_text("utf-8")), "utf-8")
         if writer.files + plain + new_surfaces[tvilling.FOLDER].get("files", 0) > MAX_FILES:
             raise ExportError(f"the folder would hold more than {MAX_FILES} files")
+    if site is not None:  # what a tool looks for first, in the sitemap too (issue #1330)
+        plainpages.add_to_sitemap(out, [name for name, there in (("llms.txt", (out / "llms.txt").is_file()), (f"{tvilling.FOLDER}/", "files" in new_surfaces.get(tvilling.FOLDER, {}))) if there])
     links = outsidelinks.rows(outsidelinks.collect(out))  # after the site's own files, whose links count too
     parts, texts = outsidelinks.in_parts(links)
     for name, text in texts.items():
