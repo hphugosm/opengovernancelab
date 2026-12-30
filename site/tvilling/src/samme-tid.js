@@ -74,6 +74,7 @@ async function buildMin(c) {
         k,
         fid: id,
         val: v,
+        yr: f[7] ?? null, // the year the figure is for, as the build has it from SSB (issue #1322)
         mid: s ? s[2] : null,
         land: KMD.f[id].c,
         dev: v != null && s && s[2] ? ((v - s[2]) / Math.abs(s[2])) * 100 : null,
@@ -270,6 +271,15 @@ async function buildMin(c) {
         wd: 170,
         tip: "Tallet kommunen har, eller hva vi har funnet hos den.",
         v: (r) => r.here,
+      },
+      {
+        h: "År",
+        g: G,
+        t: "text",
+        sv: 1,
+        wd: 100,
+        tip: "Året tallet gjelder for.",
+        v: (r) => (r.yr == null ? null : String(r.yr)),
       },
       n2("Verdi", (r) => r.val ?? null, fv, { ...off, tip: "Tallet, så du kan sortere og filtrere på det." }),
       n2("Midten", (r) => r.mid ?? null, fv, { wd: 120, tip: "Den kommunen som ligger i midten av kommuner på samme størrelse." }),
