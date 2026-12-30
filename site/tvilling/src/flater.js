@@ -712,7 +712,7 @@ function surfaces() {
             nf(support.reduce((n, r) => n + (r.years["2025"] || [0, 0])[1], 0)) +
             " årsverk i stat, fylker og kommuner i 2025. All administrasjon koster " +
             mrdWords(admAll) +
-            ".",
+            ". KI har valgt hvilke yrker som hører til.",
           src: ["SSB, tabell 11418", "https://www.ssb.no/statbank/table/11418"],
           read: "Bak nesten hver tjeneste ligger det samme arbeidet: søknad, vedtak, arkiv, regnskap. SSB sier ikke hvor mye som hører til hver tjeneste.",
           ask: "Velg tre tjenester som ligner, og kartlegg hvor mye tid som går til saksbehandling i dag.",
@@ -722,9 +722,10 @@ function surfaces() {
     {
       id: "administrasjon",
       name: "Administrasjon",
-      title: "Hvor mye av lønnen er administrasjon?",
-      about: "Prikkene er yrker i det offentlige, så store som lønnen deres. Summen er området vi kan lete i, ikke en mulig innsparing.",
-      src: "SSB tabell 11418, 09174 og 14668, tre år. KI har sortert yrkene i grupper.",
+      title: "Hvor mye av lønnskostnaden er administrasjon?",
+      about:
+        "Prikkene er yrker i det offentlige, så store som lønnskostnaden deres. Kronene per yrke er vårt regnestykke av SSBs tall. Summen er området vi kan lete i, ikke en mulig innsparing.",
+      src: "SSB tabell 11418 og 09174, 2023–2025. Kronene per yrke er vårt regnestykke: lønnskostnaden i staten og i kommunene er delt på yrkene etter årsverk og gjennomsnittslønn. SSB holder tilbake små yrker, så årsverkene er litt for få. SSB merker de siste årene i 09174 som foreløpige. KI har sortert yrkene i grupper.",
       rows: ocRows,
       kinds: GR.map((g) => [DATA.groups[g][0], GC[g]]),
       kindLabel: "Hva slags arbeid",
@@ -748,7 +749,7 @@ function surfaces() {
           ],
           [
             nf((f(s.t, isAdm) / (f(s.t, all) || 1)) * 100) + " %",
-            "av lønnen i utvalget",
+            "av lønnskostnaden i utvalget",
             ys.map((y) => f(yd(y), isAdm) / (f(yd(y), all) || 1)),
             "in",
             q,
@@ -786,8 +787,8 @@ function surfaces() {
       sort: 2,
       geo: ["adm", "rt", "people"],
       views: [
-        ["Arbeidet", "bubbles", "Yrkene samlet etter hva slags arbeid det er. Størrelsen er lønn."],
-        ["Fordeling", "bars", "Lønn i milliarder kroner for hver gruppe."],
+        ["Arbeidet", "bubbles", "Yrkene samlet etter hva slags arbeid det er. Størrelsen er lønnskostnaden."],
+        ["Fordeling", "bars", "Lønnskostnad i milliarder kroner for hver gruppe."],
         ["Kart", "map", ""],
       ],
       group: (r) => DATA.groups[r.group][0],
@@ -800,9 +801,8 @@ function surfaces() {
       lists: (r) => [["Andre yrker i gruppen", ocRows.filter((x) => x.group === r.group && x !== r).sort((a, b) => b.size - a.size)]],
       mark: [
         "KI har sortert yrkene",
-        "KI har plassert hvert yrke i en gruppe. Lønn og årsverk er SSBs egne tall.",
-        "27. desember 2026",
-        OPUS,
+        "KI har plassert hvert yrke i en gruppe. Årsverkene er SSBs egne tall. Kronene per yrke er vårt regnestykke av SSBs tall.",
+        ...madeBy("data.json occupations", "29. desember 2026", "Claude Sonnet 5.6"),
       ],
       actions: [
         {
@@ -818,11 +818,11 @@ function surfaces() {
           name: (L) => nf(L.length) + " administrative yrker vokser raskt",
           rows: (r) => isAdm(r) && grew(r) > 0.2,
           fact: (L) =>
-            "Lønnen i " +
+            "Lønnskostnaden i " +
             nf(L.length) +
             " administrative yrker har økt mer enn 20 prosent siden 2023. All administrasjon økte " +
             nf(admGrew * 100) +
-            " prosent, og all lønn " +
+            " prosent, og lønnskostnaden i alt " +
             nf(allGrew * 100) +
             " prosent.",
           read: "Veksten kan være ønsket, som flere IT-folk, eller et tegn på nye krav til rapportering. Tallene er ikke justert for lønnsvekst.",
@@ -833,7 +833,7 @@ function surfaces() {
           name: (L) => "Kontor, økonomi, personal og IT koster " + mrdWords(bn(L)),
           rows: (r) => r.group === "stotte",
           fact: (L) =>
-            nf(L.length) + " yrker med til sammen " + nf(L.reduce((n, r) => n + (r.years["2025"] || [0, 0])[1], 0)) + " årsverk i 2025.",
+            nf(L.length) + " yrker med til sammen " + nf(L.reduce((n, r) => n + (r.years["2025"] || [0, 0])[1], 0)) + " årsverk i 2025. KI har valgt hvilke yrker som hører til.",
           read: "Dette er mye likt arbeid i alle virksomheter. Derfor er det et naturlig sted å lete etter felles løsninger. Summen er ikke en mulig innsparing.",
           ask: "Sammenlign to eller tre like virksomheter, og se hvem som løser det samme med mindre arbeid.",
         },

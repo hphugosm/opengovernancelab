@@ -10,7 +10,7 @@ from typing import Any
 
 from . import NEEDED, has_page, marks
 from .common import MAX_FILE_BYTES
-from .pack import FILES
+from .pack import FILES, PARTS
 
 ASKED = re.compile(r"""["'`]([\w./-]+\.json)["'`]""")  # "data.json"
 ASKED_WITH_A_PART = re.compile(r"""["'`]([\w./-]+[-/])["'`] ?\+[^;\n]{1,60}?\+ ?["'`]\.json["'`]""")  # "t-" + n + ".json"
@@ -91,6 +91,8 @@ def faults(dist: Path, site: Path) -> list[str]:
             out.append(f"the page of /tvilling/ asks for files called {prefix}….json, and this check does not know which there should be")
         else:
             wanted |= names
+    if data.get("occ") == [] and PARTS["occupations"][0] not in [row.get("what") for row in said["missing"]]:
+        out.append("tvilling/data.json has no occupations, and om.json does not say that they are missing")
     missing = [row["file"] for row in said["missing"] if row["file"]]
     for name in sorted(wanted):
         there, named = (folder / name).is_file(), any(fnmatch.fnmatch(name, pattern) for pattern in missing)
@@ -98,4 +100,6 @@ def faults(dist: Path, site: Path) -> list[str]:
             out.append(f"the page of /tvilling/ asks for {name}, which is not there, and om.json does not say so")
         if there and named:
             out.append(f"tvilling/om.json says that {name} is missing, and it is there")
+    if (folder / "six.json").is_file():   # a suggestion's link opens its source in a new tab: an address of the portal's own would open /tvilling/ (issue #1312)
+        out += [f"tvilling/six.json: {m['n']} links «{k[0]}» to {src[2]}, which is not a whole address" for m in read("six.json").get("dept", []) for k in m.get("k", []) for src in k[4:5] and k[4] if not src[2].startswith("https://")]
     return out + unmarked_weights(site) + marks.faults(dist / "data", said)

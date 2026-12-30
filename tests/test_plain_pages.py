@@ -87,7 +87,7 @@ def test_every_page_is_reached_from_the_front_page_by_links_alone(folder):
             waiting.append(there)
     assert {p.relative_to(folder).as_posix() for p in (folder / "les").rglob("*.html")} <= found
     listed = re.findall(r"<loc>https://example\.org/(.*?)</loc>", (folder / "sitemap.xml").read_text("utf-8"))
-    assert set(listed) == {f for f in found if f.startswith("les/")} | {""}
+    assert set(listed) == {f for f in found if f.startswith("les/")} | {"", "llms.txt"}   # a small build has no /tvilling/, which is listed where there is one
     assert (folder / "robots.txt").read_text("utf-8") == "User-agent: *\nAllow: /\nDisallow: /demo/\n\nSitemap: https://example.org/sitemap.xml\n"
 
 
@@ -331,9 +331,10 @@ def test_a_link_that_leads_nowhere_stops_the_export(folder, monkeypatch):
 
 def test_the_page_served_beside_the_api_has_an_empty_main_area_and_offers_no_plain_pages():
     joined = page(SITE)
-    assert plainpages.HEAD_MARK in joined and plainpages.MAIN_MARK in joined and 'id="plain-pages"' not in joined
+    main = '<main id="view" class="wrap" tabindex="-1"></main>'  # the page's script takes anything in it for a view that is already drawn
+    assert plainpages.HEAD_MARK in joined and main in joined and 'id="plain-pages"' not in joined
     front = plainpages.front(joined)
-    assert 'id="plain-pages"' in front and '<main id="view" class="wrap" tabindex="-1"><div id="plain-front">' in front
+    assert 'id="plain-pages"' in front and main in front and '<body>\n<div id="plain-front" class="wrap">' in front
 
 
 def test_a_licence_is_named_only_where_the_publisher_states_one(folder):

@@ -715,7 +715,8 @@ function sixSurfaces() {
           when,
           name: () => q[0],
           fact: () => "Når det må avgjøres: " + q[1].charAt(0).toLowerCase() + q[1].slice(1) + ".",
-          src: m.a[0] ? ["Riksrevisjonens rapporter til Stortinget", m.a[0][1]] : null,
+          // The source the suggestion's own facts rest on (issue #1312), never just the ministry's newest report.
+          src: q[4][0] ? [(q[4][0][1].startsWith(q[4][0][0]) ? "" : q[4][0][0] + ": ") + q[4][0][1], q[4][0][2]] : null,
           read: q[2],
           alts: q[3],
         })),
