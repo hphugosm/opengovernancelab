@@ -336,7 +336,7 @@ async function ties(id, deep = true) {
       const q = WD.tj[k].law.filter((x) => docOf(x[0]) === n);
       add(
         "s" + k,
-        q.length ? "bygger på " + parN(q[0][1]) + (q.length > 1 ? " med flere" : "") : "bygger på loven",
+        q.length ? "bygger på " + parN(q[0][1]) + (q.length > 1 ? " med flere" : "") : "bygger på den",
         q.length + (G2.svcKom.get(k)?.length || 0) / 1e3,
         1,
         F ? q.map((x) => F.s.findIndex((s) => s[0] === x[1])).filter((j) => j >= 0) : null,
@@ -353,7 +353,7 @@ async function ties(id, deep = true) {
       if (q)
         add(
           "k" + komCode(i),
-          times(q[1], "lokal forskrift bygger på loven", "lokale forskrifter bygger på loven"),
+          times(q[1], "lokal forskrift bygger på den", "lokale forskrifter bygger på den"),
           q[1] + (isMine(i) ? 1e4 : 0),
         );
     });

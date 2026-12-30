@@ -381,7 +381,7 @@ def test_a_law_with_a_section_without_words_can_be_read_in_full():
 
 def test_local_regulations_are_not_called_services_and_what_is_under_a_law_is_not_called_rules():
     code = (SRC / "reise.js").read_text("utf-8")
-    assert '"lokale forskrifter bygger på loven"' in code and '"lokale forskrifter bygger på den"' in code
+    assert code.count('"lokale forskrifter bygger på den"') == 2 and '"lokale forskrifter bygger på loven"' not in code, "a regulation has them too"
     assert "tjenester bygger på" not in code and '["dokumenter under",' in code and '"regler under"' not in code
 
 

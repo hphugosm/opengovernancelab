@@ -77,8 +77,8 @@ def test_in_full_screen_on_a_phone_the_picture_has_the_room_under_the_bar():
 
 def test_the_kommune_goes_along_to_the_other_language():
     """The rest of the choices stay behind: the names of columns are in them."""
-    code = _file("sprak.js")
-    carry = code[code.index("function sameKommune() {"): code.index("function langLink() {")]
+    code = _file("tilstand.js")
+    carry = code[code.index("function sameKommune() {"):]
     got = _run("""
 const STORE = "lovgraf.a", STOREEN = "lovgraf.b", EN = false, kept = { "lovgraf.b": JSON.stringify({ v: 8, s: { min: { sort: "Name" } }, lock: "0301" }) },
   localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => (kept[k] = v) };

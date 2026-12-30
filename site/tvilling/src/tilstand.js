@@ -707,3 +707,13 @@ function figures() {
       }),
   );
 }
+/* The two languages keep their choices apart, for the names of columns are in them. The kommune is a number, and goes along. */
+function sameKommune() {
+  try {
+    const x = JSON.parse(EN ? localStorage.getItem(STORE) : localStorage.getItem(STOREEN)) || { at: "", norail: false, s: {}, v: 8 };
+    for (const k of ["lock", "home"]) store[k] ? (x[k] = store[k]) : delete x[k];
+    if (store.last?.Kommune) (x.last ||= {}).Kommune = store.last.Kommune;
+    if (EN) localStorage.setItem(STORE, JSON.stringify(x));
+    else localStorage.setItem(STOREEN, JSON.stringify(x));
+  } catch {}
+}
