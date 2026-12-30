@@ -750,7 +750,8 @@ function axis() {
   const w = X.clientWidth,
     n = S.to - S.from,
     L = [];
-  if (n < 800) {
+  // Figures that come once a year are marked with years, however short the span is.
+  if (n < 800 && !A.yearly) {
     for (let y = y0; y <= y1; y++)
       for (let m = 0; m < 12; m++) {
         const d = num(y + "-" + String(m + 1).padStart(2, "0") + "-01");

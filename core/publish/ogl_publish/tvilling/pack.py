@@ -46,6 +46,7 @@ PARTS = {
     "ages": ("Folketallet etter alder, år for år fram til 2050", "SSB"),
     "money_by_age": ("Skatt og pensjon etter alder", "SSB"),
     "administration": ("Hva kommunene brukte på administrasjon før det siste året", "SSB"),
+    "occupations": ("Hva slags arbeid det offentlige betaler for, yrke for yrke", "SSB"),
     "bydeler": ("Bydelene i Oslo, Bergen, Stavanger og Trondheim", "SSB og Kartverket"),
     "kostra_groups": ("Hvilke kommuner SSB regner som like", "SSB"),
     "earlier_names": ("Kommuner som er nevnt i lover med et navn de hadde før", "SSB"),
@@ -55,7 +56,7 @@ PARTS = {
 
 # The job of the connector that brings each of them, by the names in its ``not_read`` (tvilling_pack/__main__.py, ``jobs``).
 JOB_OF = {name: job for job, names in {
-    "ages": ("ages",), "money": ("money_by_age",), "administration": ("administration",), "groups": ("kostra_groups",), "names": ("earlier_names",), "kretser": ("krets-*.json", "bydel2.json", "bydeler"),
+    "ages": ("ages",), "money": ("money_by_age",), "administration": ("administration",), "occupations": ("occupations",), "groups": ("kostra_groups",), "names": ("earlier_names",), "kretser": ("krets-*.json", "bydel2.json", "bydeler"),
     "base": ("base.json",), "places": ("lag-skole.json", "lag-bhg.json", "lag-brann.json", "lag-tilf.json"), "nve": ("lag-hydro.json", "lag-wind.json", "lag-grid.json"), "series": ("lag-ref.json",),
     "areas": ("lag-zone.json",), "fish": ("lag-farm.json", "lag-area.json", "lag-fish.json", "lag-spawn.json"), "gear": ("lag-gear.json",), "rights": ("lag-right.json",),
     "minerals": ("lag-dep.json", "lag-min.json"), "oil": ("oil.json",), "cables": ("lag-kabel.json",), "life": ("life.json", "folk30.json", "qol.json"), "ks": ("ks",), "solutions": ("losninger.json",)}.items() for name in names}
