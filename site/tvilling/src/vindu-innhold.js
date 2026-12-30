@@ -76,37 +76,28 @@ const WT2 = {
       to = setTimeout(draw, 160);
     };
     draw();
-    const what = {
-        amended: "Endres",
-        change: "Endres",
-        new: "Ny",
-        added: "Ny",
-        repealed: "Oppheves",
-        ends: "Slutter å gjelde",
-        starts: "Begynner å gjelde",
-      },
-      com = L.k.map((c) =>
+    const com = L.k.map((c) =>
+      el(
+        "article",
+        { class: "ev" },
         el(
-          "article",
-          { class: "ev" },
-          el(
-            "h3",
-            {},
-            (c[0] ? dn(c[0]) : "Dagen er ikke fastsatt") + ": ",
-            c[2] ? el("span", { lang: langOf(c[2]) }, c[2]) : "Hele teksten",
-          ),
-          el("p", {}, (what[c[1]] || "Endres") + ". ", el("span", { class: "soft", lang: langOf(c[3]) }, c[3] || "")),
-          c[4].map(([sy, wo]) =>
-            el(
-              "div",
-              { class: "new" },
-              el("p", { class: "soft", lang: langOf(sy) }, sy),
-              wo.map((p) => el("p", { lang: langOf(p) }, p)),
-            ),
-          ),
-          c[5] && ltUrl(c[5]) ? out(ltUrl(c[5]), c[6] || act2(c[5])) : null,
+          "h3",
+          {},
+          (c[0] ? dn(c[0]) : "Dagen er ikke fastsatt") + ": ",
+          c[2] ? el("span", { lang: langOf(c[2]) }, c[2]) : "Hele teksten",
         ),
-      );
+        el("p", {}, (COMES[c[1]] || "Endres") + ". ", el("span", { class: "soft", lang: langOf(c[3]) }, c[3] || "")),
+        c[4].map(([sy, wo]) =>
+          el(
+            "div",
+            { class: "new" },
+            el("p", { class: "soft", lang: langOf(sy) }, sy),
+            wo.map((p) => el("p", { lang: langOf(p) }, p)),
+          ),
+        ),
+        c[5] && ltUrl(c[5]) ? out(ltUrl(c[5]), c[6] || act2(c[5])) : null,
+      ),
+    );
     const hist = L.h.map((a) => {
       const o = L.o[a[1]],
         own = x.act && x.act.replace(":", "/") === a[1];
