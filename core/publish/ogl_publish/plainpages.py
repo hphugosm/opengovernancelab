@@ -1832,7 +1832,7 @@ INTRO = {
            "plain": "Innholdet som vanlige sider, som kan leses uten JavaScript", "tools": "For KI-assistenter og verktøy", "data": "Dataene",
            "build": "kildene, lisensene og datoene", "and": "og", "documents": "alle lover og forskrifter", "rest": "llms.txt nevner resten av filene.",
            "lost": "Siden fikk ikke hentet utseendet sitt. Last siden på nytt, eller les innholdet på de vanlige sidene."},
-    "en": {"what": "Forvaltningstvilling Norge is an open knowledge graph over Norwegian laws and central regulations, with the services of the kommuner, their cost and their users. "
+    "en": {"what": "Forvaltningstvilling Norge is an open knowledge graph over Norwegian laws and central regulations, with the services of the municipalities, their cost and their users. "
                    "A private initiative, not a public service.",
            "plain": "The content as plain pages that need no JavaScript, in Norwegian", "tools": "For AI assistants and tools", "data": "The data",
            "build": "the sources, licences and dates", "and": "and", "documents": "every law and regulation", "rest": "llms.txt names the other files.",
@@ -1864,14 +1864,17 @@ def front(page: str) -> str:
     return page.replace(HEAD_MARK, head).replace(BODY_MARK, BODY_MARK + main + "\n")
 
 
-def front_of_twin(page: str, language: str = "nb") -> str:
+def front_of_twin(page: str, language: str = "nb", translated: tuple[str, str | None] | None = None) -> str:
     """A page of /tvilling/ with the plain intro first in <body> (issue #1330). Without scripts its app cannot start, so it and its line "Henter dataene" are hidden then,
-    and the intro, which says what the line in the app says, is not seen beside it."""
+    and the intro, which says what the line in the app says, is not seen beside it. ``translated`` is (model, day) of a page in another language, which AI translated:
+    the intro says so where it stands, for the page's own warning is not seen where the intro is (AGENTS.md rule 4)."""
     if page.count("</title>") != 1 or page.count("<body>\n") != 1:
         raise PlainPageError("a page of /tvilling/ has no single place for the plain intro")
     # The page's own style takes every margin away, so the intro gets room of its own to be read in.
     head = INTRO_HEAD.replace("</style>", " html:not(.js) :is(#app, #load) { display: none } #plain-front { max-width: 60rem; padding: 1rem } #plain-front p { margin: 0 0 .75rem }</style>")
-    main = "\n".join(['<div id="plain-front">', "<h1>Forvaltningstvilling Norge</h1>", *intro("../", language), "</div>"])
+    mark = [p(escape(f"The English on this page is an unofficial translation by AI. Not validated. "
+                     f"The page's texts were translated by {translated[0]}, {day(translated[1])}."))] if translated else []
+    main = "\n".join(['<div id="plain-front">', "<h1>Forvaltningstvilling Norge</h1>", *mark, *intro("../", language), "</div>"])
     return page.replace("</title>", "</title>\n" + head, 1).replace("<body>\n", "<body>\n" + main + "\n", 1)
 
 

@@ -26,7 +26,8 @@ FIRST = 4000  # bytes: what the issue asks of the front page and of /tvilling/
 
 def _twin(language: str = "nb") -> tuple[str, dict[str, str]]:
     page, files = portal.split(TWIN / "src", english.change(TWIN)) if language == "en" else portal.served(TWIN)
-    return plainpages.front_of_twin(page, language), files
+    made = english.read(TWIN)
+    return plainpages.front_of_twin(page, language, (made["generated_by"], made["generated_on"]) if language == "en" else None), files
 
 
 def _pages() -> dict[str, tuple[str, dict[str, str]]]:
@@ -45,7 +46,7 @@ def test_the_intro_and_its_links_come_first_and_no_large_style_is_inline(address
     said = plainpages.INTRO["en" if address.endswith("en.html") else "nb"]["what"]
     assert said in head and ("Et privat initiativ, ikke en offentlig tjeneste." in said or "A private initiative, not a public service." in said)
     assert max(len(block) for block in re.findall(r"<style>(.*?)</style>", page, re.S)) < 1000
-    own = re.findall(r'<link rel="stylesheet" href="(parts/page-[0-9a-f]{10}\.css)"', page)
+    own = re.findall(r'<link rel="stylesheet" id="page-style" href="(parts/page-[0-9a-f]{10}\.css)"', page)
     assert len(own) == 1 and files[own[0]].endswith(portal.SHOWN)
 
 
@@ -53,7 +54,11 @@ def test_the_english_page_has_the_same_style_and_says_its_intro_in_english():
     (nb, nb_files), (en, en_files) = _twin(), _twin("en")
     style = lambda page: re.search(r'href="(parts/page-[^"]+)"', page)[1]  # noqa: E731
     assert style(nb) == style(en) and nb_files[style(nb)] == en_files[style(en)]
-    assert plainpages.INTRO["en"]["what"] in en and plainpages.INTRO["nb"]["what"] not in en
+    assert plainpages.INTRO["en"]["what"] in en and plainpages.INTRO["nb"]["what"] not in en and "kommuner" not in plainpages.INTRO["en"]["what"]
+    made = english.read(TWIN)   # what AI translated says so where it stands, with the model and the day, for the page's own warning is not seen with the intro
+    intro = en[en.index('<div id="plain-front">'):en.index("</div>", en.index('<div id="plain-front">'))]
+    assert "unofficial translation by AI. Not validated." in intro and made["generated_by"] in intro and plainpages.day(made["generated_on"]) in intro
+    assert "translation by AI" not in nb[nb.index('<div id="plain-front">'):nb.index("</div>", nb.index('<div id="plain-front">'))]
 
 
 def test_the_name_of_the_style_follows_what_is_in_it(tmp_path: Path):
@@ -99,7 +104,7 @@ const { chromium } = require("playwright");
     app: getComputedStyle(document.getElementById("app")).display, styled: getComputedStyle(document.body).margin === "0px", words: document.body.innerText }));
   const open = async (name, style, options = {}) => {
     const page = await browser.newPage({ viewport: { width: 390, height: 800 }, ...options });
-    await page.route("**/parts/page-*.css", style);
+    await page.route(/\/parts\/page-[0-9a-f]+\.css/, style);
     await page.goto(process.argv[2], { waitUntil: "commit" });
     return page;
   };
@@ -112,6 +117,12 @@ const { chromium } = require("playwright");
   let asked = 0;
   page = await open("lost", route => { asked++; return route.abort(); });
   await page.waitForFunction(() => document.documentElement.classList.contains("bare"), null, { timeout: 5000 }); said.lost = { ...(await shown(page)), asked }; await page.close();
+  // the style is never answered, and the second comes late: the intro alone until then, and the whole page when it has come
+  let silent = 0;
+  page = await open("silent", async route => { if (silent++ === 0) return; await new Promise(r => setTimeout(r, WAIT + 2500)); await route.continue(); });
+  await page.waitForFunction(() => document.documentElement.classList.contains("bare"), null, { timeout: 3 * WAIT });
+  said.silent = { ...(await shown(page)), asked: silent };
+  await page.waitForFunction(() => !document.documentElement.classList.contains("bare"), null, { timeout: 2 * WAIT }); said.came = await shown(page); await page.close();
   // without scripts: the intro only, and the line that the app says too stands once
   page = await open("plain", route => route.continue(), { javaScriptEnabled: false });
   await page.waitForLoadState("load"); said.plain = await shown(page); await page.close();
@@ -130,11 +141,11 @@ def test_the_page_is_never_seen_without_its_style(tmp_path: Path):
     for name, text in files.items():
         (tmp_path / name).parent.mkdir(exist_ok=True)
         (tmp_path / name).write_text(text, "utf-8")
-    (tmp_path / "look.js").write_text(LOOK, "utf-8")
+    (tmp_path / "look.js").write_text(LOOK.replace("WAIT", str(portal.STYLE_WAIT)), "utf-8")
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(tmp_path)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        done = subprocess.run([node, str(tmp_path / "look.js"), f"http://127.0.0.1:{server.server_port}/"], capture_output=True, text=True, timeout=120)
+        done = subprocess.run([node, str(tmp_path / "look.js"), f"http://127.0.0.1:{server.server_port}/"], capture_output=True, text=True, timeout=180)
     finally:
         server.shutdown()
         server.server_close()
@@ -145,6 +156,9 @@ def test_the_page_is_never_seen_without_its_style(tmp_path: Path):
     lost = said["lost"]
     assert lost["asked"] == 2 and lost["body"] == "visible" and lost["intro"] == "block" and lost["app"] == "none", lost
     assert plainpages.INTRO["nb"]["lost"] in lost["words"] and "Henter dataene" not in lost["words"]
+    silent, came = said["silent"], said["came"]   # an answer that never comes is the same loss as an error (UI session on PR 1368)
+    assert silent["asked"] == 2 and silent["body"] == "visible" and silent["intro"] == "block" and silent["app"] == "none", silent
+    assert came["body"] == "visible" and came["styled"] and came["intro"] == "none", came   # the page whole again; its app has no data in this test
     plain = said["plain"]
     assert plain["intro"] == "block" and plain["app"] == "none" and plain["styled"], plain
     assert plain["words"].lower().count("privat initiativ, ikke en offentlig tjeneste") == 1 and plainpages.INTRO["nb"]["lost"] not in plain["words"], plain["words"]
@@ -156,7 +170,7 @@ const { chromium } = require("playwright");
   const browser = await chromium.launch(), said = {};
   for (const [name, style] of [["came", route => route.continue()], ["lost", route => route.abort()]]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.route("**/parts/page-*.css", style);
+    await page.route(/\/parts\/page-[0-9a-f]+\.css/, style);
     await page.route("**/data/**", route => route.abort());   // no build here: the page says so in its own view, which is not what is looked at
     await page.goto(process.argv[2] + "#om-prosjektet");
     await page.waitForTimeout(2000);

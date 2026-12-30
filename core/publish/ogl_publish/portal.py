@@ -35,13 +35,21 @@ LATER_LIST = "const LATER = {};\n"  # in core.js: where the page keeps the names
 OWN_STYLE = re.compile(r"^<style>\n(.*?)^</style>\n", re.M | re.S)  # the first block of style on lines of their own: the page's own
 OWN = "page"  # the name of the file of the page's own style, beside the parts that come later
 SHOWN = "\n.styling body { visibility: visible }\n"  # the file's last line: the page is shown when the style is there
-# Hidden until the style has come, where scripts run; without scripts the browser itself waits for the style in the head. A file that is not
-# answered is asked for once more, as fetchPart does for the parts; then the page shows only its plain intro, #plain-front, and says why ("bare").
-GUARD = ('<script>document.documentElement.classList.add("styling")</script>\n'
+# Hidden until the style has come, where scripts run; without scripts the browser itself waits for the style in the head. A file that fails, or
+# is not answered within STYLE_WAIT ms, is asked for once more, as fetchPart does for the parts; until it is taken away, the link in the head holds
+# back the page's scripts too. If the second does not come either, the page shows only its plain intro, #plain-front, and says why ("bare");
+# should it come late after all, the page is shown whole. The timer is set before the link, since a script after it waits for the style. The second
+# is asked for at an address of its own ("?again"), for a browser would else wait on the first, which may never be answered.
+STYLE_WAIT = 8000
+GUARD = ('<script>var pageStyle=function(h){h.classList.add("styling");'
+         'function lost(l){if(!l.isConnected)return;l.remove();if(l.dataset.again)return h.classList.add("bare");'
+         'setTimeout(function(){var n=l.cloneNode();n.dataset.again=1;n.href+="?again";n.onload=function(){h.classList.remove("bare")};document.head.append(n);'
+         'setTimeout(function(){if(!n.sheet)h.classList.add("bare")},WAIT)},400)}'
+         'setTimeout(function(){var l=document.getElementById("page-style");if(l&&!l.sheet)lost(l)},WAIT);return lost}(document.documentElement)</script>\n'
          "<style>.styling body{visibility:hidden}.bare body{visibility:visible;font:1rem/1.5 system-ui,sans-serif;padding:0 1rem}.bare body>:not(#plain-front){display:none}html.bare #plain-front{display:block}"
          ".if-bare{display:none}html.bare .if-bare{display:block}</style>\n"
-         '<link rel="stylesheet" href="HREF" onerror="var l=this;l.remove();if(l.dataset.again)document.documentElement.classList.add(\'bare\');'
-         'else setTimeout(function(){var n=l.cloneNode();n.dataset.again=1;document.head.append(n)},400)">\n')
+         '<link rel="stylesheet" id="page-style" href="HREF" onerror="pageStyle(this)">\n').replace("WAIT", str(STYLE_WAIT))
+
 
 
 def join(src: Path, change: Change | None = None) -> str:

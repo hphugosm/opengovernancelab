@@ -109,7 +109,8 @@ def write(out: Path, site: Path, portal_site: Path, pack_folder: Path | None = N
     files.put("index.html", plainpages.front_of_twin(page).encode("utf-8"))  # with the plain intro first (issue #1330)
     if english.has_words(site):  # the same page in English (issue #1285)
         page, more = split(site / "src", english.change(site))
-        files.put("en.html", plainpages.front_of_twin(page, "en").encode("utf-8"))
+        made = english.read(site)
+        files.put("en.html", plainpages.front_of_twin(page, "en", (made["generated_by"], made.get("generated_on"))).encode("utf-8"))
         later = {**later, **more}
     for name, text in later.items():  # what the page fetches when it is opened (issue #1072)
         files.put(name, text.encode("utf-8"))
