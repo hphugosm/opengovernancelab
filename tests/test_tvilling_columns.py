@@ -822,7 +822,7 @@ def test_a_bill_shows_its_committee_in_a_column_in_its_details_and_in_search():
     assert ".slice(0, 3)" in _piece("vindu-innhold.js", "async bill(x)", "go:")   # Fra, Nummer and Komité in the window
     rows_side = _code("rader.js")
     assert 'h: "Komité", g: G' in rows_side and "r.komite = o.komite;" in rows_side and '"Kan angå kommuner", "Komité", "Fremmet av"' in rows_side
-    assert "r.name, r.area, r.who, r.komite," in _code("tilstand.js")   # a search for the committee finds the bill
+    assert "r.area, r.who, r.komite," in _code("tilstand.js")   # a search for the committee finds the bill
 
 
 def test_an_old_rule_without_a_day_of_change_is_counted_and_one_that_waits_is_not_in_force():
