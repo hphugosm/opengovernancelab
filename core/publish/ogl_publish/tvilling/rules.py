@@ -66,8 +66,8 @@ def changes(source: Source, texts: Documents) -> list[list[Any]]:
 
 
 def coming(source: Source) -> list[list[Any]]:
-    """``[day, document, act, kinds of change, date, title of the act, parts]``. The title of the amending act is Lovdata's, "" when the note names none
-    (issue #1365). ``parts`` is ``[part, title of the section]`` for each part the act changes, in the document's order and once each, as Lovdata names
+    """``[day, document, act, kinds of change, date, title of the act, parts]``. The title of the amending act is its own title in Lovdata's packs, "" when
+    the act is not in this build's packs or no act is named (``act_title`` is null then, ``steps/comingchanges.py``; issue #1365). ``parts`` is ``[part, title of the section]`` for each part the act changes, in the document's order and once each, as Lovdata names
     them ("§ 7-5 a", a chapter's heading, "Tittelen"); the title is null when the part is no section or the section has no title of its own. A header that
     only says when the document begins or ends names no part, and the list is then empty: no part is guessed."""
     return [[day(row["date"]) if row["date"] else None, source.number[row["document_id"]], row["act_id"] or "", sorted({part["change"] for part in row["parts"]}), row["date"],

@@ -72,8 +72,10 @@ def test_the_page_shows_the_sections_in_a_column_and_all_of_them_with_titles_in_
 const many = { secs: [["§ 1", "Formål"], ["§ 2", null], ["§ 3", null], ["§ 4", null], ["§ 5", null]] }, none = { secs: [] }, past = { secs: null };
 console.log(JSON.stringify([secsShort(many), secsLong(many), secsShort(none), secsLong(none), secsShort(past)]));
 """)
-    assert got == ["§ 1, § 2, § 3 og 2 til", "§ 1 Formål; § 2; § 3; § 4; § 5", "Ikke oppgitt", "Lovdatas notat nevner ingen paragraf", "–"]
+    assert got == ["§ 1, § 2, § 3 og 2 til", "§ 1 Formål; § 2; § 3; § 4; § 5", "Ikke oppgitt", "Ingen paragraf er nevnt", "–"]
     code = (SRC / "flater.js").read_text("utf-8")
     assert '{ h: "Paragrafer", v: (r) => secsShort(r) }' in code
-    assert '["Endres ved", r.actTitle || "Ikke oppgitt i Lovdatas notat"], ["Paragrafer", secsLong(r)]' in code
+    assert ('["Tittel på endringen", r.actTitle || (r.act ? "Ikke i dataene våre: endringen er ikke i Lovdatas åpne filer vi leser" : "Ikke oppgitt")], '
+            '["Paragrafer", secsLong(r)]') in code, "an act without a title is one the packs do not hold; Lovdata's note is not said to leave it out"
+    assert "Ikke oppgitt i Lovdatas notat" not in code
     assert '"Paragrafer"' in _between("sporsmal.js", 't: "Hva begynner å gjelde 1. januar?"', "act: [")

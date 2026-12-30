@@ -23,6 +23,14 @@ const ownP = () => (A?.clk === "life" && S.own ? S.own : S),
     },
     l: (r) => r.links[1] || r.links[0],
   };
+// The largest posts for running costs that a ministry's own chapter does not have (issue #1310): [chapter, chapter title, post, post title, millions now].
+const driftPosts = (L) => {
+  const w = L.map(
+    ([, t, , pt, m], _, __, q = (pt || "").split(",")[0].trim()) => // the words after a comma are the budget's terms ("overslagsbevilgning", "kan overføres")
+      t + (q && !/^driftsutgifter$/i.test(q) ? " (" + q + ")" : "") + " med " + (m >= 1000 ? nf(m / 1000, 1) + " milliarder" : nf(m) + " millioner"),
+  );
+  return w.length > 1 ? w.slice(0, -1).join(", ") + " og " + w.at(-1) : w[0];
+};
 const PLACE = (i) => {
     const n = DATA.geo.named[i],
       l = DATA.geo.local[i];
@@ -192,7 +200,7 @@ function surfaces() {
   const secsShort = (r) =>
       !r.secs ? "–" : !r.secs.length ? "Ikke oppgitt" : r.secs.slice(0, 3).map((p) => p[0]).join(", ") + (r.secs.length > 3 ? " og " + nf(r.secs.length - 3) + " til" : ""),
     secsLong = (r) =>
-      !r.secs.length ? "Lovdatas notat nevner ingen paragraf" : r.secs.map((p) => (p[1] ? p[0] + " " + p[1] : p[0])).join("; ");
+      !r.secs.length ? "Ingen paragraf er nevnt" : r.secs.map((p) => (p[1] ? p[0] + " " + p[1] : p[0])).join("; ");
   const evRows = [
     ...DATA.changes.map((c, k) => [c[0], c[1], c[2], c[3], "Endret"]),
     ...DATA.coming
@@ -562,9 +570,10 @@ function surfaces() {
                   nf(o[0]) +
                   bY(" i {Y-1}.") +
                   (n.startsWith("Utenriks") ? " Ambassadene er med." : "") +
-                  " Etatene under har " +
+                  " I resten av departementets budsjett er det satt av " +
                   nf((o[3] - o[1]) / 1000, 1) +
-                  " milliarder til drift."
+                  " milliarder til drift. Ikke alt går til etater." +
+                  (o[6]?.length ? (o[6].length > 1 ? " De største postene er " : " Den største posten er ") + driftPosts(o[6]) + "." : "")
               : "Det er driften av de " +
                   depN() +
                   bY(" departementene i {Y}. ") +
@@ -575,12 +584,45 @@ function surfaces() {
                       n + " står for " + nf((x[1] / all) * 100) + " prosent" + (n.startsWith("Utenriks") ? ", med ambassadene. " : ". ")
                     );
                   })() +
-                  "Etatene under har " +
+                  "Under departementene er det satt av " +
                   nf(Object.values(DATA.depadm).reduce((n, x) => n + x[3] - x[1], 0) / 1000) +
-                  " milliarder til drift. Velg et departement for å se tallene der.";
+                  " milliarder til drift i statsbudsjettet. Ikke alt går til etater." +
+                  (() => {
+                    // Issue #1310: the three largest posts in the sum, read from the build, so that the reader sees what else is in it.
+                    const top = Object.values(DATA.depadm)
+                      .flatMap((x) => x[6] || [])
+                      .sort((a, b) => b[4] - a[4])
+                      .slice(0, 3);
+                    return top.length ? " De største postene er " + driftPosts(top) + "." : "";
+                  })() +
+                  " Velg et departement for å se tallene der.";
           },
-          src: ["Statsbudsjettet 2027", "https://www.stortinget.no/no/Saker-og-publikasjoner/Vedtak/Vedtak/Sak/?did=40037588&p=200447"],
-          read: "Drift er lønn, lokaler og IT. Noe av det er likt arbeid i alle virksomheter. Summen er et sted å lete, ikke en mulig innsparing.",
+          // Issue #1310: each ministry's own decision in Stortinget, never one address for all of them.
+          src: () => {
+            const n = S.dep === "" ? "" : depName(+S.dep),
+              o = DATA.depadm[n];
+            if (o) return o[5] ? out(o[5], "Vedtaket for " + n) : el("span", { class: "soft" }, "Vedtaket for " + n + " mangler i dataene.");
+            const L = Object.entries(DATA.depadm).filter(([, x]) => x[5]),
+              m = Object.keys(DATA.depadm).length - L.length;
+            return el(
+              "details",
+              {},
+              el(
+                "summary",
+                {},
+                "Summen er lagt sammen fra " +
+                  nf(new Set(L.map(([, x]) => x[5])).size) +
+                  " vedtak i Stortinget" +
+                  (m ? ". For " + (m === 1 ? "ett departement" : nf(m) + " departementer") + " mangler vedtaket i dataene." : ", ett for hvert departement."),
+              ),
+              el(
+                "ul",
+                {},
+                L.map(([d, x]) => el("li", {}, out(x[5], d))),
+              ),
+            );
+          },
+          read: "Drift er mest lønn, lokaler og IT, men posten kan også ha annet. Noe av det er likt arbeid i alle virksomheter. Summen er et sted å lete, ikke en mulig innsparing.",
           ask: "Sammenlign to eller tre like etater, og se hvem som løser det samme med mindre arbeid.",
         },
       ],
@@ -650,7 +692,7 @@ function surfaces() {
         ["Departement", depName(r.dep) + (r.guess && r.dep >= 0 ? " (gjettet av et program)" : "")],
         ["Kom fra", r.origin == null ? "Ikke lest" : FROM[r.origin]],
         ["Endret av", r.wait ? "Venter" : r.act ? r.act.replace("law:", "lov ").replace("forskrift:", "forskrift ") : "Ikke oppgitt"],
-        ...(r.secs ? [["Endres ved", r.actTitle || "Ikke oppgitt i Lovdatas notat"], ["Paragrafer", secsLong(r)]] : []),
+        ...(r.secs ? [["Tittel på endringen", r.actTitle || (r.act ? "Ikke i dataene våre: endringen er ikke i Lovdatas åpne filer vi leser" : "Ikke oppgitt")], ["Paragrafer", secsLong(r)]] : []),
       ],
       lists: (r) =>
         r.wait
