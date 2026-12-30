@@ -1080,6 +1080,9 @@ function viewNow(only) {
     o.s.money = s.money;
   } else o.f = 1;
   if (A.id === "min" && minAt) o.k = minAt.split(",");
+  /* The life event chosen in the picture of Borgerreisen (issue #1391). The part of the journey gives viewNow.ev when it comes (reise-rom.js). */
+  const e = !only && A.id === "borgerreisen" && viewNow.ev?.now();
+  if (e) o.e = e;
   return o;
 }
 const filterW = () =>
@@ -1133,7 +1136,7 @@ async function share(o0, name, words, n) {
   const [o, say] = forLink(o0),
     code = await pack64(o),
     url = HOMEURL + "#" + code,
-    where = surfN(o.i) + (kOk(o) ? ": " + nameOf(o.k) : "");
+    where = surfN(o.i) + (kOk(o) ? ": " + nameOf(o.k) : o.e && viewNow.ev?.name(o.e) ? ": " + viewNow.ev.name(o.e) : "");
   await copy(
     [
       name ? name + " (" + where + ")" : where,
@@ -1191,6 +1194,7 @@ function putView(o, name, mine) {
       if (!Object.keys(ok).length) delete store.flt[n];
     }
   }
+  if (id === "borgerreisen" && typeof o.e === "string") viewNow.ev?.want(o.e);
   putView.hold = 1;
   open.shared = 1;
   (async () => {
