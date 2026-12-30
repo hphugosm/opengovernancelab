@@ -393,6 +393,15 @@ const THUMB = {
         : THUMB.groups);
     return t;
   };
+/* When a suggestion narrows the rows, the line by the date says how many of all in the period it shows: "389 av 464 endringer fram til …", never the part as the whole
+   (issue #1308). All is what the search and the buttons let through, without the suggestion. */
+const wholeAhead = () => {
+  if (!S.focus.size) return "";
+  const has = finder(S.q),
+    all = base.filter((r) => has(r) && (S.only !== "lit" || changedIn(r)) && (S.only !== "checked" || checked.has(r.id)) && (!A.only || lit(r))),
+    m = all.reduce((n, r) => n + (changedIn(r) ? 1 : 0), 0) - (A.only ? all.filter((r) => r.wait).length : 0); // counted as the line counts the part
+  return " av " + nf(m);
+};
 /* Bills and rules from the EU wait for something: their days are not days the clock has passed, so there is nothing to play */
 const waiting = () => vis.length > 0 && vis.every((r) => r.wait);
 function mark() {
@@ -428,7 +437,7 @@ function mark() {
                     : ""
                   : nf(n - (A.only ? vis.filter((r) => r.wait).length : 0)) +
                     (ahead()
-                      ? " endringer fram til " + short(S.to)
+                      ? wholeAhead() + " endringer fram til " + short(S.to)
                       : (A.only ? " endringer" : " av " + nf(vis.length) + " berørt") + " siden " + short(S.from)),
   );
   $("glyph").hidden = A.views[S.view][1] !== "map";

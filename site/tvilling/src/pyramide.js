@@ -152,24 +152,32 @@ function coneLay(rows, top, sm, jump) {
         cx - dx,
         "law",
       ),
-      q(
-        "Stortinget",
-        [
-          ...E.filter((r) => r.wait && r.kind === 3).map((r) => r.bill?.ev[0]?.[1] ?? null), // the first day Stortinget has for the bill
-          ...DATA.coming
-            .filter((c) => DATA.docs[c[1]][1] === 0 && (c[0] == null || c[0] > TODAY))
-            .map((c) => {
-              const m = /(\d{4}-\d\d-\d\d)/.exec(c[2] || "");
-              return m ? num(m[1]) : null; // the day the act was made
-            }),
-        ],
-        cx + dx,
-        "dep",
-      ),
+      stortingWait(q, E, cx + dx),
     ];
   }
   if (money) coneMoney(cx, half, top, sm, y0, y1);
 }
+/* Stortinget's circle holds two things, and says them apart (issue #1308): changes of laws Stortinget has passed that do not apply yet, by the day the act was made,
+   and bills it has before it, by the first day it has for them. One row is one law and one act. */
+const stortingWait = (q, E, x) => {
+    const passed = DATA.coming
+        .filter((c) => DATA.docs[c[1]][1] === 0 && (c[0] == null || c[0] > TODAY))
+        .map((c) => {
+          const m = /(\d{4}-\d\d-\d\d)/.exec(c[2] || "");
+          return m ? num(m[1]) : null; // the day the act was made
+        }),
+      bills = E.filter((r) => r.wait && r.kind === 3).map((r) => r.bill?.ev[0]?.[1] ?? null), // the first day Stortinget has for the bill
+      w = q("Stortinget", [...bills, ...passed], x, "dep");
+    w.parts = [q("", passed, x, "dep"), q("", bills, x, "dep")];
+    return w;
+  },
+  /* How many of each are there on a day. Those without a day of their own are there on the last day, since they are in the data then. */
+  stortingAt = (w, t) => w.parts.map((p) => seen2(p.L, t) + (t >= TODAY - 1 ? p.none : 0)),
+  /* The words under the circle: whole when there is room, short when not */
+  stortingWords = ([a, b], room, wide) =>
+    wide(nf(a) + " endringer er vedtatt, men gjelder ikke ennå") <= room && wide(nf(b) + " forslag er til behandling") <= room
+      ? [nf(a) + " endringer er vedtatt, men gjelder ikke ennå", nf(b) + " forslag er til behandling"]
+      : [nf(a) + " vedtatt", nf(b) + " forslag"];
 /* The state's money: in on the left, out on the right, in the same groups and the same order as on the portal's budget page. A band is as thick as its amount. */
 const pctW = (a, b) => {
     const q = b / a - 1;
@@ -533,8 +541,13 @@ function coneFront(e) {
           c: early ? null : "dep",
           soft: early,
         });
-      } else write(nf(n) + " venter", q.x, q.y + q.R + 38, { al: "center", z: 13, b: 1, c: "dep" });
-      if (q.none) write(nf(q.none) + " uten dato", q.x, q.y + q.R + (isE ? 71 : 54), { al: "center", z: 12, soft: 1 });
+      } else {
+        g.font = "700 13px system-ui,sans-serif";
+        const [w1, w2] = stortingWords(stortingAt(q, tt), q.R * 2 + 40, (t) => g.measureText(t).width);
+        write(w1, q.x, q.y + q.R + 38, { al: "center", z: 13, b: 1, c: "dep" });
+        write(w2, q.x, q.y + q.R + 55, { al: "center", z: 13, b: 1 });
+      }
+      if (isE && q.none) write(nf(q.none) + " uten dato", q.x, q.y + q.R + 71, { al: "center", z: 12, soft: 1 });
       cone.hits.push([
         q.x - q.R,
         q.y - q.R,
@@ -557,11 +570,11 @@ function coneFront(e) {
                 : nf(n) + " nye regler venter, for ingen norsk regel viser til dem ennå.") +
               " Trykk for detaljer."
             : "Stortinget: " +
-              nf(n) +
-              " av " +
-              nf(q.L.length) +
-              " lovendringer og forslag som ikke gjelder ennå, var kommet til på denne dagen." +
-              (q.none ? " I tillegg er " + nf(q.none) + " uten dato i kilden." : "") +
+              (([a, b]) =>
+                nf(a) + " lovendringer er vedtatt, men gjelder ikke ennå, og " + nf(b) + " forslag er til behandling, på denne dagen.")(stortingAt(q, tt)) +
+              " En rad er én lov og én endringslov." +
+              (q.parts[0].none ? " For " + nf(q.parts[0].none) + " vet vi ikke hvilken dag loven ble vedtatt." : "") +
+              (q.parts[1].none ? " For " + nf(q.parts[1].none) + " av forslagene har Stortinget ingen dag." : "") +
               " Trykk for detaljer.",
         },
       ]);
