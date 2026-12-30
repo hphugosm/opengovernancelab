@@ -786,6 +786,7 @@ async function staticApi(path, params) {
     const none = missing("Dette bygget har ingen forhåndsvisninger av skjemaer");
     return envelope(await (parts[1] ? file("form_preview/" + fileName(parts[1]) + ".json") : file("form_previews.json")).catch(none), "form_previews");
   }
+  if (parts[0] === "state-demands") return envelope(await file("state_demands.json").catch(missing("Dette bygget har ingen liste over endrede krav")), "state_demands");
   if (parts[0] === "life-events") return envelope(await file("life_events.json").catch(missing("Dette bygget har ingen livshendelser")), "life_events");
   if (parts[0] === "service-prototypes") return envelope(await file("service_prototypes.json").catch(missing("Dette bygget har ingen demoer")), "service_prototypes");  // demos of services, built by a language model
   if (parts[0] === "change-alternatives") return envelope(await file("change_alternatives.json").catch(missing("Dette bygget har ingen tekst om alternativer")), "change_alternatives");  // for and against each kind of alternative to a change in the law, by a language model
