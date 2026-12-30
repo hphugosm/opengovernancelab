@@ -493,3 +493,16 @@ def test_a_bill_names_its_committee_says_when_there_is_none_and_when_it_was_not_
     assert [lists._committee(b, read) for b in ({"committee": "Finanskomiteen"}, {"committee": None})] == ["Finanskomiteen", ""]
     put(tmp_path / "data", "pending_bills.json", {"bills": []})   # an older build: the committee was not read, so nothing is said of it
     assert lists._committee({"committee": None}, lists._committee_read(source)) is None
+
+
+@pytest.mark.parametrize("read, committees, shown", [(True, ["Finanskomiteen", None], ["Finanskomiteen", ""]), (False, ["Finanskomiteen", None], [None, None])])
+def test_the_bill_rows_six_json_gets_end_with_the_committee(tmp_path: Path, read: bool, committees: list, shown: list):
+    """Issue #1364: the row write_six writes, place 6: the name, "" when Stortinget names none, null when the build did not read it."""
+    from ogl_publish.tvilling import lists
+
+    bill = {"title": "Lov", "reference": "Prop. 1 L", "events": [{"code": "FREMMET", "date": "2026-12-01", "step": "Lovforslag"}], "may_concern_kommuner": False, "url": "https://www.stortinget.no/x", "state": "in_storting"}
+    put(tmp_path / "data", "pending_bills.json", {"committee_read": read, "bills": [{**bill, "committee": c} for c in committees]})
+    rows = lists._bill_rows(Source(tmp_path))
+    assert [r[6] for r in rows] == shown and all(len(r) == 7 for r in rows)
+    assert rows[0][:6] == ["Lov", "Prop. 1 L", [["FREMMET", "2026-12-01", "Lovforslag"]], False, "https://www.stortinget.no/x", "in_storting"]
+    assert "bills = _bill_rows(source)" in Path(lists.__file__).read_text("utf-8")   # the rows write_six writes are these
