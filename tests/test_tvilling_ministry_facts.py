@@ -46,3 +46,18 @@ def test_the_lists_stand_in_the_rail_and_are_filled_when_a_page_opens():
     opened = _function("tilstand.js", "open")
     assert '$("dfa").hidden = !A.dept?.m;' in opened and "deptFacts(A.dept.m)" in opened
     assert not re.search(r"#dfa[^{]*\{[^}]*display:\s*none", "".join(p.read_text("utf-8") for p in SRC.glob("*.css")))
+
+
+def test_what_a_sentence_by_ki_rests_on_is_drawn_beside_it():
+    """The figure and its source stand one press away, for the sentence at the top and for each suggestion (issue #1367). Data without them draws nothing."""
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    held = [["Elever: 621 708 i 2025.", "Forvaltningstvilling Norge", "Regnestykke", "https://a.example"], ["Funnet.", "Riksrevisjonen", "Riksrevisjonen 3:1", "https://b.example"]]
+    done = run_node("const el = (t, a, ...k) => ({t, k: k.flat(3).filter((x) => x != null)}), nf = String, langOf = () => null, out = (u, w) => ({t: 'a', u, w});" + _function("forslag.js", "restsOn")
+                    + f"console.log(JSON.stringify([restsOn({json.dumps(held)}), restsOn([]), restsOn(undefined)]));")
+    assert done.returncode == 0, done.stderr[-800:]
+    drawn, none, older = json.loads(done.stdout)
+    assert none is None and older is None and "Bygger på 2 opplysninger" in "".join(drawn["k"][0]["k"])
+    assert [li["k"][2] for li in drawn["k"][1]["k"]] == [{"t": "a", "u": "https://a.example", "w": "Forvaltningstvilling Norge: Regnestykke"}, {"t": "a", "u": "https://b.example", "w": "Riksrevisjonen 3:1"}]
+    code = {n: (SRC / n).read_text("utf-8") for n in ("tilstand.js", "forslag.js", "strommer.js")}
+    assert "restsOn(A.leadOn)" in code["tilstand.js"] and "restsOn(a.on)" in code["forslag.js"] and "leadOn: m.hs" in code["strommer.js"] and "on: q[5]" in code["strommer.js"]

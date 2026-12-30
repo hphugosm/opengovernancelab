@@ -84,6 +84,23 @@ const F0 = (w, go) => {
   $("foc").replaceChildren(el("span", {}, w), el("button", { type: "button", class: "btn", onclick: go }, "Vis alt igjen"));
 };
 const arrived = () => !playing && (S.t >= S.to || (A.id !== "tvillingen" && S.t === nowT())) && (!A.notime || !!A.clk);
+/* What a sentence by KI rests on: each fact in words, with its figure and its source, one press away. L: [[statement, publisher, title, address]] */
+function restsOn(L) {
+  return L?.length
+    ? el(
+        "details",
+        { class: "rests" },
+        el("summary", {}, "Bygger på " + nf(L.length) + (L.length === 1 ? " opplysning" : " opplysninger")),
+        el(
+          "ul",
+          {},
+          L.map(([said, who, title, at]) =>
+            el("li", {}, el("span", { lang: langOf(said) }, said), " ", out(at, title.startsWith(who) ? title : who + ": " + title)),
+          ),
+        ),
+      )
+    : null;
+}
 function next() {
   const on = arrived();
   if ($("app").classList.contains("arr") === on) return;
@@ -229,8 +246,11 @@ function suggest(one) {
               ),
               el("h3", {}, mine ? "Hva KI har funnet" : "Hvorfor det betyr noe"),
             ),
-            mine ? [el("p", {}, a.fact(L), " ", el("span", { class: "soft" }, "Ikke validert.")), el("h3", {}, "Hvorfor det betyr noe")] : null,
+            mine
+              ? [el("p", {}, a.fact(L), " ", el("span", { class: "soft" }, "Ikke validert.")), el("h3", {}, "Hvorfor det betyr noe")]
+              : null,
             el("p", {}, a.read),
+            restsOn(a.on),
             a.alts
               ? [
                   el("h3", {}, "Alternativer"),

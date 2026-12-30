@@ -501,7 +501,7 @@ let minAt = "";
 async function putMin(c) {
   const n = NAV.find((n) => n[0] === "Kommune")[1];
   if (!c) {
-    n.splice(0, n.length, "kommune");
+    n.splice(0, n.length, ...KOMN("kommune"));
     const i = U.findIndex((u) => u.id === "min");
     if (i >= 0) U.splice(i, 1);
     minAt = "";
@@ -513,7 +513,7 @@ async function putMin(c) {
   if (i >= 0) U[i] = s;
   else U.push(s);
   minAt = c;
-  n.splice(0, n.length, "min", "kommune");
+  n.splice(0, n.length, ...KOMN("min", "kommune"));
 }
 async function goMin(c, stay) {
   if (!c && A.id === "min") {
