@@ -24,6 +24,12 @@ AI = {
     "rader.js": {'"Tema"': 1, "PCOL": 1},
     "hvem-hvor.js": {"OCOL": 1, '"Offentlige organer"': 1, '"Tema"': 1, "PCOL": 1},
 }
+# AI's own words and scores on a surface that is AI's: under the table they have the model and the day of that surface, not those of the whole page.
+OWN = {
+    "forbedring.js": {'"Steg i året"': 1, '"Vekt"': 1},
+    "forbedring-sak.js": {'"Hvordan den henger sammen"': 1},
+    "strommer.js": {'"Hva saken er"': 1},
+}
 FOUND = {"strommer.js": {'"Kan angå kommuner"': 1}, "temaer.js": {'"Mulige plikter for kommuner"': 2}, "samme-tid.js": {'"Mulige plikter"': 1},
          "rader.js": {'"Endrer"': 1, '"Kan angå kommuner"': 1}, "hvem-hvor.js": {'"Brukergrupper"': 1}}
 
@@ -39,11 +45,11 @@ def _columns(code: str) -> list[tuple[str, str]]:
     return [(name, code[at:end]) for (at, name), (end, _) in zip(starts, [*starts[1:], (len(code), "")], strict=False)]
 
 
-def _marked(mark: str) -> dict[str, dict[str, int]]:
+def _marked(mark: str, value: int = 1) -> dict[str, dict[str, int]]:
     out: dict[str, dict[str, int]] = {}
     for path in sorted(SRC.glob("*.js")):
         for name, said in _columns(_code(path.name)):
-            if re.search(rf"\b{mark}: (?:1\b|dutyKi\(\))", said):   # the count of duties is AI's where AI found some of it (issue #1264)
+            if re.search(rf"\b{mark}: (?:{value}\b|dutyKi\(\))", said):   # the count of duties is AI's where AI found some of it (issue #1264)
                 out.setdefault(path.name, {}).setdefault(name, 0)
                 out[path.name][name] += 1
     return out
@@ -53,6 +59,7 @@ def test_the_columns_ai_or_a_program_filled_are_marked_each_by_name():
     """Parts come in over several pull requests: a file that is not here yet is not asked about."""
     here = {p.name for p in SRC.glob("*.js")}
     assert _marked("ki") == {f: names for f, names in AI.items() if f in here}
+    assert {f: names for f, names in _marked("ki", 2).items() if f in OWN} == {f: names for f, names in OWN.items() if f in here}
     assert _marked("pr") == {f: names for f, names in FOUND.items() if f in here}
 
 
@@ -112,7 +119,7 @@ YEARS = {
     "vindu.js": {'"forskrift/2013-10-15-1214"', '"forskrift/2020-06-22-2122"'},   # two regulations by their numbers
     # when AI wrote the questions on this page; and what is said of the data's own marks when om.json has none ("desember 2026", and in the files below)
     "forslag.js": {'"28. desember 2026"', '"desember 2026"', '"http://www.w3.org/2000/svg"'},   # when AI wrote it
-    "bilde-tabell.js": set(), "senere.js": {'"29. desember 2026"'},
+    "bilde-tabell.js": set(), "forbedring.js": set(), "forbedring-vekter.js": {'"2026-12-29"'}, "forbedring-sak.js": {'"http://www.w3.org/2000/svg"'}, "senere.js": {'"29. desember 2026"'},
     "tabell.js": {'"1999-12-31"', '"Før 2000"'},   # a choice of period
     # the periods one can choose: of the model, the projection, the occupations and all paid work
     "tilstand.js": {
@@ -241,7 +248,7 @@ def test_a_layer_on_the_map_says_when_it_was_read():
     assert 'el("div", {}, "Kartet: ", out(src[1], src[0]), ". ", lagRead(k))' in layers and "lagRead(o.k)" in layers
     assert "dayRead(fare[code]?.read || MAP.read)" in page and 'lagRead("flood")' in page
     # where the days come from, and what is said when a layer did not come
-    assert 'lagRead = (k) => dayRead(HAZ4.includes(k) ? MAP?.read : ABOUT?.outside_files?.["lag-" + k + ".json"] || ABOUT?.outside_read_on);' in layers and "read: m.read," in page
+    assert 'dayRead(HAZ4.includes(k) ? MAP?.read : ABOUT?.outside_files?.["lag-" + k + ".json"] || ABOUT?.outside_read_on);' in layers and 'lagEd(ABOUT?.outside_editions?.["lag-" + k + ".json"])' in layers and "read: m.read," in page
     assert 'NOLAG.has(k) ? "Dette laget kom ikke fram. Slå det av og på for å prøve igjen. " : "Henter … "' in layers and "NOLAG.add(k);" in layers
     state = _code("tilstand.js")   # what is missing is named with its source, and with a reason only when the build has one
     assert 'm.what + (m.source ? " (" + m.source + ")" : "")' in state and '(layers ? " kartlag" : " kartlag og tall")' in state and '/lag-(?!ref|folk)|krets-|farekart/.test(m.file || "")' in state   # those two are figures
@@ -257,6 +264,7 @@ WINDOWS = {
     "kommune.js": {"tema": "ki", "kmreg": "ki"},
     # "": what is downloaded is a source's own figures and texts. What AI wrote or tied stands in the window with its own mark.
     "vindu-innhold.js": {"law": "", "svcid": "", "formid": "", "svc": "ki", "form": "", "feil": "ki", "bill": "", "sol": "ki", "lab": "ki", "qol": "lkWin", "row": "ki"},
+    "forbedring.js": {"forb": "ki"},
     "samme-tid.js": {"sted": "", "kret": "", "byd": "", "tall": "", "lok": "", "uts": ""},
 }
 
@@ -594,7 +602,8 @@ def test_a_file_that_did_not_come_is_said():
 
 # How many times each part says in words, where it stands, that AI made something. One that goes is a mark that is lost.
 SAID = {
-    "detaljer.js": 2,
+    "forbedring-sak.js": 1,
+    "detaljer.js": 3,
     "flere-bilder.js": 5,
     "flere-valg.js": 3,
     "forslag.js": 4,

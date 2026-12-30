@@ -484,19 +484,6 @@ def test_nothing_is_asked_when_the_time_is_out(clock: Clock):
     assert fake.asked == []
 
 
-def test_a_fact_sheet_without_a_place_is_left_out_and_tonnes_are_read():
-    about = {"name": "Kolsvik", "raastoffbetydning": "ikkeVurdert", "websub_ntext": "Gull", "okey": "2182"}
-    page = "<p>Grader øst 12.6</p><p>Grader nord 65.1</p><p>Kommune Bindal (1811)</p><p>Aktivitet Prøvedrift</p><p>Gjenværende ressurs 850 kilotonn</p>"
-    assert nature._sheet(page, about, 0)[3:] == [0, 0, "Gull", "Bindal", "Prøvedrift", 850, None, 2182] and nature._sheet("<p>Kommune Bindal (1811)</p>", about, 0) is None
-
-
-def test_ngu_is_not_asked_when_its_robots_txt_cannot_be_read_or_says_no():
-    with pytest.raises(SourceError):
-        nature.critical_minerals(Answers({"mapserver": b"<kml/>"}))
-    with pytest.raises(SourceError, match="closes"):
-        nature.critical_minerals(Answers({"robots.txt": b"User-agent: *\nDisallow: /mapserver", "mapserver": b"<kml/>"}))
-
-
 def test_oil_series_stops_at_the_last_year_that_is_over():
     made = {str(year): [0, 0, 0, 0, year - 2000.0] for year in range(2020, 2027)}
     said = energy.oil_series(made, 2026)

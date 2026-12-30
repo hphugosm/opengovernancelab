@@ -149,24 +149,26 @@ function omBody(t) {
         [
           "send",
           "E-post",
-          el("a", { href: "mailto:" + OMAIL }, OMAIL),
-          el(
-            "button",
-            {
-              type: "button",
-              class: "btn",
-              onclick: async (e) => {
-                const k = e.currentTarget;
-                try {
-                  await navigator.clipboard.writeText(OMAIL);
-                  k.textContent = "Kopiert";
-                } catch {
-                  k.textContent = "Marker og kopier";
-                }
+          // The owner has given their address for the Norwegian page only, and the build takes it out of the English one (english.py)
+          OMAIL ? el("a", { href: "mailto:" + OMAIL }, OMAIL) : out("./", "The address is on the Norwegian page, under Om and Kontakt"),
+          !!OMAIL &&
+            el(
+              "button",
+              {
+                type: "button",
+                class: "btn",
+                onclick: async (e) => {
+                  const k = e.currentTarget;
+                  try {
+                    await navigator.clipboard.writeText(OMAIL);
+                    k.textContent = "Kopiert";
+                  } catch {
+                    k.textContent = "Marker og kopier";
+                  }
+                },
               },
-            },
-            "Kopier",
-          ),
+              "Kopier",
+            ),
         ],
         ["aud", "LinkedIn", out(LINKIN, "Jan Eivind Raa Danielsen")],
         ["insta", "Instagram", out("https://www.instagram.com/yazzamanz/", "@yazzamanz")],
@@ -938,7 +940,7 @@ function setDay() {
           type: "button",
           "data-u": w,
           onclick: (e) => {
-            if (e.currentTarget.hasAttribute("aria-current") && FG[w]) return navPop(e.currentTarget);
+            if (e.currentTarget.hasAttribute("aria-current") && FG[w] && !IMPS.includes(partOf(A.id))) return navPop(e.currentTarget);
             if (w === "Forvaltningen" && depOne()) {
               location.hash = depOne().id;
               return;

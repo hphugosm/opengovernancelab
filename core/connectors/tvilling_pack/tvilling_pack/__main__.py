@@ -72,8 +72,7 @@ SOURCES: dict[str, list[dict[str, Any]]] = {
     "fish": [_source("Fiskeridirektoratet", "Akvakultur og kystnære fiskeridata", "https://portal.fiskeridir.no/portal/apps/sites/#/yggdrasil", "NLOD")],
     "gear": [_source("Fiskeridirektoratet og BarentsWatch", "Faststående redskap", "https://portal.fiskeridir.no/portal/apps/sites/#/yggdrasil", "NLOD")],
     "rights": [_source("Direktoratet for mineralforvaltning", "Bergrettigheter", GEONORGE + "Geologi/Bergrettigheter/", "NLOD")],
-    "critical": [_source("NGU", "Kritiske mineraler", "https://geo.ngu.no/kart/mineralressurser_mobil/", "NLOD")],
-    "deposits": [_source("NGU", "Mineralressurser, faktaark", "https://geo.ngu.no/kart/mineralressurser_mobil/", "NLOD")],
+    "minerals": [_source("NGU", "Mineralressurser; industrimineral, naturstein og metaller", nature.DATASET, "NLOD")],
     "oil": [_source("Sokkeldirektoratet", "Faktasider og faktakart", "https://factpages.sodir.no/", "NLOD")],
     "cables": [_source("Fraunhofer ISE", "Energy-Charts, målt flyt over grensene", "https://www.energy-charts.info/", "CC BY 4.0"), _source("Statnett", "Fysisk flyt over grensene", energy.STATNETT[1]), *[_source(s[0].split(",")[0], s[0], s[1]) for s in (energy.NVE_2025, energy.NVE_2021, energy.SNL)]],
     "life": [*_ssb(*life.TABLES), _source("SSB", "Negative livshendelser: hvem rammes mest?", life.ARTICLE, "CC BY 4.0")],
@@ -106,7 +105,7 @@ def jobs(web: Web, today: date) -> dict[str, Callable[[], Made]]:
         "base": lambda: ({"base.json": land.base(web, {code: sum(years[0]) for code, years in ages()["kommuner"].items()})}, {}),
         "places": lambda: lags(places.layers(web)), "nve": lambda: lags(nature.nve(web)), "series": lambda: ({"lag-ref.json": {"oil": energy.oil_series(energy.oil(web)["tot"], year), **statistics.electricity(web)}}, {}),
         "areas": lambda: lags({"zone": statistics.power_areas(web, web.features(f"{nature.NVE}/Nettomraader/MapServer/0", thin=800))}), "fish": lambda: lags(nature.fish(web)), "gear": lambda: lags({"gear": nature.gear(web)}),
-        "rights": lambda: lags({"right": nature.mineral_rights(web)}), "critical": lambda: lags({"min": nature.critical_minerals(web)}), "deposits": lambda: lags({"dep": nature.deposits(web)}),
+        "rights": lambda: lags({"right": nature.mineral_rights(web)}), "minerals": lambda: lags(nature.minerals(web)),
         "oil": lambda: ({"oil.json": energy.oil(web)}, {}), "cables": lambda: lags({"kabel": energy.cables(web, today)}), "life": lambda: (life.journey(web), {}), "ks": lambda: ({}, {"ks": ks.both(web, today.isoformat())}), "solutions": lambda: ({"losninger.json": solutions.both(web)}, {}),
     }
 
@@ -122,15 +121,15 @@ def _compact(value: Any) -> bytes:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
-def _from_before(name: str, before: Path | None, today: date) -> tuple[Made, str] | None:
-    """What a source gave last time, and the day, when it is not too old."""
+def _from_before(name: str, before: Path | None, today: date) -> tuple[Made, str, dict[str, str]] | None:
+    """What a source gave last time, the day, and the editions it named, when it is not too old."""
     if before is None or not (before / "pack.json").is_file():
         return None
     old = json.loads((before / "pack.json").read_text("utf-8"))
     job = old.get("jobs", {}).get(name)
     if not job or (today - date.fromisoformat(job["read_on"])).days > OLD_DAYS:
         return None
-    return ({file: json.loads((before / file).read_bytes()) for file in job["files"]}, {part: old["parts"][part] for part in job["parts"]}), job["read_on"]
+    return ({file: json.loads((before / file).read_bytes()) for file in job["files"]}, {part: old["parts"][part] for part in job["parts"]}), job["read_on"], job.get("editions", {})
 
 
 def make(out: Path, before: Path | None, web: Web, today: date, only: list[str] | None = None) -> int:
@@ -140,15 +139,17 @@ def make(out: Path, before: Path | None, web: Web, today: date, only: list[str] 
         if only and name not in only:
             continue
         began, day = time.monotonic(), today.isoformat()
+        web.editions.clear()
         try:
             made = job()
+            editions = dict(web.editions)
         except (SourceError, ValueError, KeyError, StopIteration, OSError) as error:  # an answer with another shape is a source that could not be read
             why = f"{type(error).__name__}: {without_question(str(error))[:500]}"
             say(f"{name} NOT READ: {why}")
             pack["not_read"].append({"job": name, "why": why})
             if (kept := _from_before(name, before, today)) is None:
                 continue
-            made, day = kept
+            made, day, editions = kept
             say(f"{name}: what was read on {day} is used again")
         pack["not_read"] += [{"job": f"{name}, first source", "why": without_question(note)[:300]} for note in web.notes]
         web.notes.clear()
@@ -163,7 +164,7 @@ def make(out: Path, before: Path | None, web: Web, today: date, only: list[str] 
             return 1
         files.update(packed)
         pack["parts"].update(parts)
-        pack["jobs"][name] = {"read_on": day, "files": sorted(packed), "parts": sorted(parts)}
+        pack["jobs"][name] = {"read_on": day, "files": sorted(packed), "parts": sorted(parts), **({"editions": editions} if editions else {})}
         pack["sources"] += [{**source, "read_on": day} for source in SOURCES[name] if source["publisher"] not in FLOW or FLOW[source["publisher"]] == content.get("lag-kabel.json", {}).get("by", energy.ENERGY_CHARTS)]
         pack["ai"] += [MARKS[name]] if name in MARKS else []
         say(f"{name}: {len(packed)} files, {sum(map(len, packed.values())) // 1000} kB, {time.monotonic() - began:.0f} s")

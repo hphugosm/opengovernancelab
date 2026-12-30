@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from ogl_publish import english, portal
+from ogl_publish import english, portal, privacy
 
 SITE = Path(__file__).resolve().parents[1] / "site" / "tvilling"
 NODE = shutil.which("node")
@@ -106,7 +106,7 @@ def test_a_draft_is_found_by_the_norwegian_words_and_never_shown_for_other_words
         english.mark_of("Formål", "Loven gjelder."): ["Purpose", "The Act applies."], english.mark_of(None, "Om loven"): ["", "On the Act"], english.mark_of(None, "Loven var før."): ["", "Old"]}}
     put: dict = {}
     assert english.write_laws(put.__setitem__, {"l1": law, "f1": law}, {"l1": 1, "f1": 0}, drafts) == (1, 2)
-    assert put == {"e-0.json": {}, "e-1.json": {"l1": {"s": {0: ["Purpose", "The Act applies."]}, "c": {0: "On the Act"}}}, "e-data.json": {"Feil": "Error"}}
+    assert put == {"e-0.json": {}, "e-1.json": {"l1": {"s": {0: ["Purpose", "The Act applies."]}, "c": {0: "On the Act"}}}, "e-data.json": [["Feil", "Error"]]}
     assert english.write_laws(put.__setitem__, {}, {}, None) is None
     with pytest.raises(ValueError):
         english.write_laws(put.__setitem__, {}, {}, {**drafts, "review_status": "reviewed"})
@@ -169,8 +169,22 @@ def test_the_words_of_a_law_stand_untouched_on_the_english_page():
 
 
 def test_every_place_that_shows_a_law_says_which_language_it_is_in():
-    code = {n: (SITE / "src" / n).read_text("utf-8") for n in ("vindu.js", "vindu-innhold.js", "reise.js", "strommer.js", "flere-valg.js")}
+    code = {n: (SITE / "src" / n).read_text("utf-8") for n in ("vindu.js", "vindu-innhold.js", "reise.js", "strommer.js", "flere-valg.js", "forbedring.js", "forbedring-sak.js")}
     for name, text in code.items():
         assert not re.search(r'el\("(?:blockquote|q|del|ins)", \{\}, (?!start3)', text), f"a quote without its language in {name}"
         assert not re.search(r'el\("(?:p|h3|h4|b|li)", \{\}, (?:L\.t\b|[FL]\.c\[|s\[[126]\])', text), f"a text of a law without its language in {name}"
-    assert "ASIS.has(t)" in (SITE / "src" / "grunn.js").read_text("utf-8") and "ASIS.add(n2)" in code["reise.js"], "nor is it changed in the pictures"
+    assert "ASIS.has(t) &&" in (SITE / "src" / "grunn.js").read_text("utf-8") and "ASIS.add(n2)" in code["reise.js"], "nor is it changed in the pictures"
+
+
+def test_both_pages_pass_the_privacy_check_of_the_export(tmp_path):
+    """The owner has let their address stand on the Norwegian page only. It stood on the English one too, and no build could be published (29 December 2026)."""
+    folder, [own] = tmp_path / "tvilling", privacy.OWN_ADDRESS.values()
+    for name, change in (("index.html", None), ("en.html", english.change(SITE))):
+        page, later = portal.split(SITE / "src", change)
+        for file, text in {name: page, **later}.items():
+            (folder / file).parent.mkdir(parents=True, exist_ok=True)
+            (folder / file).write_text(text, "utf-8")
+    assert privacy.folder_faults(tmp_path) == []
+    assert own in (folder / "index.html").read_text("utf-8")
+    english_page = (folder / "en.html").read_text("utf-8")
+    assert own not in english_page and "The address is on the Norwegian page, under Om and Kontakt" in english_page
