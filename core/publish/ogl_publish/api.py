@@ -922,8 +922,8 @@ EU_CHANGES_STATE = ("Whether an act is part of the EEA Agreement is not said. Th
                     "names an act does not always take it in. A Norwegian law or regulation can carry an act out without naming it by a link.")
 EU_CHANGES_TIE = ("That a Norwegian law or regulation is touched is this project's own joining: the EU says which act is changed, and the Norwegian document says it carries that act out. Nobody has reviewed it, "
                   "and it does not say that the Norwegian document has to be changed.")
-EU_TITLE_NO_IS = ("norwegian_title, where an act has one, is a working title an AI model translated from the EU's English title before the build. It is no official translation, nobody has validated it, "
-                  "and the EU's English title, in title, applies. It is null where there is no draft, or where the EU's words have changed since the draft was written.")
+EU_TITLE_NO_IS = ("A Norwegian title beside an act is a working title an AI model translated from the EU's English title before the build. It is no official translation, nobody has validated it, "
+                  "and the EU's English title applies. An act has none where there is no draft, or where the EU's words have changed since the draft was written.")
 EU_CHANGES_STATEMENTS = {"link_class": "derived", "review_status": "unreviewed", "statement_status": "asserted", "derivation": "stated_by_the_source", "meaning": "the act, its day and what it changes are the EU's own data; the tie to a Norwegian document is this project's joining, unreviewed"}
 
 
@@ -4979,8 +4979,8 @@ NORWEGIAN: dict[str, str] = {
                      "Vi vet ikke om en endring i en eldre lov eller forskrift kom fra EU."),
     EU_CHANGES_TIE: ("At en norsk lov eller forskrift er berørt, er vår egen kobling: EU sier hvilken rettsakt som endres, og det norske dokumentet sier at det gjennomfører den. Ingen har validert koblingen, "
                      "og den sier ikke at det norske dokumentet må endres."),
-    EU_TITLE_NO_IS: ("norwegian_title, der en EU-regel har en, er en norsk arbeidstittel som en KI-modell har oversatt fra EUs engelske tittel før byggingen. Det er ingen offisiell oversettelse, ingen har validert den, "
-                     "og EUs engelske tittel, i title, er den som gjelder. Den er null der det ikke er noe utkast, eller der EUs ord er endret siden utkastet ble skrevet."),
+    EU_TITLE_NO_IS: ("En norsk tittel ved en EU-regel er en arbeidstittel som en KI-modell har oversatt fra EUs engelske tittel før byggingen. Det er ingen offisiell oversettelse, ingen har validert den, "
+                     "og EUs engelske tittel er den som gjelder. En EU-regel har ingen der det ikke er noe utkast, eller der EUs ord er endret siden utkastet ble skrevet."),
     PENDING_BILLS_ARE: ("Et lovforslag her er en sak Stortinget kaller en lovsak og ikke har merket som ferdig, i den nyeste sesjonen som er lest, eller en det har gjort ferdig med et lovvedtak som "
                         "ingen lov i filene fra Norsk Lovtidend nevner ennå. Tittelen, dokumentene og datoene er Stortingets egne; en dato som ikke er kommet, er en Stortinget har planlagt, og den kan "
                         "flyttes. Forslag om å endre Grunnloven, og forslag fra representanter som ber regjeringen komme med et lovforslag, er ikke lovsaker hos Stortinget og er "
