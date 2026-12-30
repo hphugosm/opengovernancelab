@@ -75,6 +75,8 @@ function sixSurfaces() {
     },
     actions: T.actions.filter((a) => ["bredt", "gamle", "nyttar"].includes(a.id)).map((a) => ({ ...a, found: null })),
   };
+  // The committee's name; "" when Stortinget names none; null when the build did not read it (issue #1364)
+  const komiteSaid = (c) => (c ? c : c === "" ? "Ingen komité oppgitt" : "Ikke lest inn");
   const step = { Lovforslag: ["Lagt fram", "law"], Komitebehandling: ["I komité", "reg"], Stortinget: ["Til debatt", "svc"] },
     bills = SIX.bills.map((b, k) => {
       const E2 = b[2].map((e) => [e[0], num(e[1]), e[2]]).sort((a, c) => a[1] - c[1]),
@@ -94,6 +96,7 @@ function sixSurfaces() {
         next,
         ev: E2,
         kom: b[3],
+        komite: b[6] ?? null,
         dep: -1,
         hits: E2.map((e) => e[1]),
         changed: next ? next[1] : null,
@@ -129,6 +132,7 @@ function sixSurfaces() {
       { h: "Hvor det er", v: (r) => r.st },
       { h: "Det neste som skjer", v: (r) => (r.next ? EV[r.next[0]] || r.next[2] : "Ikke fastsatt") },
       { h: "Dag", n: 1, v: (r) => r.changed, f: (r) => (r.changed == null ? "–" : say(r.changed)) },
+      { h: "Komité", v: (r) => komiteSaid(r.komite) },
       { h: "Kan angå kommuner", pr: 1, v: (r) => (r.kom ? "Ja" : "–") },
       { h: "Nummer", off: 1, v: (r) => r.ref },
       SOURCE,
@@ -142,6 +146,7 @@ function sixSurfaces() {
     facts: (r) => [
       ["Fra", r.kind ? "Stortingsrepresentanter" : "Regjeringen"],
       ["Nummer", r.ref],
+      ["Komité", komiteSaid(r.komite)],
       ...r.ev.map((e) => [EV[e[0]] || e[2], say(e[1])]),
     ],
     lists: () => [],
@@ -570,10 +575,11 @@ function sixSurfaces() {
       [nf(rows.reduce((n, r) => n + r.laws + r.regs, 0)), "lover og forskrifter", null, "reg"],
     ],
     cols: [
-      { h: bY("Budsjett {Y}"), n: 1, v: (r) => r.m.w, f: (r) => bn2(r.m.w) },
+      { h: bY("Budsjett {Y}"), n: 1, u: "kr", v: (r) => r.m.w, f: (r) => bn2(r.m.w) },
       {
         h: bY("Endring fra {Y-1}"),
         n: 1,
+        u: "%",
         v: (r) => (r.m.b ? growth(r.m.b, r.m.w) : null),
         f: (r) => (r.m.b ? grewBy(r.m.b, r.m.w, 1) : "Nytt"),
       },
@@ -694,10 +700,11 @@ function sixSurfaces() {
       group: (r) => (r.chap ? "Budsjettkapittel" : KIND[r.kind][0]),
       cols: [
         { h: "Type", v: (r) => (r.chap ? "Budsjettkapittel" : KIND[r.kind][0]) },
-        { h: bY("Kroner i {Y}"), n: 1, v: (r) => (r.chap ? r.w : null), f: (r) => (r.chap ? bn2(r.w) : "–") },
+        { h: bY("Kroner i {Y}"), n: 1, u: "kr", v: (r) => (r.chap ? r.w : null), f: (r) => (r.chap ? bn2(r.w) : "–") },
         {
           h: bY("Endring fra {Y-1}"),
           n: 1,
+          u: "%",
           v: (r) => (r.chap ? growth(r.b, r.w) : null),
           f: (r) => (r.chap ? (r.b ? sg(growth(r.b, r.w), 1) + " %" : "Nytt") : "–"),
         },
@@ -1011,8 +1018,8 @@ function simSurface() {
     },
     cols: [
       { h: "Område", v: (r) => r.g },
-      { h: "Valgt nå", n: 1, wd: 230, v: (r) => simRun().plan.at(-1)[r.k], f: (r) => planWord(r.k) },
-      { h: "I dag", n: 1, wd: 230, v: (r) => SM.today[r.k], f: (r) => levWord(r.k, SM.today[r.k]) },
+      { h: "Valgt nå", n: 1, wd: 230, uw: ["Valgt nå i ord", (r) => planWord(r.k)], v: (r) => simRun().plan.at(-1)[r.k], f: (r) => planWord(r.k) },
+      { h: "I dag", n: 1, wd: 230, uw: ["I dag i ord", (r) => levWord(r.k, SM.today[r.k])], v: (r) => SM.today[r.k], f: (r) => levWord(r.k, SM.today[r.k]) },
       { h: "Kan velges fra", n: 1, off: 1, v: (r) => SM.LEVERS[r.k].min, f: (r) => nf(SM.LEVERS[r.k].min, 1) },
       { h: "Kan velges til", n: 1, v: (r) => SM.LEVERS[r.k].max, f: (r) => nf(SM.LEVERS[r.k].max, 1) },
     ],
