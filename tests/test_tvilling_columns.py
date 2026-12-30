@@ -74,6 +74,7 @@ def test_a_column_copied_to_another_surface_keeps_what_it_says_of_itself():
     assert copy[: copy.index("}); for (const s of U)")] == (
         "via = (s, R) => share.forEach((c) => { if (!has(s, c.h)) s.cols.push({ ...c, role: undefined, t: undefined, mo: undefined, off: 1, "
         "v: (r) => { const d = R(r); return d ? c.v(d) : null; }, "
+        "...(c.uw ? { uw: [ c.uw[0], (r) => { const d = R(r); return d ? c.uw[1](d) : null; }, ], } : {}), "   # the word beside a number, for the spreadsheet (issue #1321)
         'f: (r) => { const d = R(r); return d ? (c.f ? c.f(d) : c.v(d) == null ? "–" : nf(c.v(d))) : "–"; }, }); ')
     if (SRC / "rader.js").is_file():
         assert _code("rader.js").count("ki: c.ki, pr: c.pr,") == 2
@@ -386,8 +387,11 @@ def test_what_is_copied_out_of_the_table_says_what_ai_and_programs_made():
     code = _code("pyramide.js")
     assert 'BYAI = " (laget av KI, ikke validert)", prOn = (c, rows) => c.pr && (!c.prIf || rows.some(c.prIf)), headW = (c, rows) => c.h + (c.ki ? BYAI : prOn(c, rows) ? " (funnet av et program, ikke validert)" : "");' in code
     text, sheet = code[code.index("function context()"): code.index("const HOMEURL")], code[code.index("function sheet()"): code.index("const PANE = ")]
-    for part in (text, sheet):
-        assert part.count("V.map((c) => headW(c, L))") == 1 and 'r.name + (r.ai && !A.mark ? BYAI : "")' in part and ".map((c) => c.h)" not in part
+    # The spreadsheet adds the unit to the heading and then gives it to headW, and so does a word beside a number (issue #1321)
+    assert 'headU = (c, rows) => { const u = colUnit(c); return headW(u && !c.h.toLowerCase().includes(u.toLowerCase()) ? { ...c, h: c.h + ", " + u } : c, rows); };' in code
+    assert sheet.count("V.flatMap((c) => [headU(c, L), ...(c.uw ? [headW({ ...c, h: c.uw[0] }, L)] : [])])") == 1
+    for part, heads in ((text, "V.map((c) => headW(c, L))"), (sheet, "V.flatMap((c) => [headU(c, L)")):
+        assert part.count(heads) == 1 and 'r.name + (r.ai && !A.mark ? BYAI : "")' in part and ".map((c) => c.h)" not in part
         assert 'A.mark[1] + " " + kiWords(A.mark[2] || undefined, A.mark[3])' in part, "a surface AI filled whole"
     assert '["Det som er merket KI: " + kiWords(WHEN, MIXED)]' in sheet and '" + MIXED + ") og ikke validert av et menneske.' in text
     folk = code[code.index("function folkTable()"): code.index("function sheet()")]

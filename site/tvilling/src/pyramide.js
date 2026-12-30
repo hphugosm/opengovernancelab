@@ -926,6 +926,14 @@ function refText() {
 const BYAI = " (laget av KI, ikke validert)",
   prOn = (c, rows) => c.pr && (!c.prIf || rows.some(c.prIf)),
   headW = (c, rows) => c.h + (c.ki ? BYAI : prOn(c, rows) ? " (funnet av et program, ikke validert)" : "");
+/* A spreadsheet takes the number raw, so that Excel can count with it, and its heading says the unit the table writes beside it (issue #1321).
+   u: the unit of the value the sheet writes, or a function that gives it. us: what the raw value is multiplied by to be in that unit (a share into per cent).
+   uw: [heading, (row) => word] for a word the table writes beside the number, such as «inn» or a group of users; it gets a column of its own after the number. */
+const colUnit = (c) => (typeof c.u === "function" ? c.u() : c.u) || "",
+  headU = (c, rows) => {
+    const u = colUnit(c);
+    return headW(u && !c.h.toLowerCase().includes(u.toLowerCase()) ? { ...c, h: c.h + ", " + u } : c, rows);
+  };
 /* The address of a row that a program can read: our own page for a law or a regulation needs a script, and the one under les/ does not. */
 const openLink = (r) => {
   const u = r.links?.find(Boolean) || "",
@@ -1458,9 +1466,11 @@ function folkTable() {
       .join("\n")
   );
 }
+/* The columns the reader has chosen, in their order, as in the file for AI (issue #1321). A row of a kommune or a bydel also has its number, as text. */
 function sheet() {
-  const V = A.cols.filter((c, i, L) => !c.mo && L.findIndex((q) => q.h === c.h) === i),
+  const V = shownCols().map((i) => A.cols[i]),
     L = checked.size ? A.rows.filter((r) => checked.has(r.id)) : tabRows(),
+    place = L.some((r) => r.code && (r.level === "k" || r.level === "b")),
     q = (x) => {
       let s = String(x ?? "");
       if (/^[=+\-@\t]/.test(s) && !/^-?[\d.,]+$/.test(s)) s = "'" + s;
@@ -1468,21 +1478,34 @@ function sheet() {
     },
     val2 = (c, r) => {
       const v = c.v(r);
+      /* Where the table shows no figure but a word, the sheet writes that word, and nothing for «–»: the value behind it may be a stand-in for sorting */
+      const w = c.f && typeof v === "number" && c.t !== "day" && !(c.zero && v === 0) ? String(c.f(r)) : ""; // a count of nought is a count (#1322)
+      if (w && !/\d/.test(w)) return w === "–" ? "" : w;
       return c.t === "day" && typeof v === "number"
         ? iso(v)
         : typeof v === "number"
-          ? String(v).replace(".", ",")
+          ? String(c.us ? +(v * c.us).toPrecision(12) : v).replace(".", ",")
           : c.f && v == null
             ? ""
             : v;
+    },
+    word = (c, r) => {
+      const v = c.v(r);
+      return v == null || v === "–" ? "" : c.uw[1](r) || "";
     };
   return (
     "\ufeff" +
     [
-      ["Navn", ...V.map((c) => headW(c, L)), "Lenke"],
+      [
+        "Navn",
+        ...(place ? [L.some((r) => r.level === "b") ? "Kommune- eller bydelsnummer" : "Kommunenummer"] : []),
+        ...V.flatMap((c) => [headU(c, L), ...(c.uw ? [headW({ ...c, h: c.uw[0] }, L)] : [])]),
+        "Lenke",
+      ],
       ...L.map((r) => [
         r.name + (r.ai && !A.mark ? BYAI : ""),
-        ...V.map((c) => (c === SOURCE ? srcName(r.links?.[1] || r.links?.[0] || "") : val2(c, r))),
+        ...(place ? [r.level === "k" || r.level === "b" ? String(r.code ?? "") : ""] : []),
+        ...V.flatMap((c) => [c === SOURCE ? srcName(r.links?.[1] || r.links?.[0] || "") : val2(c, r), ...(c.uw ? [word(c, r)] : [])]),
         r.links?.find(Boolean) || "",
       ]),
       ...(A.mark
@@ -1498,7 +1521,7 @@ function sheet() {
       ["Hentet", readOn(A.src) || "Vi mangler dato for når opplysningene ble hentet."],
       ...chosen(L),
       ["Kilder", A.src],
-      ...(V.some(tipOf) ? [[], ["Kolonnene"], ...V.filter(tipOf).map((c) => [headW(c, L), tipOf(c)])] : []),
+      ...(V.some(tipOf) ? [[], ["Kolonnene"], ...V.filter(tipOf).map((c) => [headU(c, L), tipOf(c)])] : []),
     ]
       .map((l) => l.map(q).join(";"))
       .join("\r\n")
