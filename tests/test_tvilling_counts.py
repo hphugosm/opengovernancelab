@@ -183,3 +183,15 @@ console.log(JSON.stringify([off, wholeAhead()]));
 """)
     assert got == ["", " av 9"]
     assert 'wholeAhead() + " endringer fram til " + short(S.to)' in _file("tidslinje.js")
+
+
+def test_the_export_writes_both_lists_into_data_json(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """QA on #1379: replacing either list with [] in ``parts`` must fail a test. Every other part is stubbed; these two are read from the fixture."""
+    _put(tmp_path / "data", "pyramid.json", {"nodes": NODES, "links": []})
+    for name in ("short_ministries", "changes", "services", "stack", "eu_by_year", "bills", "circulars", "words", "notes", "documents"):
+        monkeypatch.setattr(rules, name, lambda *a: [])
+    monkeypatch.setattr(rules, "coming", lambda source: [])
+    monkeypatch.setattr(rules, "eu_waiting", lambda source: {})
+    data = rules.parts(Source(tmp_path), None)
+    assert data["nif"] == [1, 4] and data["chg"] == [2]
+    assert (len(data["nif"]), len(data["chg"])) == (2, 1), "one law and one regulation not in force; one law that only changes another"
