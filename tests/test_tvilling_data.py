@@ -110,7 +110,26 @@ def test_the_duties_of_a_kommune_are_counted_from_both_lists_and_the_page_is_tol
 
 
 def test_a_ministry_has_its_own_running_costs_apart_from_its_agencies(tmp_path: Path):
-    assert money.ministries(budget(tmp_path))["depadm"] == {"Arbeidsdepartementet": [1, 2, 2, 7, 16]}
+    assert money.ministries(budget(tmp_path))["depadm"] == {"Arbeidsdepartementet": [1, 2, 2, 7, 16, "https://www.stortinget.no/a", [["601", "Etaten", 1, "Driftsutgifter", 5.0]]]}
+
+
+def test_a_ministry_names_its_own_decision_and_the_largest_posts_besides_its_own(tmp_path: Path):
+    """Issue #1310: the page linked one decision for all ministries, and called every post for running costs the agencies'."""
+    line = {"chapter": "1600", "chapter_title": "Finansdepartementet", "post": 1, "post_title": "Driftsutgifter", "post_group": "operations", "ministry": "Finansdepartementet",
+            "receiver": "state", "source": "stortinget", "source_url": "https://www.stortinget.no/fin", "before": 1, "now": 400_000_000}
+    lines = [line, {**line, "chapter": "1633", "chapter_title": "Nettoordning, statlig betalt merverdiavgift", "source_url": "https://www.stortinget.no/other", "now": 14_500_000_000},
+             {**line, "chapter": "2309", "chapter_title": "Tilfeldige utgifter", "now": 6_300_000_000}, {**line, "chapter": "1602", "chapter_title": "Finanstilsynet", "now": 500_000_000},
+             {**line, "chapter": "1605", "chapter_title": "Direktoratet for forvaltning og økonomistyring", "post": 22, "post_title": "Fellesføringer", "now": 600_000_000},
+             {**line, "chapter": "1610", "chapter_title": "Tolletaten", "now": None},
+             {**line, "chapter": "1700", "chapter_title": "Forsvarsdepartementet", "ministry": "Forsvarsdepartementet", "source": "other", "now": 9},
+             {**line, "chapter": "1650", "chapter_title": "Statsgjeld", "post": 89, "post_group": "other", "now": 99_000_000_000}]
+    put(tmp_path / "data", "state_budget.json", {"spending_lines": lines, "income_lines": []})
+    put(tmp_path / "data", "pyramid.json", {"ministries": ["Finansdepartementet"], "budget": {"amounts": [1]}, "nodes": []})
+    said = money.ministries(Source(tmp_path))["depadm"]
+    assert said["Finansdepartementet"][5] == "https://www.stortinget.no/fin"
+    assert said["Finansdepartementet"][6] == [["1633", "Nettoordning, statlig betalt merverdiavgift", 1, "Driftsutgifter", 14500.0], ["2309", "Tilfeldige utgifter", 1, "Driftsutgifter", 6300.0],
+                                              ["1605", "Direktoratet for forvaltning og økonomistyring", 22, "Fellesføringer", 600.0]]
+    assert said["Forsvarsdepartementet"][5:] == [None, []], "a line that is not Stortinget's own gives no address"
 
 
 def test_a_budget_line_is_counted_once_for_a_law(tmp_path: Path):
