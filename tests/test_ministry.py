@@ -436,6 +436,17 @@ def test_the_ministrys_row_in_the_twin_carries_the_source_of_each_decision(serve
     assert [k[4] for k in row["k"]] == [[["Riksrevisjonen", "Prøve", "https://example.no/rapport"]]]
 
 
+def test_the_ministrys_row_in_the_twin_carries_what_its_headline_and_each_decision_rest_on(served):
+    """Issue #1367: the page shows only what the row holds, so the row is held here, word for word."""
+    from ogl_publish.tvilling.common import Source
+    from ogl_publish.tvilling.lists import _ministries
+
+    row = next(m for m in _ministries(Source(served[0])) if m["n"] == HOD)
+    assert row["hs"] == [["Døgn pasienter ligger på sykehus: 1 060 døgn i 2025 og 1 450 døgn i 2035, hvis like stor del av hver aldersgruppe bruker tjenesten som i dag. Regnet ut av prosjektet, ikke en prognose.",
+                          "Forvaltningstvilling Norge", "Regnestykke: Døgn pasienter ligger på sykehus", f"https://forvaltningstvilling.no/#departementer/{HOD}/brukere"]]
+    assert [k[5:] for k in row["k"]] == [[[["Ventetiden er for lang.", "Riksrevisjonen", "Prøve", "https://example.no/rapport"]]]]   # the decision's own reason, not the headline's
+
+
 def test_every_sentence_at_the_top_of_a_ministrys_page_has_what_it_rests_on_in_words():
     """Issue #1367: «Det blir færre elever» stood without how many, and without whose count it is."""
     from ogl_publish.ministrybrief import grounds
