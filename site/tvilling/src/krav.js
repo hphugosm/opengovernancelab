@@ -369,7 +369,7 @@ function kravPick(q, f = {}) {
   // On a phone the table is far below the picture, so the reader is taken to it
   if (innerWidth < 761) $("tab").scrollIntoView({ behavior: calm ? "auto" : "smooth" });
 }
-const krOn = (q, f) => {
+const kravLit = (q, f) => {
   if (A.id !== "krav" || qOf()?.id !== q) return false;
   const now = Object.entries(S.cf || {}).filter(([, v]) => v?.in),
     want = Object.entries(f);
@@ -379,7 +379,7 @@ const krOn = (q, f) => {
 function krBar(name, n, max, col, q, f, sub) {
   return el(
     "button",
-    { type: "button", class: "krb", "aria-pressed": krOn(q, f), title: "Vis i tabellen", onclick: () => kravPick(q, f) },
+    { type: "button", class: "krb", "aria-pressed": kravLit(q, f), title: "Vis i tabellen", onclick: () => kravPick(q, f) },
     el("span", { class: "krn" }, name, sub ? el("small", {}, sub) : null),
     el("span", { class: "krt", "aria-hidden": "true" }, el("i", { style: "width:" + (100 * n) / max + "%;background:var(--" + col + ")" })),
     el("b", {}, nf(n)),
@@ -394,7 +394,7 @@ function krTwo(name, out2, in2, max, f) {
         type: "button",
         class: "krs " + side,
         disabled: !n,
-        "aria-pressed": krOn("sum", { "Inn eller ut": L, ...f }),
+        "aria-pressed": kravLit("sum", { "Inn eller ut": L, ...f }),
         "aria-label": name + ": " + nf(n) + " " + w,
         title: name + ": " + nf(n) + " " + w,
         onclick: () => kravPick("sum", { "Inn eller ut": L, ...f }),
@@ -547,7 +547,7 @@ function kravDraw(B) {
           { class: "krr" },
           rep.filter((r) => !/fylke/i.test(r.name)).slice(0, 5).map((r) => el("li", {}, el("button", { type: "button", class: "lnk2", onclick: () => openWin(r) }, r.name), el("b", {}, nf(r.min)))),
         ),
-        el("button", { type: "button", class: "btn", "aria-pressed": krOn("rapport", {}), onclick: () => kravPick("rapport") }, "Se alle " + nf(rep.length) + " rapporteringene"),
+        el("button", { type: "button", class: "btn", "aria-pressed": kravLit("rapport", {}), onclick: () => kravPick("rapport") }, "Se alle " + nf(rep.length) + " rapporteringene"),
         el("h3", {}, "Alt som gjelder i dag"),
         el(
           "div",
