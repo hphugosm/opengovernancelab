@@ -1,3 +1,14 @@
+/* What the count of laws in force leaves out, in words beside it (issue #1308): those passed and not in force by Lovdata's own field, and how many of those that
+   apply only change or repeal other laws, by their names. */
+const waitApart = (rows, kind) => {
+    const nif = new Set(DATA.nif || []),
+      n = rows.filter((r) => r.kind === kind && nif.has(r.i)).length;
+    return n ? ". " + nf(n) + " til er vedtatt, men har ikke begynt å gjelde" : "";
+  },
+  lawsApart = (rows, on, l, t) => {
+    const a = on.filter((r) => amends(r) && (bornOf(r) ?? -1e9) <= t).length;
+    return waitApart(rows, 0) + (a ? ". " + nf(a) + " av de " + nf(l) + " bare endrer, opphever eller setter i kraft andre lover, etter navnet å dømme" : "");
+  };
 function sixSurfaces() {
   const T = U.find((u) => u.id === "tvillingen"),
     E = U.find((u) => u.id === "lovendringer"),
@@ -29,15 +40,17 @@ function sixSurfaces() {
     kpis: (rows, s) => {
       return [
         ...(() => {
-          const c = lawSum(rows.filter(begun(s.t)), s),
+          const on = rows.filter(begun(s.t)),
+            c = lawSum(on, s),
             some = rows.length < rules.length ? "i utvalget " : "",
             i = Math.max(0, yearOf(s.t) - c.y0),
             d = nf(+iso(s.t).slice(8)) + ". " + say(s.t).split(" ").slice(1).join(" "),
-            at = s.t >= TODAY - 1 ? "gjelder i dag" : "av dem fantes " + d,
+            now = s.t >= TODAY - 1,
+            at = now ? "gjelder i dag" : "av dem fantes " + d,
             [l, f, w] = c.at(s.t);
           return [
-            [nf(l), "lover " + some + at, c.L[0], "law", i],
-            [nf(f), "forskrifter " + some + at, c.L[1], "reg", i],
+            [nf(l), "lover " + some + at + (now ? lawsApart(rows, on, l, s.t) : ""), c.L[0], "law", i],
+            [nf(f), "forskrifter " + some + at + (now ? waitApart(rows, 1) : ""), c.L[1], "reg", i],
             [
               nf(DATA.rund.filter((i) => S.dep === "" || DATA.docs[i][2] === +S.dep).length),
               "rundskriv om hvordan reglene skal brukes. Vi har ikke dato for dem",
