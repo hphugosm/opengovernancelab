@@ -716,7 +716,8 @@ function sixSurfaces() {
           name: () => q[0],
           fact: () => "Når det må avgjøres: " + q[1].charAt(0).toLowerCase() + q[1].slice(1) + ".",
           // The source the suggestion's own facts rest on (issue #1312), never just the ministry's newest report.
-          src: q[4][0] ? [(q[4][0][1].startsWith(q[4][0][0]) ? "" : q[4][0][0] + ": ") + q[4][0][1], q[4][0][2]] : null,
+          // Data from before #1348 has no fifth item: then there is no link, and the page does not stop.
+          src: q[4]?.[0] ? [(q[4][0][1].startsWith(q[4][0][0]) ? "" : q[4][0][0] + ": ") + q[4][0][1], q[4][0][2]] : null,
           read: q[2],
           alts: q[3],
         })),
