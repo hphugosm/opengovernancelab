@@ -4,6 +4,9 @@
 "generated_on": "2026-12-29",
 "review_status": "unreviewed",
 "text": {
+"Tittel på endringen": "Title of the amending act",
+"Ikke i dataene våre: endringen er ikke i Lovdatas åpne filer vi leser": "Not in our data: the amending act is not in the Lovdata open files we read",
+"Ingen paragraf er nevnt": "No section is named",
 "\n\n## Alle lenker\n\n": "\n\n## All links\n\n",
 "\n\n## Folk og tjenester i bildet: ": "\n\n## People and services in the picture: ",
 "\n\n## Kilder og forbehold\n": "\n\n## Sources and reservations\n",
@@ -3282,6 +3285,7 @@
 "Paragrafen har ingen tekst i dataene våre.": "The section has no text in our data.",
 "Paragrafen hos Lovdata": "The section at Lovdata",
 "Paragrafer": "Sections",
+"Tittel på endringen": "Title of the amending act",
 "Paragrafer bak": "Sections behind it",
 "Paragrafer der et program eller KI har funnet at en kommune skal gjøre noe. Ikke kontrollert.": "Sections where a program or AI has found that a municipality must do something. Not checked.",
 "Paragrafer der et program eller KI har funnet en mulig plikt for kommunen. Ikke validert.": "Sections where a program or AI has found a possible duty for the municipality. Not validated.",
@@ -4904,6 +4908,8 @@
 " millioner": " million"
 },
 "shown": {
+"Paragrafer": "Sections",
+"Tittel på endringen": "Title of the amending act",
 "18-årsbrevet": "The 18th birthday letter",
 "60 dager": "60 days",
 "80+ i 2026": "80+ in 2026",
